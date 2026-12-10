@@ -35,7 +35,8 @@ TPL = """<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;700&family=IBM+Plex+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
 *{{box-sizing:border-box}}
-html,body{{margin:0;background:#fff}}
+html{{background:#fff}}
+body{{margin:0}}
 body{{color:#181721;font:16px/24px "IBM Plex Sans","IBM Plex Sans JP","Hiragino Kaku Gothic ProN",sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}}
 a{{color:inherit;text-decoration:none}}
 .bg{{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}}
