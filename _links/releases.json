@@ -58,5 +58,125 @@
         "https://music.rakuten.co.jp/link/album/32120003"
       ]
     ]
+  },
+  {
+    "slug": "imageex",
+    "title": "IMAGE EX",
+    "artist": "voice軍団",
+    "type": "4th Album",
+    "date": "2022.04.15",
+    "tracks": null,
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/7d/13/d8/7d13d80a-ad68-0ca3-d213-6bbd17de296d/859758057558_cover.jpg/800x800bb.jpg",
+    "og": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/7d/13/d8/7d13d80a-ad68-0ca3-d213-6bbd17de296d/859758057558_cover.jpg/1200x630wp-60.jpg",
+    "services": [
+      [
+        "applemusic",
+        "Apple Music",
+        "再生する",
+        "https://music.apple.com/jp/album/1617449265"
+      ],
+      [
+        "itunes",
+        "iTunes",
+        "ダウンロード",
+        "https://music.apple.com/jp/album/1617449265?app=itunes"
+      ],
+      [
+        "spotify",
+        "Spotify",
+        "再生する",
+        "https://www.tunecore.co.jp/to/spotify/889580"
+      ],
+      [
+        "amazonmusic",
+        "Amazon Music",
+        "再生する",
+        "https://www.tunecore.co.jp/to/amazon_music_unlimited/889580"
+      ],
+      [
+        "youtubemusic",
+        "YouTube Music",
+        "再生する",
+        "https://www.tunecore.co.jp/to/youtube_music_key/889580"
+      ],
+      [
+        "awa",
+        "AWA",
+        "再生する",
+        "https://www.tunecore.co.jp/to/awa/889580"
+      ],
+      [
+        "linemusic",
+        "LINE MUSIC",
+        "再生する",
+        "https://www.tunecore.co.jp/to/line/889580"
+      ],
+      [
+        "rakuten",
+        "Rakuten Music",
+        "再生する",
+        "https://music.rakuten.co.jp/link/search/result/ALBUM?q=%20IMAGE%20EX"
+      ]
+    ]
+  },
+  {
+    "slug": "imageap",
+    "title": "IMAGE AP",
+    "artist": "voice軍団",
+    "type": "3rd Album",
+    "date": "2021.05.15",
+    "tracks": 12,
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/4f/2f/88/4f2f88fb-3245-f267-3662-f4e4abb102bf/859756885825_cover.jpg/800x800bb.jpg",
+    "og": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/4f/2f/88/4f2f88fb-3245-f267-3662-f4e4abb102bf/859756885825_cover.jpg/1200x630wp-60.jpg",
+    "services": [
+      [
+        "applemusic",
+        "Apple Music",
+        "再生する",
+        "https://music.apple.com/jp/album/1565901167"
+      ],
+      [
+        "itunes",
+        "iTunes",
+        "ダウンロード",
+        "https://music.apple.com/jp/album/1565901167?app=itunes"
+      ],
+      [
+        "spotify",
+        "Spotify",
+        "再生する",
+        "https://www.tunecore.co.jp/to/spotify/782709"
+      ],
+      [
+        "amazonmusic",
+        "Amazon Music",
+        "再生する",
+        "https://www.tunecore.co.jp/to/amazon_music_unlimited/782709"
+      ],
+      [
+        "youtubemusic",
+        "YouTube Music",
+        "再生する",
+        "https://www.tunecore.co.jp/to/youtube_music_key/782709"
+      ],
+      [
+        "awa",
+        "AWA",
+        "再生する",
+        "https://www.tunecore.co.jp/to/awa/782709"
+      ],
+      [
+        "linemusic",
+        "LINE MUSIC",
+        "再生する",
+        "https://www.tunecore.co.jp/to/line/782709"
+      ],
+      [
+        "rakuten",
+        "Rakuten Music",
+        "再生する",
+        "https://music.rakuten.co.jp/link/search/result/ALBUM?q=%20IMAGE%20AP"
+      ]
+    ]
   }
 ]
