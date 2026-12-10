@@ -178,5 +178,158 @@
         "https://music.rakuten.co.jp/link/search/result/ALBUM?q=%20IMAGE%20AP"
       ]
     ]
+  },
+  {
+    "slug": "takupan",
+    "title": "STEP",
+    "artist": "たくぱん",
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/85/34/45/853445af-fe68-cb8f-ac01-fb6317989b69/4550706958687_cover.jpg/800x800bb.jpg",
+    "og": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/85/34/45/853445af-fe68-cb8f-ac01-fb6317989b69/4550706958687_cover.jpg/1200x630wp-60.jpg",
+    "services": [
+      [
+        "applemusic",
+        "Apple Music",
+        "再生する",
+        "https://music.apple.com/jp/album/1804012446"
+      ],
+      [
+        "itunes",
+        "iTunes",
+        "ダウンロード",
+        "https://music.apple.com/jp/album/1804012446?app=itunes"
+      ],
+      [
+        "youtubemusic",
+        "YouTube Music",
+        "再生する",
+        "https://music.youtube.com/playlist?list=OLAK5uy_mK7CwIsUcZAC0JjX6qVnjYZXNA33SgzvU"
+      ],
+      [
+        "linemusic",
+        "LINE MUSIC",
+        "再生する",
+        "https://music.line.me/webapp/album/mb0000000004458d44"
+      ],
+      [
+        "spotify",
+        "Spotify",
+        "再生する",
+        "https://open.spotify.com/album/0BZPTHR3YV6TTqSyepHFa8"
+      ],
+      [
+        "awa",
+        "AWA",
+        "再生する",
+        "https://s.awa.fm/track/a7b89cbb1dba03916a01"
+      ],
+      [
+        "rakuten",
+        "Rakuten Music",
+        "再生する",
+        "https://music.rakuten.co.jp/link/album/30746766"
+      ],
+      [
+        "recochoku",
+        "RECOCHOKU",
+        "ダウンロード",
+        "https://recochoku.jp/album/A2005278375"
+      ]
+    ]
+  },
+  {
+    "slug": "takupan_bonnou",
+    "title": "煩悩",
+    "artist": "たくぱん",
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c6/66/67/c66667a8-8392-b10b-2b3f-6e52b50c0398/4550711227532_cover.jpg/800x800bb.jpg",
+    "og": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c6/66/67/c66667a8-8392-b10b-2b3f-6e52b50c0398/4550711227532_cover.jpg/1200x630wp-60.jpg",
+    "services": [
+      [
+        "applemusic",
+        "Apple Music",
+        "再生する",
+        "https://music.apple.com/jp/album/1829936395"
+      ],
+      [
+        "amazonmusic",
+        "Amazon Music",
+        "再生する",
+        "https://music.amazon.co.jp/albums/B0FKH1YKH7"
+      ],
+      [
+        "linemusic",
+        "LINE MUSIC",
+        "再生する",
+        "https://music.line.me/webapp/album/mb000000000492ee83"
+      ],
+      [
+        "itunes",
+        "iTunes",
+        "ダウンロード",
+        "https://music.apple.com/jp/album/1829936395?app=itunes"
+      ],
+      [
+        "spotify",
+        "Spotify",
+        "再生する",
+        "https://open.spotify.com/album/5aUkEnV8JGCHohJX7Eaxat"
+      ],
+      [
+        "youtubemusic",
+        "YouTube Music",
+        "再生する",
+        "https://music.youtube.com/playlist?list=OLAK5uy_n_cFXMfF4epN8BhKZoRx4LWrTBahJdZp4"
+      ]
+    ]
+  },
+  {
+    "slug": "takupan_mononoke",
+    "title": "モノノケ",
+    "artist": "たくぱん",
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3d/c8/62/3dc8623a-593f-dd4e-2db2-6e8f2e3945c1/4550713248108_cover.png/800x800bb.jpg",
+    "og": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3d/c8/62/3dc8623a-593f-dd4e-2db2-6e8f2e3945c1/4550713248108_cover.png/1200x630wp-60.jpg",
+    "services": [
+      [
+        "applemusic",
+        "Apple Music",
+        "再生する",
+        "https://music.apple.com/jp/album/1847314860"
+      ],
+      [
+        "itunes",
+        "iTunes",
+        "ダウンロード",
+        "https://music.apple.com/jp/album/1847314860?app=itunes"
+      ],
+      [
+        "spotify",
+        "Spotify",
+        "再生する",
+        "https://open.spotify.com/album/3cSnvX8YWrVGsRAuv8ncDW"
+      ],
+      [
+        "amazonmusic",
+        "Amazon Music",
+        "再生する",
+        "https://music.amazon.co.jp/albums/B0FX2VLHFZ"
+      ],
+      [
+        "youtubemusic",
+        "YouTube Music",
+        "再生する",
+        "https://music.youtube.com/playlist?list=OLAK5uy_kZyC-XxVqIUS1AYStav0S2Lhy9KaKwh4k"
+      ],
+      [
+        "linemusic",
+        "LINE MUSIC",
+        "再生する",
+        "https://music.line.me/webapp/album/mb0000000004c0e309"
+      ],
+      [
+        "rakuten",
+        "Rakuten Music",
+        "再生する",
+        "https://music.rakuten.co.jp/link/album/32119805"
+      ]
+    ]
   }
 ]
