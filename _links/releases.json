@@ -8,15 +8,55 @@
     "tracks": 7,
     "art": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/800x800bb.jpg",
     "og": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/1200x630wp-60.jpg",
-    "accent": ["#7cf59a", "#e0347f"],
     "services": [
-      ["Apple Music", "再生", "https://music.apple.com/jp/album/1847313269"],
-      ["iTunes", "購入", "https://music.apple.com/jp/album/1847313269?app=itunes"],
-      ["Spotify", "再生", "https://open.spotify.com/album/3vc353hYDIDSe4zVc23PG9"],
-      ["Amazon Music", "再生", "https://music.amazon.co.jp/albums/B0FX2TX4TT"],
-      ["YouTube Music", "再生", "https://music.youtube.com/playlist?list=OLAK5uy_kCpo4Kj6JLiKR0PM2tjJ_wcsaSYWLnhOo"],
-      ["AWA", "再生", "https://s.awa.fm/album/17eabe5be30241b71703"],
-      ["LINE MUSIC", "再生", "https://music.line.me/webapp/album/mb0000000004c0e2e9"]
+      [
+        "applemusic",
+        "Apple Music",
+        "再生する",
+        "https://music.apple.com/jp/album/1847313269"
+      ],
+      [
+        "itunes",
+        "iTunes",
+        "ダウンロード",
+        "https://music.apple.com/jp/album/1847313269?app=itunes"
+      ],
+      [
+        "spotify",
+        "Spotify",
+        "再生する",
+        "https://open.spotify.com/album/3vc353hYDIDSe4zVc23PG9"
+      ],
+      [
+        "amazonmusic",
+        "Amazon Music",
+        "再生する",
+        "https://music.amazon.co.jp/albums/B0FX2TX4TT"
+      ],
+      [
+        "youtubemusic",
+        "YouTube Music",
+        "再生する",
+        "https://music.youtube.com/playlist?list=OLAK5uy_kCpo4Kj6JLiKR0PM2tjJ_wcsaSYWLnhOo"
+      ],
+      [
+        "awa",
+        "AWA",
+        "再生する",
+        "https://s.awa.fm/album/17eabe5be30241b71703"
+      ],
+      [
+        "linemusic",
+        "LINE MUSIC",
+        "再生する",
+        "https://music.line.me/webapp/album/mb0000000004c0e2e9"
+      ],
+      [
+        "rakuten",
+        "Rakuten Music",
+        "再生する",
+        "https://music.rakuten.co.jp/link/album/32120003"
+      ]
     ]
   }
 ]

@@ -4,114 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="format-detection" content="telephone=no">
-<title>IMAGE LG / voice軍団｜配信サービスを選ぶ</title>
-<meta name="description" content="voice軍団「IMAGE LG」5th Digital Album。Apple Music、Spotify、Amazon Music、YouTube Music、LINE MUSICなど、お好きな配信サービスで聴けます。">
+<title>voice軍団 - IMAGE LG</title>
+<meta name="description" content="voice軍団「IMAGE LG」を、お好きな音楽サービスで。">
 <link rel="canonical" href="https://asoviva.online/imagelg/">
-<meta name="theme-color" content="#050505">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="music.album">
-<meta property="og:site_name" content="ASOVIVA Group.">
 <meta property="og:url" content="https://asoviva.online/imagelg/">
 <meta property="og:title" content="voice軍団 - IMAGE LG">
-<meta property="og:description" content="お好きな配信サービスで聴く">
+<meta property="og:description" content="音楽サービスを選ぶ">
 <meta property="og:image" content="https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/1200x630wp-60.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="voice軍団 - IMAGE LG">
-<meta name="twitter:description" content="お好きな配信サービスで聴く">
+<meta name="twitter:description" content="音楽サービスを選ぶ">
 <meta name="twitter:image" content="https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/1200x630wp-60.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/800x800bb.jpg">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;700&family=IBM+Plex+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#050505;--ink:#f2f2f2;--dim:#8d8d8d;--line:#ffffff1f;--a:#7cf59a;--b:#e0347f}
 *{box-sizing:border-box}
-html{background:var(--bg)}
-body{margin:0;min-height:100svh;color:var(--ink);font:15px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+html,body{margin:0;background:#fff}
+body{color:#181721;font:16px/24px "IBM Plex Sans","IBM Plex Sans JP","Hiragino Kaku Gothic ProN",sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
-.glow{position:fixed;inset:-20%;z-index:-1;pointer-events:none;filter:blur(60px);opacity:.22}
-.glow i{position:absolute;width:55vmax;height:55vmax;border-radius:50%}
-.glow i:nth-child(1){background:var(--a);left:-10%;top:-15%;animation:d1 18s ease-in-out infinite alternate}
-.glow i:nth-child(2){background:var(--b);right:-15%;bottom:-10%;animation:d2 22s ease-in-out infinite alternate}
-@keyframes d1{to{transform:translate(18vw,14vh)}}
-@keyframes d2{to{transform:translate(-16vw,-12vh)}}
-main{width:min(440px,100%);margin:0 auto;padding:calc(env(safe-area-inset-top) + 40px) 22px calc(env(safe-area-inset-bottom) + 28px)}
-.stage{perspective:900px;width:min(300px,74vw);margin:0 auto}
-.art{position:relative;aspect-ratio:1;border-radius:3px;overflow:hidden;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1);box-shadow:0 30px 60px -20px #000,0 0 0 1px #ffffff14;animation:float 7s ease-in-out infinite;background:#111}
-.art img{display:block;width:100%;height:100%;object-fit:cover}
-.art::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff40 48%,transparent 60%);background-size:250% 250%;background-position:var(--sx,100%) 0;mix-blend-mode:soft-light;pointer-events:none}
-.stage.on .art{animation:none;transition:transform .08s linear}
-@keyframes float{0%,100%{transform:rotateX(4deg) rotateY(-6deg)}50%{transform:rotateX(-3deg) rotateY(6deg) translateY(-4px)}}
-.meta{text-align:center;margin:30px 0 26px}
-.meta small{display:block;font:500 11px/1.4 "Space Grotesk",sans-serif;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
-.meta h1{margin:10px 0 4px;font:700 clamp(30px,9vw,40px)/1.05 "Space Grotesk","Zen Kaku Gothic New",sans-serif;letter-spacing:-.01em}
-.meta p{margin:0;font-size:15px;font-weight:700;color:#cfcfcf}
-.svc{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-.svc li{border-bottom:1px solid var(--line);opacity:0;transform:translateY(8px);animation:in .6s cubic-bezier(.2,.8,.2,1) forwards}
-@keyframes in{to{opacity:1;transform:none}}
-.svc a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 4px;position:relative;isolation:isolate}
-.svc a::before{content:"";position:absolute;inset:0;background:var(--ink);transform:scaleY(0);transform-origin:bottom;transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:-1}
-.svc b{font:700 16px/1.2 "Space Grotesk","Zen Kaku Gothic New",sans-serif;letter-spacing:.01em;transition:color .35s}
-.svc span{flex:none;font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:6px 14px;transition:color .35s,border-color .35s}
-.svc span::after{content:" ↗";font-family:"Space Grotesk",sans-serif}
-@media (hover:hover){.svc a:hover::before{transform:scaleY(1)}.svc a:hover b,.svc a:hover span{color:var(--bg)}.svc a:hover span{border-color:#0003}}
-.svc a:active::before{transform:scaleY(1)}
-.svc a:active b,.svc a:active span{color:var(--bg)}
-.foot{display:flex;justify-content:space-between;align-items:center;margin-top:30px}
-.foot a{font:700 14px/1 "Space Grotesk",sans-serif;letter-spacing:.01em;color:var(--dim);padding:12px 0}
-#share{font:inherit;font-size:12px;color:var(--dim);background:none;border:1px solid var(--line);border-radius:999px;min-height:38px;padding:0 16px;cursor:pointer}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;padding:10px 18px;border-radius:999px;transition:.3s;pointer-events:none}
-#toast.on{opacity:1;transform:translate(-50%,0)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.svc li{opacity:1;transform:none}}
+.bg{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.bg img{position:absolute;left:50%;top:50%;width:max(110vw,110vh);height:max(110vw,110vh);transform:translate(-50%,-50%);object-fit:cover;filter:blur(40px);opacity:.5}
+main{width:100%;max-width:400px;margin:0 auto;padding:36px 0 24px}
+.cover{display:block;width:240px;height:240px;margin:0 auto;border-radius:8px;object-fit:cover;background:#eee}
+header{text-align:center;padding:16px 16px 32px}
+h1{margin:0;font-size:20px;line-height:24px;font-weight:700}
+header p{margin:0;color:#454b5f}
+nav{background:#fff;border:1px solid #e6eaf2;border-radius:8px;overflow:hidden}
+nav a{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 12px;padding:12px 0;border-top:1px solid #e6eaf2}
+nav a:first-child{border-top:0}
+nav img{display:block;width:125px;height:40px;margin:5px}
+nav span{flex:none;background:#e6eaf2;border-radius:4px;padding:12px 16px;font-size:12px;line-height:16px;font-weight:700;transition:background .15s}
+@media (hover:hover){nav a:hover span{background:#d5dbe7}}
+nav a:active span{background:#d5dbe7}
+footer{text-align:center;padding:16px;font-size:12px;line-height:18px;color:#454b5f}
+@media (max-width:432px){main{padding:36px 16px 24px}}
 </style>
 </head>
 <body>
-<div class="glow" aria-hidden="true"><i></i><i></i></div>
+<div class="bg" aria-hidden="true"><img src="https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/800x800bb.jpg" alt=""></div>
 <main>
-  <div class="stage" id="stage"><div class="art" id="art"><img src="https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/800x800bb.jpg" width="800" height="800" alt="IMAGE LG ジャケット"></div></div>
-  <div class="meta">
-    <small>5th Digital Album · 2025.10.25 · 7曲</small>
-    <h1>IMAGE LG</h1>
-    <p>voice軍団</p>
-  </div>
-  <ul class="svc">
-    <li style="animation-delay:0.15s"><a href="https://music.apple.com/jp/album/1847313269" target="_blank" rel="noopener" data-svc="Apple Music"><b>Apple Music</b><span>再生</span></a></li>
-    <li style="animation-delay:0.21s"><a href="https://music.apple.com/jp/album/1847313269?app=itunes" target="_blank" rel="noopener" data-svc="iTunes"><b>iTunes</b><span>購入</span></a></li>
-    <li style="animation-delay:0.27s"><a href="https://open.spotify.com/album/3vc353hYDIDSe4zVc23PG9" target="_blank" rel="noopener" data-svc="Spotify"><b>Spotify</b><span>再生</span></a></li>
-    <li style="animation-delay:0.33s"><a href="https://music.amazon.co.jp/albums/B0FX2TX4TT" target="_blank" rel="noopener" data-svc="Amazon Music"><b>Amazon Music</b><span>再生</span></a></li>
-    <li style="animation-delay:0.39s"><a href="https://music.youtube.com/playlist?list=OLAK5uy_kCpo4Kj6JLiKR0PM2tjJ_wcsaSYWLnhOo" target="_blank" rel="noopener" data-svc="YouTube Music"><b>YouTube Music</b><span>再生</span></a></li>
-    <li style="animation-delay:0.45s"><a href="https://s.awa.fm/album/17eabe5be30241b71703" target="_blank" rel="noopener" data-svc="AWA"><b>AWA</b><span>再生</span></a></li>
-    <li style="animation-delay:0.51s"><a href="https://music.line.me/webapp/album/mb0000000004c0e2e9" target="_blank" rel="noopener" data-svc="LINE MUSIC"><b>LINE MUSIC</b><span>再生</span></a></li>
-  </ul>
-  <div class="foot">
-    <a href="/">ASOVIVA Group.</a>
-    <button id="share" type="button">このページを共有</button>
-  </div>
+  <img class="cover" src="https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/41/70/b5417036-c46e-7008-3ab6-7dc07b953152/4550713248504_cover.png/800x800bb.jpg" width="240" height="240" alt="IMAGE LG">
+  <header>
+    <h1>voice軍団 - IMAGE LG</h1>
+    <p>音楽サービスを選ぶ</p>
+  </header>
+  <nav>
+    <a href="https://music.apple.com/jp/album/1847313269" target="_blank" rel="noopener"><img src="/_links/logos/applemusic.svg" alt="Apple Music"><span>再生する</span></a>
+    <a href="https://music.apple.com/jp/album/1847313269?app=itunes" target="_blank" rel="noopener"><img src="/_links/logos/itunes.svg" alt="iTunes"><span>ダウンロード</span></a>
+    <a href="https://open.spotify.com/album/3vc353hYDIDSe4zVc23PG9" target="_blank" rel="noopener"><img src="/_links/logos/spotify.svg" alt="Spotify"><span>再生する</span></a>
+    <a href="https://music.amazon.co.jp/albums/B0FX2TX4TT" target="_blank" rel="noopener"><img src="/_links/logos/amazonmusic.svg" alt="Amazon Music"><span>再生する</span></a>
+    <a href="https://music.youtube.com/playlist?list=OLAK5uy_kCpo4Kj6JLiKR0PM2tjJ_wcsaSYWLnhOo" target="_blank" rel="noopener"><img src="/_links/logos/youtubemusic.svg" alt="YouTube Music"><span>再生する</span></a>
+    <a href="https://s.awa.fm/album/17eabe5be30241b71703" target="_blank" rel="noopener"><img src="/_links/logos/awa.svg" alt="AWA"><span>再生する</span></a>
+    <a href="https://music.line.me/webapp/album/mb0000000004c0e2e9" target="_blank" rel="noopener"><img src="/_links/logos/linemusic.svg" alt="LINE MUSIC"><span>再生する</span></a>
+    <a href="https://music.rakuten.co.jp/link/album/32120003" target="_blank" rel="noopener"><img src="/_links/logos/rakuten.svg" alt="Rakuten Music"><span>再生する</span></a>
+  </nav>
+  <footer><a href="/">ASOVIVA Group.</a></footer>
 </main>
-<div id="toast" role="status"></div>
-<script>
-(()=>{
-  const st=document.getElementById('stage'),art=document.getElementById('art');
-  let t;
-  function tilt(x,y){
-    const r=st.getBoundingClientRect();
-    const px=Math.max(-1,Math.min(1,(x-r.left-r.width/2)/(r.width/2)));
-    const py=Math.max(-1,Math.min(1,(y-r.top-r.height/2)/(r.height/2)));
-    st.classList.add('on');
-    art.style.transform='rotateX('+(-py*14)+'deg) rotateY('+(px*16)+'deg)';
-    art.style.setProperty('--sx',(50-px*50)+'%');
-    clearTimeout(t);t=setTimeout(rest,1400);
-  }
-  function rest(){st.classList.remove('on');art.style.transform='';}
-  addEventListener('pointermove',e=>tilt(e.clientX,e.clientY),{passive:true});
-  st.addEventListener('touchmove',e=>{const p=e.touches[0];tilt(p.clientX,p.clientY)},{passive:true});
-  const toast=m=>{const el=document.getElementById('toast');el.textContent=m;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800)};
-  document.getElementById('share').onclick=async()=>{
-    const d={title:document.title,url:location.href.split('?')[0]};
-    try{if(navigator.share){await navigator.share(d);return}await navigator.clipboard.writeText(d.url);toast('URLをコピーしました')}catch(e){}
-  };
-})();
-</script>
 </body>
 </html>
