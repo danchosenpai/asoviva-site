@@ -132,9 +132,32 @@
       "<div class='kpi'><div><p>収益</p><b>" + yen(yInc) + "</b></div><div><p>経費</p><b>" + yen(yExp) + "</b></div>" +
       "<div class='hl'><p>収支（収益−経費）</p><b class='" + (yInc - yExp < 0 ? "neg" : "") + "'>" + yen(yInc - yExp) + "</b></div></div>" +
       "<div class='ratio'>" + a.parties.map(function (p) { return "<span><b>" + esc(p.name) + "</b>" + esc(p.role) + "<i>" + Math.round(p.rate * 1000) / 10 + "%</i></span>"; }).join("") + "</div>" +
-      halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") + soldTable(a) +
+      payBlock(a) + halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") + soldTable(a) +
       "<p class='note'>各取り分＝その月の（収益−経費）×比率。マイナスは、まだ経費を回収できていない分です。源泉徴収は個人（源泉ありの人）の半期の取り分がプラスのときだけ、" + Math.round(D.wh * 10000) / 100 + "%で目安を出しています。</p></section>";
     app.innerHTML = html;
+  }
+  /* 支払い（精算）：月ごと（月末締め）か半期ごとに、支払い先への金額と支払い済みかを出す */
+  function periods(a) {
+    if (a.settle === "monthly") { var r = []; for (var m = 1; m <= 12; m++) r.push({ key: S.year + "-" + pad(m), label: m + "月分", ms: [m] }); return r; }
+    return [{ key: S.year + "-H1", label: "1–6月分", ms: [1, 2, 3, 4, 5, 6] }, { key: S.year + "-H2", label: "7–12月分", ms: [7, 8, 9, 10, 11, 12] }];
+  }
+  function payBlock(a) {
+    var payees = a.parties.filter(function (p) { return p.pay; });
+    if (!payees.length) return "";
+    var paid = (D.paid || {})[a.id] || {}, nowKey = nowYm();
+    var rows = periods(a).map(function (pd) {
+      var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; });
+      var amts = payees.map(function (p) { return Math.round(net * p.rate); });
+      if (!amts.some(function (x) { return x; }) && !paid[pd.key]) return "";
+      var lastYm = S.year + "-" + pad(pd.ms[pd.ms.length - 1]), open = lastYm >= nowKey, st = paid[pd.key];
+      var status = st ? "<span class='paid'>支払い済み " + esc(st.at || "") + "</span><button type='button' class='ghost sm' data-a='unpay' data-k='" + pd.key + "'>取り消す</button>"
+        : (open ? "<span class='muted'>締め前（途中経過）</span>" : "") + "<button type='button' class='btn sm' data-a='pay' data-k='" + pd.key + "'>支払い済みにする</button>";
+      return "<tr class='" + (st ? "done" : "") + "'><th>" + pd.label + "</th>" + amts.map(function (x) { return "<td>" + num(x) + "</td>"; }).join("") + "<td class='st'>" + status + "</td></tr>";
+    }).join("");
+    if (!rows) return "";
+    var unpaid = periods(a).filter(function (pd) { return !paid[pd.key]; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + payees.reduce(function (u, p) { return u + Math.max(0, Math.round(net * p.rate)); }, 0); }, 0);
+    return "<div class='half'><div class='hh'><h2>" + S.year + "年の支払い（" + (a.settle === "monthly" ? "月末締め" : "半期ごと") + "）</h2><span class='muted'>未払いの合計 " + yen(unpaid) + "</span></div>" +
+      "<div class='tbl'><table class='pay'><tr><th></th>" + payees.map(function (p) { return "<th>" + esc(p.name) + "</th>"; }).join("") + "<th></th></tr>" + rows + "</table></div></div>";
   }
   function soldTable(a) {
     var y = ((B.sold || {})[String(S.year)]) || {}, names = {};
@@ -280,6 +303,7 @@
       "<form data-f='artist' class='card'><h2>アーティスト</h2><label>名前<input name='name' value='" + esc(a.name) + "' required></label>" +
       "<label>自動割り当てのことば（読点「、」区切り）<input name='kw' value='" + esc((a.keywords || []).join("、")) + "' placeholder='例：たくぱん'></label>" +
       "<p class='muted small'>BASEに新しい商品が出たとき、商品名にこのことばが入っていれば自動でこのアーティストに割り当てます。</p>" +
+      "<label>支払いの締め<select name='settle'><option value='half'" + (a.settle !== "monthly" ? " selected" : "") + ">半期ごと（6月・12月）</option><option value='monthly'" + (a.settle === "monthly" ? " selected" : "") + ">月末締め</option></select></label>" +
       "<h3>BASEで売れたときに自動で入れる経費</h3><div class='rates'>" +
       "<label>グッズの経費（売値の%）<input name='cost' inputmode='decimal' value='" + pc(a.baseCostRate, 0.4) + "'></label>" +
       "<label>サイト手数料（売値の%）<input name='fee' inputmode='decimal' value='" + pc(a.baseFeeRate, 0.05) + "'></label>" +
@@ -288,7 +312,8 @@
       "<h3>取り分の比率</h3><div class='parties'>" + a.parties.map(function (p, i) {
         return "<div class='party'><input name='pn" + i + "' value='" + esc(p.name) + "' aria-label='名前'><input name='pr" + i + "' value='" + esc(p.role) + "' aria-label='役割'>" +
           "<span class='pct'><input name='pp" + i + "' inputmode='decimal' value='" + Math.round(p.rate * 1000) / 10 + "' aria-label='比率'>%</span>" +
-          "<label class='chk'><input type='checkbox' name='pw" + i + "'" + (p.wh ? " checked" : "") + ">源泉あり</label></div>";
+          "<label class='chk'><input type='checkbox' name='pw" + i + "'" + (p.wh ? " checked" : "") + ">源泉あり</label>" +
+          "<label class='chk'><input type='checkbox' name='py" + i + "'" + (p.pay ? " checked" : "") + ">支払い先</label></div>";
       }).join("") + "</div><p class='muted small'>合計 " + tot + "%（100%にしてください）</p>" +
       "<div class='mfoot'><button type='button' class='danger' data-a='delArtist'>このアーティストを削除</button><button type='submit' class='btn'>保存</button></div></form>" +
       "<form data-f='common' class='card'><h2>共通</h2><label>経費を払う人（読点「、」区切り）<input name='payers' value='" + esc(D.payers.join("、")) + "'></label>" +
@@ -329,6 +354,13 @@
     else if (a === "edit") { var e = D.entries.filter(function (x) { return x.id === t.getAttribute("data-id"); })[0]; if (e && e.src === "base") toast("BASEの売上は自動で入ります（注文がキャンセルされると自動で外れます）"); else if (e) entryForm(e); }
     else if (a === "close") closeModal();
     else if (a === "cell") showCell(t.getAttribute("data-kind"), t.getAttribute("data-ym"));
+    else if (a === "pay" || a === "unpay") {
+      var pk = t.getAttribute("data-k"), aid = S.artist, dd = new Date(), stamp = dd.getFullYear() + "/" + (dd.getMonth() + 1) + "/" + dd.getDate();
+      if (a === "unpay" && !confirmInline(t, "取り消す")) return;
+      busy(t, true);
+      mutate(function (d) { d.paid = d.paid || {}; d.paid[aid] = d.paid[aid] || {}; if (a === "pay") d.paid[aid][pk] = { at: stamp }; else delete d.paid[aid][pk]; })
+        .then(function () { toast(a === "pay" ? "支払い済みにしました" : "取り消しました"); route(); }, function () { busy(t, false); toast(status.error); });
+    }
     else if (a === "del") {
       if (!confirmInline(t, "本当に削除")) return;
       var id = t.getAttribute("data-id"); busy(t, true);
@@ -409,13 +441,13 @@
       }).then(function () { S.artist = nid; S.year = null; closeModal(); location.hash = "#/settings"; route(); }, fail);
     }
     else if (k === "artist") {
-      var ar = artist(), ps = ar.parties.map(function (p, i) { return { name: f["pn" + i].value.trim(), role: f["pr" + i].value.trim(), rate: (+String(f["pp" + i].value).replace(/[^\d.]/g, "") || 0) / 100, wh: f["pw" + i].checked }; });
+      var ar = artist(), ps = ar.parties.map(function (p, i) { return { name: f["pn" + i].value.trim(), role: f["pr" + i].value.trim(), rate: (+String(f["pp" + i].value).replace(/[^\d.]/g, "") || 0) / 100, wh: f["pw" + i].checked, pay: f["py" + i].checked }; });
       var tot = Math.round(sum(ps, function (p) { return p.rate; }) * 1000) / 10;
       if (tot !== 100) { busy(btn, false); toast("比率の合計が" + tot + "%です。100%にしてください"); return; }
       var name = f.name.value.trim(), rd = function (el) { return (+String(el.value).replace(/[^\d.]/g, "") || 0) / 100; };
-      var cost = rd(f.cost), fee = rd(f.fee), consign = rd(f.consign), kw = f.kw.value.split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var settle = f.settle.value, cost = rd(f.cost), fee = rd(f.fee), consign = rd(f.consign), kw = f.kw.value.split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean);
       if (cost > 1 || fee > 1 || consign > 1) { busy(btn, false); toast("割合は100%以下にしてください"); return; }
-      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; x.baseFeeRate = fee; x.commissionRate = consign; x.keywords = kw; } }); }).then(function () { toast("保存しました"); route(); }, fail);
+      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; x.baseFeeRate = fee; x.commissionRate = consign; x.keywords = kw; x.settle = settle; } }); }).then(function () { toast("保存しました"); route(); }, fail);
     }
     else if (k === "common") {
       var payers = f.payers.value.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean), wh = (+String(f.wh.value).replace(/[^\d.]/g, "") || 0) / 100;

@@ -159,3 +159,11 @@ table.sold th:first-child{white-space:normal;min-width:260px}
 .brk ul{list-style:none;margin-top:6px}
 .brk ul li{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--sub);padding:2px 0 2px 10px}
 .brk ul li span:last-child{white-space:nowrap}
+
+table.pay{min-width:520px}
+table.pay td.st{text-align:right;white-space:nowrap}
+table.pay td.st .muted{font-size:11px;margin-right:8px}
+.btn.sm,.ghost.sm{padding:5px 12px;font-size:12px;border-radius:6px}
+.paid{font-size:12px;font-weight:700;margin-right:8px}
+table.pay tr.done td:not(.st){color:var(--sub)}
+.party{grid-template-columns:1fr 1.6fr 90px auto auto}
