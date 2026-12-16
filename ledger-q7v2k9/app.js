@@ -135,7 +135,7 @@
       a.parties.map(function (p) {
         var vals = h.cols.map(function (c) { return c.net * p.rate; }), t = h.tot.net * p.rate;
         var wh = p.wh ? (t > 0 ? "-" + Math.round(t * D.wh).toLocaleString("ja-JP") : "—") : "";
-        return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%</small>", vals, t, "party", wh);
+        return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%</small>", vals, t, "pt", wh);
       }).join("") +
       "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>経費を払った人（立替）</td></tr>" +
       D.payers.map(function (p) { var vals = h.cols.map(function (c) { return c.paid[p] || 0; }); return row(esc(p), vals, sum(vals, function (v) { return v; }), "payer"); }).join("");
