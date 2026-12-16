@@ -53,9 +53,19 @@
     if (!Array.isArray(v.entries)) v.entries = [];
     if (!Array.isArray(v.payers)) v.payers = EMPTY.payers.slice();
     if (v.wh == null) v.wh = EMPTY.wh;
+    if (!v.baseMap || typeof v.baseMap !== "object") v.baseMap = {};
     return v;
   }
-  function refresh() { return load().then(function (v) { D = normalize(v); }); }
+  function loadKey(k) {
+    return req(REST + "?key=eq." + encodeURIComponent(k) + "&select=value", { headers: HEAD }, "読み込み", 2).then(function (rows) { return rows && rows.length ? rows[0].value : null; });
+  }
+  function saveKey(k, v) {
+    return req(REST, { method: "POST", headers: Object.assign({}, HEAD, { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify({ key: k, value: v }) }, "保存", 1);
+  }
+  var B = {}, Q = [];   // BASE の商品・在庫（GitHub Actions が15分ごとに更新）と、在庫変更の順番待ち
+  function refresh() {
+    return Promise.all([load(), loadKey("asv_base"), loadKey("asv_stock_req")]).then(function (r) { D = normalize(r[0]); B = r[1] || {}; Q = Array.isArray(r[2]) ? r[2] : []; });
+  }
   // 変更は「最新を読み直す → 変更を当てる → 保存」の順で行い、ほかの端末の入力を消さない
   function mutate(fn) {
     return refresh().then(function () { fn(D); return save(D); }).then(function () { return refresh(); });
@@ -98,7 +108,7 @@
   /* ---------- 画面の部品 ---------- */
   function header(sub) {
     var a = artist();
-    var tabs = [["dash", "#/", "集計"], ["records", "#/records", "記録"], ["settings", "#/settings", "設定"]];
+    var tabs = [["dash", "#/", "集計"], ["records", "#/records", "記録"], ["stock", "#/stock", "在庫（BASE）"], ["settings", "#/settings", "設定"]];
     return "<header class='bar'><div class='brand'><b>ASOVIVA Group.</b><span>収支表</span></div>" +
       "<button type='button' class='ghost' data-a='logout'>ログアウト</button></header>" +
       "<nav class='artists'>" + D.artists.map(function (x) { return "<button type='button' data-a='artist' data-id='" + esc(x.id) + "'" + (a && x.id === a.id ? " class='on'" : "") + ">" + esc(x.name) + "</button>"; }).join("") +
@@ -159,7 +169,7 @@
         var g = groups[k], inc = sum(g.filter(function (e) { return e.kind === "inc"; }), function (e) { return +e.amount; }), exp = sum(g.filter(function (e) { return e.kind === "exp"; }), function (e) { return +e.amount; });
         return "<div class='mgroup'><div class='mh'><h3>" + (+k.slice(5)) + "月</h3><span>収益 " + yen(inc) + "　経費 " + yen(exp) + "</span></div><ul class='rec'>" +
           g.map(function (e) {
-            return "<li><button type='button' data-a='edit' data-id='" + esc(e.id) + "'><span class='tag " + e.kind + "'>" + (e.kind === "inc" ? "収益" : "経費") + "</span>" +
+            return "<li><button type='button' data-a='edit' data-id='" + esc(e.id) + "'><span class='tag " + e.kind + "'>" + (e.src === "base" ? "BASE" : e.kind === "inc" ? "収益" : "経費") + "</span>" +
               "<span class='t'>" + esc(e.title) + (e.who ? "<small>" + esc(e.who) + "</small>" : "") + "</span><b class='" + (e.kind === "exp" ? "neg" : "") + "'>" + (e.kind === "exp" ? "-" : "") + yen(e.amount).replace("-", "") + "</b></button></li>";
           }).join("") + "</ul></div>";
       }).join("") : "<p class='muted empty'>記録はまだありません</p>") + "</section>";
@@ -180,6 +190,42 @@
       "<button type='button' class='ghost' data-a='close'>やめる</button><button type='submit' class='btn'>保存</button></div></form>");
   }
 
+  /* ---------- 在庫（BASE） ---------- */
+  function hm(iso) { if (!iso) return ""; var d = new Date(iso); return (d.getMonth() + 1) + "/" + d.getDate() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function pendingOf(itemId, varId) { return Q.filter(function (q) { return String(q.item_id) === String(itemId) && String(q.variation_id || "") === String(varId || ""); }).slice(-1)[0]; }
+  function stockCell(it, v) {
+    var cur = v ? v.stock : it.stock, p = pendingOf(it.id, v && v.id);
+    return "<form class='stk' data-f='stock' data-item='" + it.id + "' data-var='" + (v ? v.id : "") + "'>" +
+      "<span class='vn'>" + (v ? esc(v.name || "（名前なし）") : "在庫") + "</span>" +
+      "<b class='" + (cur <= 0 ? "neg" : "") + "'>" + cur + "</b>" +
+      "<input name='count' inputmode='numeric' value='" + (p ? p.count : cur) + "' aria-label='新しい在庫数'>" +
+      "<button type='submit' class='ghost'>変更</button>" + (p ? "<em>反映待ち（" + p.count + "）</em>" : "") + "</form>";
+  }
+  function viewStock() {
+    var items = B.items || [], opts = function (sel) {
+      return "<option value=''>— 未割り当て</option>" + D.artists.map(function (a) { return "<option value='" + esc(a.id) + "'" + (a.id === sel ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") +
+        "<option value='__none'" + (sel === "__none" ? " selected" : "") + ">対象外（収支表に入れない）</option>";
+    };
+    var info = B.synced_at ? "最終同期 " + hm(B.synced_at) + "（15分ごとに自動）" : "まだ同期していません。BASEのトークンを登録すると、15分以内に商品が表示されます。";
+    var html = header("stock") + "<section class='wrap'><div class='sync'><span class='muted'>" + esc(info) + "</span>" +
+      (D.baseSince ? "<span class='muted'>売上の取り込み：" + esc(D.baseSince) + " 以降の注文</span>" : "<span class='muted'>売上の取り込み：停止中（設定で開始日を入れると始まります）</span>") + "</div>" +
+      ((B.errors || []).length ? "<p class='err'>" + B.errors.map(esc).join("<br>") + "</p>" : "") +
+      ((B.unassigned || []).length ? "<div class='card warn'><h2>アーティストが決まっていない売上</h2>" + B.unassigned.map(function (u) { return "<p>" + esc(u.title) + "　" + u.count + "個・" + yen(u.total) + "</p>"; }).join("") + "<p class='muted small'>下の一覧で商品にアーティストを割り当てると、次の同期で収益に入ります。</p></div>" : "") +
+      (items.length ? "<ul class='items'>" + items.map(function (it) {
+        var sel = D.baseMap[String(it.id)] || "";
+        return "<li><div class='ih'>" + (it.image ? "<img src='" + esc(it.image) + "' alt='' loading='lazy'>" : "<span class='noimg'></span>") +
+          "<div class='in'><b>" + esc(it.name) + "</b><span class='muted'>" + (it.price != null ? yen(it.price) : "") + (it.visible === false ? "・非公開" : "") + "</span>" +
+          "<select data-a='map' data-item='" + it.id + "'>" + opts(sel) + "</select></div></div>" +
+          "<div class='stks'>" + (it.variations && it.variations.length ? it.variations.map(function (v) { return stockCell(it, v); }).join("") : stockCell(it, null)) + "</div></li>";
+      }).join("") + "</ul>" : "<p class='muted empty'>商品はまだ表示できません</p>") +
+      ((B.log || []).length ? "<h3 class='lh'>最近の在庫変更</h3><ul class='log'>" + B.log.slice().reverse().slice(0, 10).map(function (l) {
+        var it = items.filter(function (x) { return String(x.id) === String(l.item_id); })[0];
+        return "<li>" + esc(hm(l.at)) + "　" + esc(it ? it.name : l.item_id) + " → " + l.count + "　" + (l.ok ? "反映済み" : "<span class='neg'>" + esc(l.msg) + "</span>") + "</li>";
+      }).join("") + "</ul>" : "") +
+      "<p class='note'>在庫は「新しい在庫数」を入れて変更を押すと、次の同期（最大15分後）でBASEに反映されます。売上は注文の商品をアーティストに割り当てたものだけ、その月の収益に自動で入ります（BASEの手数料は引いていない、お客様が払った金額です）。</p></section>";
+    app.innerHTML = html;
+  }
+
   /* ---------- 設定 ---------- */
   function viewSettings() {
     var a = artist();
@@ -195,6 +241,8 @@
       "<div class='mfoot'><button type='button' class='danger' data-a='delArtist'>このアーティストを削除</button><button type='submit' class='btn'>保存</button></div></form>" +
       "<form data-f='common' class='card'><h2>共通</h2><label>経費を払う人（読点「、」区切り）<input name='payers' value='" + esc(D.payers.join("、")) + "'></label>" +
       "<label>源泉徴収の率（%）<input name='wh' inputmode='decimal' value='" + Math.round(D.wh * 10000) / 100 + "'></label>" +
+      "<label>BASEの売上を取り込む開始日<input type='date' name='since' value='" + esc(D.baseSince || "") + "'></label>" +
+      "<p class='muted small'>この日以降の注文だけを、収益として自動で入れます（それより前は手入力の記録と重ならないように取り込みません）。空にすると取り込みを止めます。</p>" +
       "<div class='mfoot'><button type='submit' class='btn'>保存</button></div></form></section>";
   }
   function viewEmpty() {
@@ -211,7 +259,7 @@
     if (!D) { app.innerHTML = "<p class='boot'>読み込み中…</p>"; return refresh().then(route, function () { app.innerHTML = "<div class='login'><p>読み込みに失敗しました</p><p class='err'>" + esc(status.error) + "</p><button type='button' class='btn' data-a='reload'>再読み込み</button></div>"; }); }
     pickDefaults();
     var h = location.hash || "#/";
-    if (h.indexOf("#/records") === 0) viewRecords(); else if (h.indexOf("#/settings") === 0) viewSettings(); else viewDash();
+    if (h.indexOf("#/records") === 0) viewRecords(); else if (h.indexOf("#/stock") === 0) viewStock(); else if (h.indexOf("#/settings") === 0) viewSettings(); else viewDash();
   }
   window.addEventListener("hashchange", route);
 
@@ -226,7 +274,7 @@
     else if (a === "artist") { S.artist = t.getAttribute("data-id"); S.year = null; S.recMonth = ""; route(); }
     else if (a === "year") { S.year += +t.getAttribute("data-d"); S.recMonth = ""; route(); }
     else if (a === "new") entryForm(null);
-    else if (a === "edit") { var e = D.entries.filter(function (x) { return x.id === t.getAttribute("data-id"); })[0]; if (e) entryForm(e); }
+    else if (a === "edit") { var e = D.entries.filter(function (x) { return x.id === t.getAttribute("data-id"); })[0]; if (e && e.src === "base") toast("BASEの売上は自動で入ります（注文がキャンセルされると自動で外れます）"); else if (e) entryForm(e); }
     else if (a === "close") closeModal();
     else if (a === "del") {
       if (!confirmInline(t, "本当に削除")) return;
@@ -253,6 +301,11 @@
   }
   app.addEventListener("change", function (ev) {
     var t = ev.target; if (t.getAttribute("data-a") === "recMonth") { S.recMonth = t.value; route(); }
+    if (t.getAttribute("data-a") === "map") {
+      var item = t.getAttribute("data-item"), val = t.value; t.disabled = true;
+      mutate(function (d) { if (!d.baseMap) d.baseMap = {}; if (val) d.baseMap[item] = val; else delete d.baseMap[item]; })
+        .then(function () { toast("割り当てました（売上は次の同期で反映）"); route(); }, function () { toast(status.error); route(); });
+    }
   });
   document.addEventListener("submit", function (ev) {
     var f = ev.target, k = f.getAttribute("data-f"); if (!k) return; ev.preventDefault();
@@ -263,6 +316,17 @@
     }
     busy(btn, true);
     var fail = function () { busy(btn, false); toast(status.error || "保存できませんでした"); };
+    if (k === "stock") {
+      var cnt = parseInt(String(f.count.value).replace(/[^\d]/g, ""), 10);
+      if (isNaN(cnt) || cnt < 0 || cnt > 100000) { busy(btn, false); toast("0〜100000の数を入れてください"); return; }
+      var rq = { id: newId(), item_id: +f.getAttribute("data-item"), variation_id: f.getAttribute("data-var") ? +f.getAttribute("data-var") : null, count: cnt, at: new Date().toISOString() };
+      loadKey("asv_stock_req").then(function (q) {
+        q = Array.isArray(q) ? q : [];
+        q = q.filter(function (x) { return !(x.item_id === rq.item_id && String(x.variation_id || "") === String(rq.variation_id || "")); });
+        q.push(rq); return saveKey("asv_stock_req", q).then(function () { Q = q; });
+      }).then(function () { toast("次の同期（最大15分後）でBASEに反映します"); route(); }, fail);
+      return;
+    }
     if (k === "entry") {
       var amt = Math.round(+String(f.amount.value).replace(/[^\d.\-]/g, ""));
       if (!amt) { busy(btn, false); toast("金額を入れてください"); return; }
@@ -294,7 +358,8 @@
     }
     else if (k === "common") {
       var payers = f.payers.value.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean), wh = (+String(f.wh.value).replace(/[^\d.]/g, "") || 0) / 100;
-      mutate(function (d) { d.payers = payers; d.wh = wh; }).then(function () { toast("保存しました"); route(); }, fail);
+      var since = f.since.value;
+      mutate(function (d) { d.payers = payers; d.wh = wh; d.baseSince = since; }).then(function () { toast("保存しました"); route(); }, fail);
     }
   });
 

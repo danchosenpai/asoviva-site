@@ -115,3 +115,27 @@ input:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
 .login input{text-align:center;margin-bottom:10px}
 .login .btn{width:100%}
 .login .err{padding:0 0 10px}
+
+/* 在庫（BASE） */
+.sync{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;margin-bottom:16px}
+.card.warn{border-color:var(--neg)}
+.card.warn p{font-size:13px}
+.items{list-style:none;display:grid;gap:10px}
+.items li{background:var(--card);border:1px solid var(--line);padding:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
+.ih{display:flex;gap:12px;min-width:0}
+.ih img,.noimg{flex:none;width:64px;height:64px;object-fit:cover;border-radius:6px;background:var(--soft)}
+.in{min-width:0;display:flex;flex-direction:column;gap:4px}
+.in b{font-size:14px;line-height:1.4}
+.in .muted{font-size:12px}
+.in select{margin-top:4px;padding:6px 10px;font-size:13px;max-width:240px}
+.stks{display:grid;gap:6px}
+.stk{display:grid;grid-template-columns:minmax(0,1fr) 48px 80px auto;gap:8px;align-items:center}
+.stk .vn{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stk b{font:600 16px "Space Grotesk",sans-serif;text-align:right}
+.stk input{margin:0;padding:6px 8px;text-align:right}
+.stk .ghost{padding:6px 10px}
+.stk em{grid-column:1/-1;font-style:normal;font-size:11px;color:#b07a00;text-align:right}
+.lh{font-size:13px;color:var(--sub);margin:26px 0 8px}
+.log{list-style:none;font-size:12px;color:var(--sub);margin-bottom:20px}
+.log li{padding:4px 0;border-bottom:1px solid var(--soft)}
+@media (max-width:720px){.items li{grid-template-columns:1fr}}
