@@ -233,6 +233,8 @@
     var tot = Math.round(sum(a.parties, function (p) { return p.rate; }) * 1000) / 10;
     app.innerHTML = header("settings") + "<section class='wrap'>" +
       "<form data-f='artist' class='card'><h2>アーティスト</h2><label>名前<input name='name' value='" + esc(a.name) + "' required></label>" +
+      "<label>BASE売上のうち経費とする割合（%）<input name='cost' inputmode='decimal' value='" + Math.round((a.baseCostRate == null ? 0.4 : a.baseCostRate) * 1000) / 10 + "'></label>" +
+      "<p class='muted small'>BASEで売れたとき、売値のこの割合を自動で経費として記録します（次の同期から反映）。</p>" +
       "<h3>取り分の比率</h3><div class='parties'>" + a.parties.map(function (p, i) {
         return "<div class='party'><input name='pn" + i + "' value='" + esc(p.name) + "' aria-label='名前'><input name='pr" + i + "' value='" + esc(p.role) + "' aria-label='役割'>" +
           "<span class='pct'><input name='pp" + i + "' inputmode='decimal' value='" + Math.round(p.rate * 1000) / 10 + "' aria-label='比率'>%</span>" +
@@ -342,7 +344,7 @@
     else if (k === "newArtist") {
       var nm = f.name.value.trim(), nid = newId();
       mutate(function (d) {
-        d.artists.push({ id: nid, name: nm, parties: [
+        d.artists.push({ id: nid, name: nm, baseCostRate: 0.4, parties: [
           { name: nm, role: "アーティスト", rate: 0.1, wh: true },
           { name: "児山", role: "作詞作曲・REC・MIX・アレンジ", rate: 0.3, wh: true },
           { name: "ASOVEAT", role: "プロデューサー・レーベル業務", rate: 0.3, wh: false },
@@ -353,8 +355,9 @@
       var ar = artist(), ps = ar.parties.map(function (p, i) { return { name: f["pn" + i].value.trim(), role: f["pr" + i].value.trim(), rate: (+String(f["pp" + i].value).replace(/[^\d.]/g, "") || 0) / 100, wh: f["pw" + i].checked }; });
       var tot = Math.round(sum(ps, function (p) { return p.rate; }) * 1000) / 10;
       if (tot !== 100) { busy(btn, false); toast("比率の合計が" + tot + "%です。100%にしてください"); return; }
-      var name = f.name.value.trim();
-      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; } }); }).then(function () { toast("保存しました"); route(); }, fail);
+      var name = f.name.value.trim(), cost = (+String(f.cost.value).replace(/[^\d.]/g, "") || 0) / 100;
+      if (cost > 1) { busy(btn, false); toast("経費の割合は100%以下にしてください"); return; }
+      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; } }); }).then(function () { toast("保存しました"); route(); }, fail);
     }
     else if (k === "common") {
       var payers = f.payers.value.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean), wh = (+String(f.wh.value).replace(/[^\d.]/g, "") || 0) / 100;
