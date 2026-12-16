@@ -59,8 +59,8 @@
   };
 
   /* ---------- ヘッダー（部門の切り替え） ---------- */
-  var ROOT = location.pathname.replace(/(store|video|music|goods|chan32|hearing)\/[^/]*$/, "").replace(/[^/]*$/, "");
-  A.SECTIONS = [["hub", "", "総合"], ["store", "store/", "ASOVIVA Store"], ["goods", "goods/", "GOODS LIST"], ["video", "video/", "映像部門"], ["music", "music/", "音楽部門"], ["chan32", "chan32/", "ちゃんみつ"], ["hearing", "hearing/", "ヒアリング"]];
+  var ROOT = location.pathname.replace(/(store|video|music|goods|order|chan32|hearing)\/[^/]*$/, "").replace(/[^/]*$/, "");
+  A.SECTIONS = [["hub", "", "総合"], ["store", "store/", "ASOVIVA Store"], ["goods", "goods/", "GOODS LIST"], ["order", "order/", "小ロット注文"], ["video", "video/", "映像部門"], ["music", "music/", "音楽部門"], ["chan32", "chan32/", "ちゃんみつ"], ["hearing", "hearing/", "ヒアリング"]];
   A.bar = function (active, sub) {
     return "<header class='bar'><a class='brand' href='" + ROOT + "'><b>ASOVIVA Group.</b><span>" + A.esc(sub || "管理") + "</span></a>" +
       "<nav class='sect'>" + A.SECTIONS.map(function (s) { return "<a href='" + ROOT + s[1] + "'" + (s[0] === active ? " class='on'" : "") + ">" + s[2] + "</a>"; }).join("") + "</nav>" +

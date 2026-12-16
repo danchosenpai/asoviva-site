@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>小ロットグッズ注文</title>
+<link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111111);--card:light-dark(#ffffff,#1a1a1a);--ink:light-dark(#252525,#f2f2f2);--sub:light-dark(#7a7a7a,#a0a0a0);--line:light-dark(#e3e3e3,#2e2e2e);--tint:light-dark(#f4f4f2,#1f1f1f);--red:#e8452c;--ac:var(--ink);--on:light-dark(#ffffff,#111111);--grad:linear-gradient(90deg,#e8452c,#f08a32 45%,#8f9a86 70%,#3f8fe0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 "Noto Sans JP","Hiragino Sans",sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.3}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.btn{height:50px;padding:0 28px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--on);font-weight:700;font-size:15px}
+.btn.ghost{background:transparent;color:var(--ink)}
+.sh{font:800 14px/1 "Inter","Noto Sans JP",sans-serif;letter-spacing:.08em;margin:0 0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.cartbtn{position:fixed;top:14px;right:16px;z-index:25;width:46px;height:46px;border-radius:50%;border:0;background:var(--bg);display:grid;place-items:center}
+.cartbtn svg{width:24px;height:24px;fill:var(--ink)}
+.cartbtn b{position:absolute;top:4px;right:2px;background:var(--red);color:#fff;border-radius:999px;min-width:18px;height:18px;font:700 11px/18px "Inter",sans-serif;padding:0 5px}
+.cartbtn b:empty,.cartbtn b[data-n="0"]{display:none}
+.hd{text-align:center;padding:44px 0 26px}
+.logo{display:inline-block;text-decoration:none;font:900 clamp(30px,6vw,46px)/1 "Inter",sans-serif;letter-spacing:.18em;padding-left:.18em}
+.logo small{display:block;font:500 11px/1 "Inter",sans-serif;letter-spacing:.2em;color:var(--sub);margin-top:14px}.logo small b{font-weight:800;color:var(--ink)}
+nav ul{display:flex;justify-content:center;flex-wrap:wrap;list-style:none;margin:30px 0 0;padding:0}
+nav li{border-left:1px solid var(--ink);padding:0 18px;line-height:1.2;margin:6px 0}
+nav li:last-child{border-right:1px solid var(--ink)}
+nav a{font:700 13px/1 "Inter","Noto Sans JP",sans-serif;letter-spacing:.06em;text-decoration:none;cursor:pointer}
+nav a:hover{opacity:.6}
+@media(max-width:560px){nav li{padding:0 10px}nav a{font-size:12px}}
+</style>
+<button class="cartbtn" id="openCart" aria-label="カートを開く"><svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.4 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L21 8H7"/><circle cx="10" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/></svg><b id="badge" data-n="0">0</b></button>
+<header class="hd wrap">
+  <a class="logo" href="#top" id="brand">GOODS LIST<small>supported by <b>ASOVIVA Group.</b></small></a>
+  <nav><ul><li><a href="#top">HOME</a></li><li><a href="#all">ALL ITEM</a></li><li><a href="#category">CATEGORY</a></li><li><a href="#guide">ご注文の流れ</a></li></ul></nav>
+</header>
+
+<style>
+.banner{background:#151515;color:#fff;border-radius:2px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;min-height:300px;margin-bottom:34px}
+.banner .t{padding:36px clamp(22px,4vw,48px)}
+.banner .k{font:600 11px/1 "Inter",sans-serif;letter-spacing:.4em;color:#f08a32}
+.banner h2{font:900 clamp(24px,3.2vw,36px)/1.3 "Noto Sans JP",sans-serif;margin:14px 0 10px}
+.banner h2 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.banner p{margin:0;font-size:14px;opacity:.75}
+.banner .art{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:24px}
+.banner .art div{aspect-ratio:1;background:#242424;border-radius:4px;display:grid;place-items:center;color:#f4f4f2}
+.banner .art svg{width:52%;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+.banner .art div:nth-child(2) svg,.banner .art div:nth-child(6) svg{stroke:#f08a32}
+.banner .art div:nth-child(4) svg{stroke:#3f8fe0}
+@media(max-width:700px){.banner{grid-template-columns:1fr}.banner .art{padding:0 22px 24px}}
+</style>
+<main class="wrap" id="view"></main>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 14px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}}
+.tile{text-decoration:none;display:block}
+.ph{aspect-ratio:1;background:var(--tint);display:grid;place-items:center;position:relative;overflow:hidden}
+.ph svg{width:48%;fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s}
+.ph img{width:100%;height:100%;object-fit:cover}
+.tile:hover .ph svg{transform:scale(1.06)}
+.badge{position:absolute;top:8px;left:8px;width:42px;height:42px;border-radius:50%;background:var(--red);color:#fff;font:700 10px/42px "Noto Sans JP",sans-serif;text-align:center}
+.tile .n{font-size:13px;margin:10px 0 2px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile .lt2{font-size:11px;color:var(--sub);margin:2px 0 0}
+.tile .p{font:800 15px/1.4 "Inter",sans-serif}.tile .p small{font:400 11px "Noto Sans JP",sans-serif;color:var(--sub);margin-left:4px}
+.cats{list-style:none;padding:0;margin:0;border-top:1px solid var(--ink)}
+.cats li{border-bottom:1px solid var(--ink)}
+.cats a{display:flex;justify-content:space-between;padding:13px 4px;font-size:14px;text-decoration:none;cursor:pointer}
+.cats a::after{content:"›";color:var(--sub)}
+.notice{border:1.5px solid var(--ink);text-align:center;padding:16px;margin:40px 0 0;font-size:13px;line-height:1.6}
+.notice b{display:block;font-size:17px}
+.sec{margin-top:56px}
+.ttl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px}
+.ttl .sh{margin:0}.ttl span{font-size:12px;color:var(--sub)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--ink)}
+.steps div{padding:16px 12px 0 0}
+.steps b{font:900 26px/1 "Inter",sans-serif;display:block;margin-bottom:8px}
+.steps h3{font-size:15px;margin-bottom:4px}.steps p{margin:0;font-size:13px;color:var(--sub);line-height:1.7}
+@media(max-width:640px){.steps{grid-template-columns:1fr}.steps div{border-bottom:1px solid var(--line);padding:14px 0}}
+.more{display:block;margin:28px auto 0;width:min(240px,100%)}
+</style>
+
+<style>
+.crumb{font-size:12px;color:var(--sub);margin:0 0 18px}.crumb a{cursor:pointer;text-decoration:none}.crumb a:hover{text-decoration:underline}
+.pd{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:start}
+@media(max-width:760px){.pd{grid-template-columns:1fr;gap:22px}}
+.gal .ph svg{width:52%}
+.thumbs{display:flex;gap:8px;margin-top:10px}
+.thumbs button{width:64px;height:64px;border:1px solid var(--line);background:var(--tint);padding:0;display:grid;place-items:center;overflow:hidden}
+.thumbs button[aria-current=true]{border-color:var(--ink)}
+.thumbs svg{width:60%;fill:none;stroke:var(--ink);stroke-width:1.4}
+.info h1{font-size:20px;font-weight:700;line-height:1.5}
+.info .pr{font:900 28px/1.2 "Inter",sans-serif;margin:10px 0 2px}.info .pr small{font:400 13px "Noto Sans JP",sans-serif;color:var(--sub);margin-left:6px}
+.info .min{font-size:12px;color:var(--sub);margin:0 0 18px}
+.ld{background:var(--tint);border-left:3px solid var(--red);padding:10px 14px;margin:0 0 18px;font-size:13px;line-height:1.7}.ld b{display:block;font-size:14px}.ld span{color:var(--sub)}
+.desc{font-size:14px;line-height:1.9;margin:0 0 18px;white-space:pre-line}
+.specs{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:22px}
+.specs th,.specs td{border-top:1px solid var(--line);padding:9px 4px;text-align:left;vertical-align:top}
+.specs th{width:7em;color:var(--sub);font-weight:500}
+.opt label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+.opt select{width:100%;height:46px;border:1px solid var(--ink);border-radius:4px;background:var(--bg);padding:0 12px;font-size:16px;margin-bottom:14px}
+.qrow{display:flex;align-items:center;border:1px solid var(--ink);border-radius:4px;width:fit-content;margin-bottom:8px}
+.qrow button{width:48px;height:46px;border:0;background:none;font-size:20px}
+.qrow input{width:72px;height:46px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:center;font:700 16px "Inter",sans-serif;background:none}
+.sub{font-size:13px;color:var(--sub);margin:0 0 18px}.sub b{color:var(--ink);font:800 15px "Inter","Noto Sans JP",sans-serif}
+.info .btn{width:100%;height:54px;font-size:16px}
+.info .note{font-size:12px;color:var(--sub);margin:14px 0 0;line-height:1.7}
+.row6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.row6{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:6px}.row6 .tile{flex:0 0 36%;scroll-snap-align:start}}
+.row6 .n{font-size:12px;-webkit-line-clamp:1}.row6 .p{font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,160%);z-index:35;background:var(--ink);color:var(--on);border-radius:6px;padding:10px 10px 10px 18px;display:flex;align-items:center;gap:14px;font-size:14px;transition:transform .3s,visibility .3s;visibility:hidden;width:max-content;max-width:calc(100% - 24px)}
+.toast.on{transform:translate(-50%,0);visibility:visible}
+.toast button{height:40px;padding:0 16px;border:0;border-radius:4px;background:var(--red);color:#fff;font-weight:700;font-size:13px}
+footer{margin-top:40px;border-top:1px solid var(--line);padding:24px 0 40px;text-align:center;font-size:12px;color:var(--sub)}
+footer p{margin:4px 0}
+</style>
+<style>
+.sup{max-width:1000px;margin:70px auto 0;padding:0 20px}
+.sup div{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;padding:22px 4px}
+.sup .k{font:500 11px/1.6 "Inter",sans-serif;letter-spacing:.2em;color:var(--sub)}.sup .k b{display:block;font:900 22px/1.2 "Inter",sans-serif;letter-spacing:.02em;color:var(--ink)}
+.sup p{margin:0;font-size:13px;line-height:1.8}
+@media(max-width:600px){.sup div{grid-template-columns:1fr;gap:10px}}
+</style>
+<section class="sup"><div><p class="k">SUPPORTED BY<b>ASOVIVA Group.</b></p><p>GOODS LISTのグッズ制作は、デザインと製造をASOVIVA Group.がサポートしています。</p></div></section>
+<footer><p>招待された方専用のページです</p><p>© GOODS LIST　supported by ASOVIVA Group.</p></footer>
+<div class="toast" id="toast"><span id="toastT">カートに追加しました</span><button id="toastB">カートを見る</button></div>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgb(10 4 12/.5);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);z-index:41;transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:0 20px;height:64px;border-bottom:1px solid var(--line);flex:none}
+.dh h2{font-size:22px;letter-spacing:.2em}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:20px;line-height:1}
+.db{overflow-y:auto;padding:18px 20px 24px;flex:1}
+.empty{text-align:center;color:var(--sub);padding:60px 0}
+.line{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.lt{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:start}
+.lt .ico{width:56px;height:56px;border-radius:12px;background:var(--tint);color:var(--ac);display:grid;place-items:center}
+.lt .ico svg{width:34px;fill:none;stroke:currentColor;stroke-width:1.4}
+.lt h3{font:900 16px/1.4 "Noto Sans JP",sans-serif;letter-spacing:0}
+.lt .v{font-size:13px;color:var(--sub)}
+.rm{border:0;background:none;color:var(--sub);font-size:13px;height:32px;text-decoration:underline}
+.lq{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:18px}
+.qty input{width:64px;height:40px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.ls{font-weight:700;font-size:17px}
+.drop{margin-top:12px;border:1.5px dashed var(--line);border-radius:12px;padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.drop.over{border-color:var(--red);background:var(--tint)}
+.drop label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--red);font-weight:500;cursor:pointer;min-height:44px}
+.drop label svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.th{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--tint);display:grid;place-items:center;font-size:11px;color:var(--sub);text-align:center}
+.th img{width:100%;height:100%;object-fit:cover}
+.th button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgb(0 0 0/.6);color:#fff;font-size:13px;line-height:1}
+.hint{width:100%;font-size:12px;color:var(--sub);margin:0}
+.ln{margin-top:10px;width:100%;min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:16px;resize:vertical}
+.who{margin-top:24px;border-top:1px solid var(--line);padding-top:20px}
+.who h3{font-size:18px;margin-bottom:12px}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fg .full{grid-column:1/-1}
+@media(max-width:480px){.fg{grid-template-columns:1fr}}
+.fg label{display:block;font-size:13px;font-weight:500;margin-bottom:4px}
+.fg label em{color:var(--red);font-style:normal;margin-left:6px}
+.fg input,.fg select,.fg textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
+.fg textarea{min-height:80px;resize:vertical}
+.dm{margin:0;font-size:13px;line-height:1.7;background:var(--tint);padding:10px 12px;border-radius:4px}.dm:empty{display:none}.dm.ng{background:#fdecea;color:#b3261e}
+.warn{font-size:12px;color:var(--sub);margin:12px 0 0}
+.df{border-top:1px solid var(--line);padding:14px 20px;flex:none;background:var(--card)}
+.tr{display:flex;justify-content:space-between;font-size:14px;color:var(--sub)}
+.tr.big{font:900 22px/1.3 "Inter","Noto Sans JP",sans-serif;color:var(--ink);font-weight:700;margin:4px 0 12px}
+.df .btn{width:100%;height:52px;font-size:16px}
+.df .btn:disabled{opacity:.35}
+.err{color:#c0392b;font-size:13px;margin:0 0 8px}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="カート" aria-hidden="true">
+  <div class="dh"><h2>CART</h2><button class="x" id="closeCart" aria-label="閉じる">×</button></div>
+  <div class="db">
+    <div id="lines"></div>
+    <div class="who" id="who" hidden>
+      <h3>ご注文者さま</h3>
+      <form class="fg" id="f" novalidate>
+        <div><label for="name">お名前（芸名）<em>必須</em></label><input type="text" id="name" autocomplete="off"></div>
+        <div><label for="kumi">組</label><select id="kumi"><option value="">選択</option><option>花組</option><option>月組</option><option>雪組</option><option>星組</option><option>宙組</option><option>専科</option><option>その他</option></select></div>
+        <div><label for="contact">ご連絡先（メール・LINE ID）<em>必須</em></label><input type="text" id="contact" autocomplete="off"></div>
+        <div><label for="due">お受け取り希望日</label><input type="date" id="due"></div>
+        <p class="dm full" id="dueMsg"></p>
+        <div class="full"><label for="use">用途</label><input type="text" id="use" placeholder="例：お茶会のお土産、会のスカーフ"></div>
+        <div class="full"><label for="memo">全体のご要望</label><textarea id="memo" placeholder="イメージカラー、雰囲気、入れたい文字など"></textarea></div>
+      </form>
+      <p class="warn">お写真をお使いになる場合は、劇団の規定で使用できるものかを事前にご確認ください。</p>
+    </div>
+  </div>
+  <div class="df">
+    <p class="err" id="err" hidden></p>
+    <div class="tr"><span id="cnt">0点</span><span>送料別</span></div>
+    <div class="tr big"><span>小計（税別）</span><span id="total">¥0</span></div>
+    <button class="btn" id="send" disabled>注文を送る</button>
+  </div>
+</aside>
+
+<style>
+dialog{border:0;border-radius:20px;padding:0;max-width:540px;width:calc(100% - 32px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgb(10 4 12/.55)}
+.dl{padding:26px}
+.dl h2{font-size:24px;margin-bottom:10px}
+.dl p{margin:0 0 14px;color:var(--sub);font-size:14px}
+.dl pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;font:13px/1.7 "Noto Sans JP",sans-serif;max-height:40vh;overflow:auto;margin:0}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.acts .btn{flex:1 1 140px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:6px 0 0}.bar i{display:block;height:100%;width:0;background:var(--grad);transition:width .2s}
+</style>
+<dialog id="dlg"><div class="dl" id="dlBody"></div></dialog>
+
+<script src="/ledger-q7v2k9/config.js?v=24"></script>
+<script src="shop-default.js?v=1"></script>
+<script>
+{
+/* 商品・価格・納期は、総合管理の「小ロット注文」で編集します（Supabase のキー asv_shop） */
+const C=window.LEDGER_CONFIG, DEF=window.SHOP_DEFAULT;
+const REST=C.supabaseUrl+"/rest/v1/"+C.table, HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
+let BRAND,MAIL,MARGIN,MIN,STEP,DESIGN_DAYS,LEAD_DAYS,ITEMS=[],cats=[];
+const MAX_FILE_MB=10;
+const I={
+ acsta:'<rect x="17" y="5" width="14" height="28" rx="3"/><path d="M9 38h30v5H9z"/><path d="M22 33v5M26 33v5"/><circle cx="24" cy="15" r="4"/>',
+ ackey:'<circle cx="24" cy="8" r="4"/><rect x="13" y="15" width="22" height="26" rx="7"/><path d="M24 12v3"/><circle cx="24" cy="27" r="5"/>',
+ sticker:'<path d="M9 9h22l8 8v22H9z"/><path d="M31 9v8h8"/><path d="M16 27c3 3 9 3 12 0"/>',
+ tote:'<path d="M7 18h34l-4 24H11z"/><path d="M16 18c0-7 3.5-11 8-11s8 4 8 11"/><path d="M18 30c3 2 9 2 12 0"/>',
+ opera:'<circle cx="15" cy="32" r="7"/><circle cx="33" cy="32" r="7"/><path d="M22 32h4M15 25V13l9-5 9 5v12"/>',
+ pouch:'<rect x="5" y="15" width="38" height="24" rx="5"/><path d="M5 21h38M35 21v6"/>',
+ kinchaku:'<path d="M14 15h20l5 25H9z"/><path d="M12 15c5 3 19 3 24 0M18 8l6 5 6-5"/>',
+ towel:'<rect x="10" y="7" width="28" height="34" rx="2"/><path d="M10 33h28M10 36h28M18 18h12"/>',
+ mirror:'<circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="11"/><path d="M18 19l4-4"/>',
+ ticket:'<rect x="7" y="14" width="34" height="21" rx="2"/><path d="M14 14v21M20 22h15M20 27h10"/>',
+ tapestry:'<path d="M9 8h30M9 40h30"/><rect x="12" y="8" width="24" height="32"/><path d="M17 8l7-5 7 5"/><circle cx="24" cy="21" r="5"/>',
+ scarf:'<path d="M8 8h32v32H8z"/><path d="M8 8l32 32M16 8l24 24M8 16l24 24"/>',
+ pcard:'<rect x="5" y="12" width="30" height="22" rx="2"/><rect x="12" y="17" width="30" height="22" rx="2"/>'
+};
+function applyShop(sh,imgs){
+  const st=Object.assign({},DEF.settings,(sh&&sh.settings)||{});
+  BRAND=st.brand;MAIL=st.mail;MARGIN=+st.margin;MIN=+st.min;STEP=+st.step;DESIGN_DAYS=+st.designDays;LEAD_DAYS=+st.leadDays;
+  ITEMS=((sh&&sh.items&&sh.items.length)?sh.items:DEF.items).filter(x=>!x.hidden).map(x=>Object.assign({},x,{img:imgs[x.id]||""}));
+  cats=[...new Set(ITEMS.map(x=>x.cat))];
+}
+
+const $=i=>document.getElementById(i);
+const yen=n=>"¥"+n.toLocaleString("ja-JP");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const unit=(it,vi)=>it.cost+(it.v?it.v[vi][1]:0)+MARGIN;
+const svg=id=>`<svg viewBox="0 0 48 48">${I[id]||'<rect x="10" y="10" width="28" height="28" rx="4"/>'}</svg>`;
+const icOf=id=>{const it=ITEMS.find(x=>x.id===id);return it?(it.ic||it.id):id};
+const ph=it=>`<div class="ph">${it.img?`<img src="${esc(it.img)}" alt="">`:svg(it.ic||it.id)}${it.badge?`<span class="badge">${it.badge}</span>`:""}</div>`;
+const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${yen(unit(it,0))}<small>/個〜</small></p><p class="lt2">納期目安 ${lead(it)}</p></a>`;
+const cart=[];
+const days=it=>it.days||LEAD_DAYS;
+const lead=it=>{const d=+days(it);return d>=28&&d<=31?"約1ヶ月":d%30===0?`約${d/30}ヶ月`:d%7===0?`約${d/7}週間`:`約${d}日`};
+const md=d=>`${d.getMonth()+1}月${d.getDate()}日`;
+const addD=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return d};
+
+function home(cat){
+  const list=ITEMS.filter(x=>!cat||x.cat===cat);
+  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>お茶会・会グッズを、<br><span>50個から。</span></h2><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはこちらで仕上げます。</p></div><div class="art">${["tapestry","scarf","tote","towel","acsta","opera"].map(i=>`<div>${svg(i)}</div>`).join("")}</div></section>`}
+  ${cat?`<p class="crumb"><a href="#top">HOME</a> ／ ${esc(cat)}</p>`:""}
+  <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・価格は税別</span></div>
+  <div class="grid">${list.map(tile).join("")}</div>
+  <section class="sec" id="category"><p class="sh">CATEGORY</p><ul class="cats">${cats.map(c=>`<li><a href="#cat-${encodeURIComponent(c)}">${c}</a></li>`).join("")}</ul></section>
+  <section class="sec" id="guide"><p class="sh">ご注文の流れ</p><div class="steps">
+    <div><b>01</b><h3>カートで注文を送る</h3><p>アイテムごとにイメージ画像・使いたいお写真・ご要望を添えてください。</p></div>
+    <div><b>02</b><h3>お見積もりとデザイン</h3><p>内容を確認してご連絡します。デザイン案をお送りし、修正を重ねて確定します。</p></div>
+    <div><b>03</b><h3>製作・お届け</h3><p>確定後に製作に入ります。納期はアイテムにより異なるため、お早めにご相談ください。</p></div></div>
+    <div class="notice"><b>各アイテム${MIN}個から</b>${STEP}個単位で追加できます</div></section>`;
+}
+function detail(it){
+  const same=ITEMS.filter(x=>x.cat===it.cat&&x.id!==it.id),other=ITEMS.filter(x=>x.cat!==it.cat).slice(0,6);
+  return `<p class="crumb"><a href="#top">HOME</a> ／ <a href="#cat-${encodeURIComponent(it.cat)}">${it.cat}</a> ／ ${it.name}</p>
+  <div class="pd">
+    <div class="gal">${ph(it)}<div class="thumbs"><button aria-current="true" aria-label="画像1">${it.img?`<img src="${esc(it.img)}" alt="" style="width:100%;height:100%;object-fit:cover">`:svg(it.ic||it.id)}</button></div></div>
+    <div class="info">
+      <h1>${it.name}</h1>
+      <p class="pr" id="dPr"></p><p class="min">${MIN}個から・${STEP}個単位／税別・送料別</p>
+      <div class="ld"><b>納期目安　デザイン確定から${lead(it)}</b><span>今日ご注文の場合のお届け目安：${md(addD(DESIGN_DAYS+days(it)))}ごろ</span></div>
+      <p class="desc">${it.desc}</p>
+      <table class="specs">${it.spec.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("")}<tr><th>最小ロット</th><td>${MIN}個</td></tr><tr><th>納期目安</th><td>デザイン確定から${lead(it)}</td></tr></table>
+      <div class="opt">${it.v?`<label for="dV">仕様</label><select id="dV">${it.v.map((v,i)=>`<option value="${i}">${v[0]}</option>`).join("")}</select>`:""}
+        <label for="dQ">数量</label><div class="qrow"><button id="dM" aria-label="減らす">−</button><input id="dQ" inputmode="numeric" value="${MIN}"><button id="dP" aria-label="増やす">＋</button></div></div>
+      <p class="sub">小計 <b id="dSub"></b>（税別）</p>
+      <button class="btn" id="dAdd">カートに入れる</button>
+      <p class="note">イメージ画像・使いたいお写真・ご要望は、カートの中でアイテムごとに添付できます。<br>デザイン・製造サポート：ASOVIVA Group.</p>
+    </div>
+  </div>
+  ${same.length?`<section class="sec"><p class="sh">同じカテゴリの商品</p><div class="row6">${same.map(tile).join("")}</div></section>`:""}
+  <section class="sec"><p class="sh">その他の商品</p><div class="row6">${other.map(tile).join("")}</div></section>
+  <section class="sec"><p class="sh">CATEGORY</p><ul class="cats">${cats.map(c=>`<li><a href="#cat-${encodeURIComponent(c)}">${c}</a></li>`).join("")}</ul></section>
+  <a class="btn more" href="#top" style="display:grid;place-items:center;text-decoration:none">商品一覧に戻る</a>`;
+}
+function bindDetail(it){
+  const q=()=>Math.max(MIN,parseInt(($("dQ").value||"").replace(/[^\d]/g,""),10)||MIN),vi=()=>$("dV")?+$("dV").value:0;
+  const upd=()=>{$("dPr").innerHTML=`${yen(unit(it,vi()))}<small>/ 個</small>`;$("dSub").textContent=yen(unit(it,vi())*q())};
+  $("dV")?.addEventListener("change",upd);
+  $("dQ").addEventListener("change",()=>{$("dQ").value=q();upd()});
+  $("dM").onclick=()=>{$("dQ").value=Math.max(MIN,q()-STEP);upd()};
+  $("dP").onclick=()=>{$("dQ").value=q()+STEP;upd()};
+  $("dAdd").onclick=()=>{
+    const v=vi(),key=it.id+"_"+v,ln=cart.find(l=>l.key===key);
+    if(ln)ln.qty+=q();else cart.push({key,id:it.id,vi:v,qty:q(),files:[],note:""});
+    drawCart();toast(`${it.name}を${q()}個カートに追加しました`);
+  };
+  upd();
+}
+let tt;
+function toast(t){$("toastT").textContent=t;$("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),3500)}
+$("toastB").onclick=()=>{$("toast").classList.remove("on");openCart()};
+function route(){
+  const h=decodeURIComponent(location.hash.slice(1));
+  const it=h.startsWith("item-")&&ITEMS.find(x=>x.id===h.slice(5));
+  if(it){$("view").innerHTML=detail(it);bindDetail(it);scrollTo(0,0);document.title=it.name+" | "+BRAND;return}
+  const cat=h.startsWith("cat-")?h.slice(4):"";
+  $("view").innerHTML=home(cats.includes(cat)?cat:"");document.title="小ロットグッズ注文";
+  if(["all","category","guide"].includes(h))$(h)?.scrollIntoView();else scrollTo(0,0);
+}
+addEventListener("hashchange",route);
+const updRow=()=>{};
+$("view").innerHTML='<p style="text-align:center;color:var(--sub);padding:80px 0">読み込み中…</p>';
+const get=q=>fetch(REST+q,{headers:HD}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+Promise.race([Promise.all([get("?key=eq.asv_shop&select=value"),get("?key=like.asv_shopimg_*&select=key,value&limit=200")]),new Promise(r=>setTimeout(()=>r([[],[]]),8000))]).then(([s1,s2])=>{
+  const imgs={};(s2||[]).forEach(r=>{if(r.value&&r.value.data)imgs[r.key.slice(12)]=r.value.data});
+  applyShop(s1&&s1[0]?s1[0].value:null,imgs);route();drawCart();
+});
+
+/* ---- カート ---- */
+function openCart(){$("drawer").classList.add("on");$("scrim").classList.add("on");$("drawer").setAttribute("aria-hidden","false")}
+function closeCart(){$("drawer").classList.remove("on");$("scrim").classList.remove("on");$("drawer").setAttribute("aria-hidden","true")}
+$("openCart").onclick=openCart;$("closeCart").onclick=closeCart;$("scrim").onclick=closeCart;
+addEventListener("keydown",e=>{if(e.key==="Escape")closeCart()});
+
+function drawCart(){
+  $("lines").innerHTML=cart.length?cart.map((l,i)=>{const it=ITEMS.find(x=>x.id===l.id);return `
+  <div class="line" data-i="${i}">
+    <div class="lt"><div class="ico">${svg(icOf(l.id))}</div>
+      <div><h3>${it.name}</h3><div class="v">${it.v?it.v[l.vi][0]+"・":""}${yen(unit(it,l.vi))} / 個<br>納期目安 ${lead(it)}</div></div>
+      <button class="rm" data-rm="${i}">削除</button></div>
+    <div class="lq"><div class="qty"><button data-d="-1" data-i="${i}" aria-label="減らす">−</button><input id="q${i}" data-q="${i}" inputmode="numeric" value="${l.qty}" aria-label="数量"><button data-d="1" data-i="${i}" aria-label="増やす">＋</button></div>
+      <span class="ls">${yen(unit(it,l.vi)*l.qty)}</span></div>
+    <div class="drop" data-drop="${i}">
+      ${l.files.map((f,j)=>`<div class="th">${f.url?`<img src="${f.url}" alt="">`:esc(f.file.name.slice(-12))}<button data-fx="${i}_${j}" aria-label="添付を外す">×</button></div>`).join("")}
+      <label><input type="file" multiple accept="image/*,.pdf,.ai,.psd,.zip" data-file="${i}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>画像・写真を添付</label>
+      <p class="hint">イメージ画像、使いたいお写真、ロゴなど（1点${MAX_FILE_MB}MBまで）</p>
+    </div>
+    <textarea class="ln" data-note="${i}" placeholder="このアイテムへのご要望（入れたい文字、色など）">${esc(l.note)}</textarea>
+  </div>`}).join(""):`<div class="empty">カートは空です<br><button class="btn ghost" style="margin-top:16px" id="toItems">アイテムを選ぶ</button></div>`;
+  $("toItems")?.addEventListener("click",()=>{closeCart();$("items").scrollIntoView({behavior:"smooth"})});
+  $("who").hidden=!cart.length;
+  let t=0,p=0;cart.forEach(l=>{t+=unit(ITEMS.find(x=>x.id===l.id),l.vi)*l.qty;p+=l.qty});
+  $("total").textContent=yen(t);$("cnt").textContent=cart.length?`${cart.length}アイテム・計${p}個`:"0点";
+  dueCheck();
+  $("badge").textContent=cart.length;$("send").disabled=!cart.length;
+  $("badge").dataset.n=cart.length;
+}
+drawCart();
+
+function dueCheck(){
+  const m=$("dueMsg");if(!cart.length){m.textContent="";return}
+  const mx=Math.max(...cart.map(l=>days(ITEMS.find(x=>x.id===l.id))));
+  const a=addD(DESIGN_DAYS+mx),b=addD(DESIGN_DAYS+mx+7);
+  let t=`このご注文のお届け目安：${md(a)}ごろ（デザイン確定までの期間を含む目安です）`,ng=false;
+  const v=$("due").value;
+  if(v){const d=new Date(v+"T00:00:00");if(d<a){ng=true;t+=`\nご希望日（${md(d)}）までの製作は難しい可能性があります。お急ぎの場合はご要望欄にご記入ください。`}else if(d<b){t+=`\nご希望日はぎりぎりのため、早めのデザイン確定をおすすめします。`}}
+  m.textContent=t;m.style.whiteSpace="pre-line";m.classList.toggle("ng",ng);
+}
+$("due").addEventListener("change",dueCheck);
+const L=$("lines");
+L.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.rm){const l=cart[+b.dataset.rm];l.files.forEach(f=>f.url&&URL.revokeObjectURL(f.url));cart.splice(+b.dataset.rm,1);return drawCart()}
+  if(b.dataset.fx){const[i,j]=b.dataset.fx.split("_").map(Number),f=cart[i].files[j];f.url&&URL.revokeObjectURL(f.url);cart[i].files.splice(j,1);return drawCart()}
+  if(b.dataset.d){const l=cart[+b.dataset.i];l.qty=Math.max(MIN,l.qty+STEP*+b.dataset.d);drawCart()}
+});
+L.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.q){let n=parseInt(t.value.replace(/[^\d]/g,""),10)||MIN;cart[+t.dataset.q].qty=Math.max(MIN,n);drawCart()}
+  if(t.dataset.file){addFiles(+t.dataset.file,t.files)}
+});
+L.addEventListener("input",e=>{if(e.target.dataset.note)cart[+e.target.dataset.note].note=e.target.value});
+L.addEventListener("dragover",e=>{const d=e.target.closest(".drop");if(d){e.preventDefault();d.classList.add("over")}});
+L.addEventListener("dragleave",e=>e.target.closest(".drop")?.classList.remove("over"));
+L.addEventListener("drop",e=>{const d=e.target.closest(".drop");if(!d)return;e.preventDefault();addFiles(+d.dataset.drop,e.dataTransfer.files)});
+
+function addFiles(i,list){
+  const err=$("err");err.hidden=true;
+  for(const file of list){
+    if(file.size>MAX_FILE_MB*1048576){err.textContent=`${file.name} は${MAX_FILE_MB}MBを超えています`;err.hidden=false;continue}
+    cart[i].files.push({file,url:file.type.startsWith("image/")?URL.createObjectURL(file):""});
+  }
+  drawCart();
+}
+
+/* ---- 送信 ---- */
+async function shrink(file){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type))return file;
+  try{const bm=await createImageBitmap(file),s=Math.min(1,2000/Math.max(bm.width,bm.height));
+    if(s===1&&file.size<1.2e6)return file;
+    const c=document.createElement("canvas");c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
+    c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.86));return new File([b],file.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"});
+  }catch{return file}
+}
+const b64=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.onerror=j;fr.readAsDataURL(f)});
+
+function summary(){
+  let t=0;const rows=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id),u=unit(it,l.vi),s=u*l.qty;t+=s;
+    return `・${it.name}${it.v?"（"+it.v[l.vi][0]+"）":""}　${l.qty}個 × ${yen(u)} = ${yen(s)}\n　納期目安：${lead(it)}\n　添付：${l.files.length}点${l.note?"\n　ご要望："+l.note:""}`});
+  const tax=Math.floor(t*.1);
+  return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`組：${$("kumi").value||"—"}`,`ご連絡先：${$("contact").value.trim()}`,`お受け取り希望日：${$("due").value||"未定"}`,`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,`消費税：${yen(tax)}`,`合計：${yen(t+tax)}（税込・送料別）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
+}
+
+$("send").addEventListener("click",async()=>{
+  const err=$("err");
+  if(!$("name").value.trim()||!$("contact").value.trim()){err.textContent="お名前とご連絡先を入力してください";err.hidden=false;$("name").focus();return}
+    err.hidden=true;
+  const text=summary(),D=$("dlBody");
+  D.innerHTML=`<h2>送信しています</h2><p id="st">添付を準備しています</p><div class="bar"><i id="pg"></i></div>`;$("dlg").showModal();
+  try{
+    const put=(key,value)=>fetch(REST,{method:"POST",headers:Object.assign({Prefer:"return=minimal"},HD),body:JSON.stringify({key,value})}).then(r=>{if(!r.ok)throw new Error("送信に失敗しました（"+r.status+"）")});
+    const now=new Date(),p2=n=>String(n).padStart(2,"0"),stamp=`${String(now.getFullYear()).slice(2)}${p2(now.getMonth()+1)}${p2(now.getDate())}`,rnd=Math.random().toString(36).slice(2,6).toUpperCase();
+    const no=`GL-${stamp}-${rnd}`,oid=`asv_order_${stamp}${p2(now.getHours())}${p2(now.getMinutes())}${p2(now.getSeconds())}_${rnd}`;
+    const items=[],all=cart.reduce((a,l)=>a+l.files.length,0);let done=0,t=0;
+    for(const l of cart){const it=ITEMS.find(x=>x.id===l.id),files=[];
+      for(const f of l.files){const sm=await shrink(f.file),key=`asv_ofile_${oid.slice(10)}_${done+1}`;
+        $("st").textContent=`添付を送信しています（${done+1}/${all}）`;
+        await put(key,{order:oid,name:sm.name,type:sm.type||"application/octet-stream",data:"data:"+(sm.type||"application/octet-stream")+";base64,"+await b64(sm)});
+        files.push({key,name:sm.name,type:sm.type||""});done++;$("pg").style.width=(done/Math.max(all,1)*85)+"%"}
+      const u=unit(it,l.vi);t+=u*l.qty;
+      items.push({id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",lead:lead(it),qty:l.qty,unit:u,note:l.note,files})}
+    $("st").textContent="注文を送信しています";
+    await put(oid,{no,at:now.toISOString(),brand:BRAND,customer:{name:$("name").value.trim().slice(0,200),kumi:$("kumi").value,contact:$("contact").value.trim().slice(0,300),due:$("due").value,use:$("use").value.trim().slice(0,500),memo:$("memo").value.trim().slice(0,4000)},items,total:t,summary:text});
+    $("pg").style.width="100%";
+    D.innerHTML=`<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`;
+    $("no").textContent=no;cart.splice(0);drawCart();$("f").reset();closeCart();$("cl").onclick=()=>$("dlg").close();
+  }catch(x){
+    D.innerHTML=`<h2>送信できませんでした</h2><p id="em"></p><p>時間をおいてもう一度お試しいただくか、${esc(MAIL)} までご連絡ください。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`;
+    $("em").textContent=x.message;$("cl").onclick=()=>$("dlg").close();
+  }
+});
+}
+</script>
+
+</body>
+</html>

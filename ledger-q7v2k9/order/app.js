@@ -1,0 +1,180 @@
+/* =========================================================
+   ASOVIVA Group. 小ロット注文（GOODS LIST）の管理
+   注文：キー asv_order_*（注文ページ https://asoviva.online/gl-order-r7m2/ から送信）
+   添付：キー asv_ofile_*　／　対応状況・メモ：キー asv_order_meta
+   商品・価格・納期・設定：キー asv_shop　／　商品写真：キー asv_shopimg_<商品ID>
+   ========================================================= */
+(function () {
+  "use strict";
+  var A = window.ASV, esc = A.esc, yen = A.yen, sum = A.sum, app = document.getElementById("app");
+  var SHOP = "asv_shop", META = "asv_order_meta", FORM = location.origin + "/gl-order-r7m2/";
+  var DEF = window.SHOP_DEFAULT;
+  var STATUS = ["新規", "見積もり済み", "デザイン中", "製作中", "発送済み", "完了", "キャンセル"];
+  var ICONS = [["tapestry", "タペストリー"], ["scarf", "スカーフ"], ["tote", "トート"], ["towel", "タオル"], ["pouch", "ポーチ"], ["kinchaku", "巾着"], ["opera", "ストラップ"], ["ticket", "チケットファイル"], ["acsta", "アクスタ"], ["ackey", "アクキー"], ["mirror", "ミラー"], ["sticker", "ステッカー"], ["pcard", "ポストカード"], ["box", "その他"]];
+  var S = { tab: "orders", show: "open" }, O = [], M = null, SH = null, IMG = {};
+
+  function initM(v) { v = v && typeof v === "object" ? v : {}; v.status = v.status || {}; v.memo = v.memo || {}; return v; }
+  function initShop(v) {
+    v = v && typeof v === "object" && v.items ? v : JSON.parse(JSON.stringify(DEF));
+    v.settings = Object.assign({}, DEF.settings, v.settings || {});
+    return v;
+  }
+  function st(k) { return (M && M.status[k]) || "新規"; }
+  function isOpen(k) { var s = st(k); return s !== "完了" && s !== "キャンセル"; }
+  function dt(s) { var d = new Date(s); return isNaN(d) ? "" : d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + A.pad(d.getHours()) + ":" + A.pad(d.getMinutes()); }
+  function price(it, delta) { return (+it.cost || 0) + (+delta || 0) + (+SH.settings.margin || 0); }
+  function leadTxt(it) { var d = +(it.days || SH.settings.leadDays); return d >= 28 && d <= 31 ? "約1ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日"; }
+  function save(msg) { return A.mutate(SHOP, initShop, function (v) { v.settings = SH.settings; v.items = SH.items; }).then(function (v) { SH = v; view(); A.toast(msg || "保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
+
+  var IN = "width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff";
+  function field(lbl, name, val, type, extra) { return "<label style='display:block;margin:0 0 10px'><span class='muted small'>" + lbl + "</span><input name='" + name + "' type='" + (type || "text") + "' value='" + esc(val == null ? "" : val) + "' style='" + IN + "' " + (extra || "") + "></label>"; }
+
+  /* ---------- 画面 ---------- */
+  function tabs() {
+    var n = O.filter(function (r) { return st(r.key) === "新規"; }).length;
+    return "<div class='tabs' style='padding-left:0;margin-bottom:16px'>" + [["orders", "注文" + (n ? "（新規 " + n + "）" : "")], ["items", "商品・価格"], ["settings", "設定"]].map(function (t) { return "<a href='#' data-a='tab' data-v='" + t[0] + "'" + (S.tab === t[0] ? " class='on'" : "") + ">" + t[1] + "</a>"; }).join("") + "</div>";
+  }
+  function view() {
+    var h = A.bar("order", "小ロット注文") + (A.status.ok === false ? "<p class='err'>" + esc(A.status.error) + "</p>" : "") + "<section class='wrap'>";
+    var y = String(new Date().getFullYear()), live = O.filter(function (r) { return st(r.key) !== "キャンセル"; });
+    h += "<div class='kpi'><div class='hl'><p>新規の注文</p><b>" + O.filter(function (r) { return st(r.key) === "新規"; }).length + "件</b></div>" +
+      "<div><p>進行中</p><b>" + O.filter(function (r) { return isOpen(r.key) && st(r.key) !== "新規"; }).length + "件</b></div>" +
+      "<div><p>" + y + "年の注文額（税別）</p><b>" + yen(sum(live.filter(function (r) { return String(r.value.at).slice(0, 4) === y; }), function (r) { return +r.value.total || 0; })) + "</b></div>" +
+      "<div style='grid-column:1/-1'><p>注文ページ</p><b style='font-size:13px;font-weight:500;word-break:break-all'><a href='" + FORM + "' target='_blank' rel='noopener'>" + FORM.replace(/^https?:\/\//, "") + "</a> <button type='button' class='ghost' data-a='copy' style='margin-left:6px;padding:2px 10px;font-size:11px'>コピー</button></b></div></div>";
+    h += tabs();
+    if (S.tab === "orders") h += orders();
+    if (S.tab === "items") h += items();
+    if (S.tab === "settings") h += settings();
+    app.innerHTML = h + "</section>";
+  }
+
+  function orders() {
+    var rows = S.show === "open" ? O.filter(function (r) { return isOpen(r.key); }) : O;
+    var h = "<div class='tabs' style='padding-left:0;margin-bottom:14px;font-size:13px'><a href='#' data-a='show' data-v='open'" + (S.show === "open" ? " class='on'" : "") + ">対応中（" + O.filter(function (r) { return isOpen(r.key); }).length + "）</a><a href='#' data-a='show' data-v='all'" + (S.show === "all" ? " class='on'" : "") + ">すべて（" + O.length + "）</a></div>";
+    if (!rows.length) return h + "<p class='muted'>" + (S.show === "open" ? "対応中の注文はありません。" : "まだ注文はありません。") + "</p>";
+    return h + rows.map(function (r) {
+      var v = r.value, c = v.customer || {}, s = st(r.key), nf = sum(v.items || [], function (i) { return (i.files || []).length; });
+      return "<details class='hcard' style='margin-bottom:12px'" + (s === "新規" ? " open" : "") + " data-k='" + r.key + "'><summary style='cursor:pointer;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap'>" +
+        "<b style='font-size:16px'>" + esc(c.name || "（名前なし）") + "</b><span class='muted small'>" + esc(v.no || "") + "　" + dt(v.at) + "</span><b>" + yen(v.total) + "</b>" +
+        "<span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span></summary>" +
+        "<table class='mini' style='margin-top:12px;width:100%'>" +
+        [["組", c.kumi], ["ご連絡先", c.contact], ["お受け取り希望日", c.due ? c.due.replace(/-/g, "/") : "未定"], ["用途", c.use], ["全体のご要望", c.memo]].map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>" +
+        "<table class='mini' style='margin-top:12px;width:100%'><tr><th style='text-align:left'>アイテム</th><th>数量</th><th>単価</th><th>小計</th></tr>" +
+        (v.items || []).map(function (i) {
+          return "<tr><td style='text-align:left;white-space:normal'><b>" + esc(i.name) + "</b>" + (i.variant ? "（" + esc(i.variant) + "）" : "") + "<br><span class='muted small'>納期目安 " + esc(i.lead || "") + "</span>" + (i.note ? "<br><span class='small'>ご要望：" + esc(i.note).replace(/\n/g, "<br>") + "</span>" : "") +
+            ((i.files || []).length ? "<div class='ofiles' style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'>" + i.files.map(function (f) { return "<a href='#' data-a='file' data-f='" + esc(f.key) + "' data-n='" + esc(f.name) + "' style='display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--line);border-radius:6px;font-size:10px;overflow:hidden;text-align:center;text-decoration:none' id='f_" + esc(f.key) + "'>" + esc(f.name.slice(-14)) + "</a>"; }).join("") + "</div>" : "") +
+            "</td><td>" + i.qty + "</td><td>" + yen(i.unit) + "</td><td>" + yen(i.unit * i.qty) + "</td></tr>";
+        }).join("") + "<tr><th style='text-align:left'>合計（税別）</th><td></td><td></td><td><b>" + yen(v.total) + "</b></td></tr></table>" +
+        (nf ? "<p class='muted small' style='margin-top:6px'>添付 " + nf + "点。画像を押すと保存できます。</p>" : "") +
+        "<p style='margin-top:12px'><textarea data-a='memo' data-k='" + r.key + "' placeholder='社内メモ（お客さんには見えません）' style='width:100%;min-height:60px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + esc((M.memo || {})[r.key] || "") + "</textarea></p>" +
+        "<p style='margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><select data-a='status' data-k='" + r.key + "' style='padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + STATUS.map(function (x) { return "<option" + (x === s ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
+        "<button type='button' class='ghost' data-a='sum' data-k='" + r.key + "'>注文内容をコピー</button></p></details>";
+    }).join("");
+  }
+
+  function items() {
+    var s = SH.settings;
+    return "<p class='muted small' style='margin:0 0 10px'>卸値＝原価＋" + yen(s.margin) + "（設定で変更）。ここで保存すると、注文ページにすぐ反映されます。</p>" +
+      "<div style='overflow-x:auto'><table class='tbl' style='width:100%'><thead><tr><th style='text-align:left'>商品</th><th>カテゴリ</th><th>原価</th><th>卸値</th><th>納期</th><th>表示</th><th></th></tr></thead><tbody>" +
+      SH.items.map(function (it, i) {
+        return "<tr" + (it.hidden ? " style='opacity:.45'" : "") + "><td style='text-align:left'>" + (IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:36px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px'>" : "") + "<b>" + esc(it.name) + "</b>" + (it.badge ? " <span class='tag inc'>" + esc(it.badge) + "</span>" : "") + (it.v && it.v.length ? "<br><span class='muted small'>" + it.v.map(function (x) { return esc(x[0]) + (x[1] ? "（" + (x[1] > 0 ? "+" : "") + x[1] + "）" : ""); }).join("／") + "</span>" : "") + "</td>" +
+          "<td>" + esc(it.cat) + "</td><td>" + yen(it.cost) + "</td><td><b>" + yen(price(it, 0)) + "</b></td><td>" + leadTxt(it) + "</td><td>" + (it.hidden ? "非表示" : "表示中") + "</td>" +
+          "<td style='white-space:nowrap'><button type='button' class='ghost' data-a='up' data-i='" + i + "' aria-label='上へ'>↑</button> <button type='button' class='ghost' data-a='down' data-i='" + i + "' aria-label='下へ'>↓</button> <button type='button' class='btn' data-a='edit' data-i='" + i + "'>編集</button></td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      "<p style='margin-top:14px'><button type='button' class='btn' data-a='new'>＋ 商品を追加</button></p>";
+  }
+
+  function settings() {
+    var s = SH.settings;
+    return "<form data-f='settings' class='hcard' style='max-width:560px'>" +
+      field("ブランド名（注文内容に入る名前）", "brand", s.brand) + field("連絡先メール（送信できなかったときの案内）", "mail", s.mail, "email") +
+      field("原価に乗せる金額（1個あたり・円）", "margin", s.margin, "number") + field("最小ロット（個）", "min", s.min, "number") + field("追加の単位（個）", "step", s.step, "number") +
+      field("製作の納期（日）※商品ごとに指定がないとき", "leadDays", s.leadDays, "number") + field("デザイン確定までの目安（日）", "designDays", s.designDays, "number") +
+      "<button type='submit' class='btn'>保存する</button></form>" +
+      "<p class='note'>お届け目安の日付は「デザイン確定までの日数＋製作の納期」で注文ページに表示されます。</p>";
+  }
+
+  /* ---------- 商品の編集 ---------- */
+  function editItem(i) {
+    var it = i < 0 ? { id: "", ic: "box", name: "", cat: "", cost: 0, desc: "", spec: [], v: [] } : SH.items[i];
+    var cats = SH.items.map(function (x) { return x.cat; }).filter(function (c, j, a) { return c && a.indexOf(c) === j; });
+    A.openModal("<div class='mh'><h2>" + (i < 0 ? "商品を追加" : "商品を編集") + "</h2></div><form data-f='item' data-i='" + i + "'>" +
+      field("商品名", "name", it.name, "text", "required") +
+      "<div class='g2' style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>" + field("カテゴリ", "cat", it.cat, "text", "list='catlist' required") + field("マーク（例：人気。空でなし）", "badge", it.badge || "") +
+      field("原価（50個時・1個あたり）", "cost", it.cost, "number", "required") + field("納期（日）空なら基本の" + SH.settings.leadDays + "日", "days", it.days || "", "number") + "</div>" +
+      "<datalist id='catlist'>" + cats.map(function (c) { return "<option value='" + esc(c) + "'>"; }).join("") + "</datalist>" +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>説明文</span><textarea name='desc' style='" + IN + ";min-height:80px'>" + esc(it.desc || "") + "</textarea></label>" +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>仕様の表（1行に「項目：内容」）</span><textarea name='spec' style='" + IN + ";min-height:80px' placeholder='サイズ：約25cm角'>" + esc((it.spec || []).map(function (r) { return r[0] + "：" + r[1]; }).join("\n")) + "</textarea></label>" +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>選べる仕様（1行に「名前：原価の増減」。例：両面プリント：150）。なければ空</span><textarea name='v' style='" + IN + ";min-height:70px' placeholder='片面プリント：0&#10;両面プリント：150'>" + esc((it.v || []).map(function (r) { return r[0] + "：" + r[1]; }).join("\n")) + "</textarea></label>" +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>写真がないときのアイコン</span><select name='ic' style='" + IN + "'>" + ICONS.map(function (x) { return "<option value='" + x[0] + "'" + ((it.ic || it.id) === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" +
+      "<div style='margin:0 0 10px'><span class='muted small'>商品写真（正方形で表示されます）</span><div style='display:flex;gap:10px;align-items:center;margin-top:4px'>" + (it.id && IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:72px;height:72px;object-fit:cover;border-radius:6px'><button type='button' class='ghost' data-a='rmimg' data-id='" + esc(it.id) + "'>写真を外す</button>" : "") + "<input type='file' name='img' accept='image/*'></div></div>" +
+      "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:0 0 14px'><input type='checkbox' name='hidden'" + (it.hidden ? " checked" : "") + "> 注文ページに表示しない</label>" +
+      "<div class='mfoot' style='display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap'>" + (i >= 0 ? "<button type='button' class='ghost danger' data-a='del' data-i='" + i + "'>削除</button>" : "<span></span>") + "<span><button type='button' class='ghost' data-a='close'>やめる</button> <button type='submit' class='btn'>保存する</button></span></div></form>", true);
+  }
+  function lines(t) { return String(t || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split(/[：:]/); return [p[0].trim(), p.slice(1).join("：").trim()]; }); }
+  function shrinkImg(file) {
+    return createImageBitmap(file).then(function (bm) {
+      var s = Math.min(1, 1200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
+      c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.85);
+    });
+  }
+
+  /* ---------- 読み込み ---------- */
+  function load() {
+    app.innerHTML = "<p class='boot'>読み込み中…</p>";
+    Promise.all([A.loadPrefix("asv_order_"), A.load(META), A.load(SHOP), A.loadPrefix("asv_shopimg_")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
+      O = (r[0] || []).filter(function (x) { return x.key !== META && x.value && typeof x.value === "object" && x.value.items; }).sort(function (a, b) { return String(b.value.at).localeCompare(String(a.value.at)); });
+      M = initM(r[1]); SH = initShop(r[2]); IMG = {};
+      (r[3] || []).forEach(function (x) { if (x.value && x.value.data) IMG[x.key.slice(12)] = x.value.data; });
+      view();
+    });
+  }
+  function route() { if (!A.loggedIn()) return A.loginView(app, "小ロット注文", route); load(); }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-a]"); if (!t) return;
+    var a = t.getAttribute("data-a"), k = t.getAttribute("data-k"), i = +t.getAttribute("data-i");
+    if (a === "tab") { e.preventDefault(); S.tab = t.getAttribute("data-v"); view(); }
+    if (a === "show") { e.preventDefault(); S.show = t.getAttribute("data-v"); view(); }
+    if (a === "copy") { (navigator.clipboard ? navigator.clipboard.writeText(FORM) : Promise.reject()).then(function () { A.toast("リンクをコピーしました"); }).catch(function () { A.toast(FORM); }); }
+    if (a === "sum") { var r = O.filter(function (x) { return x.key === k; })[0]; (navigator.clipboard ? navigator.clipboard.writeText(r.value.summary || "") : Promise.reject()).then(function () { A.toast("注文内容をコピーしました"); }).catch(function () { A.toast("コピーできませんでした"); }); }
+    if (a === "file") {
+      e.preventDefault(); var fk = t.getAttribute("data-f");
+      if (t.dataset.url) { var dl = document.createElement("a"); dl.href = t.dataset.url; dl.download = t.getAttribute("data-n"); document.body.appendChild(dl); dl.click(); dl.remove(); return; }
+      t.textContent = "読み込み中…";
+      A.load(fk).then(function (v) { if (!v) throw 0; t.dataset.url = v.data; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)) + "<br>保存"; A.toast("もう一度押すと保存できます"); }).catch(function () { t.textContent = "読み込めません"; });
+    }
+    if (a === "up" || a === "down") { var j = a === "up" ? i - 1 : i + 1; if (j < 0 || j >= SH.items.length) return; var x = SH.items[i]; SH.items[i] = SH.items[j]; SH.items[j] = x; save("並び順を保存しました"); }
+    if (a === "edit") editItem(i);
+    if (a === "new") editItem(-1);
+    if (a === "close") A.closeModal();
+    if (a === "del") { if (!window.confirm("「" + SH.items[i].name + "」を削除しますか？")) return; SH.items.splice(i, 1); A.closeModal(); save("削除しました"); }
+    if (a === "rmimg") { var id = t.getAttribute("data-id"); A.save("asv_shopimg_" + id, {}).then(function () { delete IMG[id]; A.closeModal(); view(); A.toast("写真を外しました"); }); }
+  });
+  document.addEventListener("submit", function (e) {
+    var f = e.target, kind = f.getAttribute("data-f"); if (!kind) return; e.preventDefault();
+    if (kind === "settings") {
+      var s = SH.settings; s.brand = f.brand.value.trim(); s.mail = f.mail.value.trim();
+      ["margin", "min", "step", "leadDays", "designDays"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
+      if (!s.min) s.min = 1; if (!s.step) s.step = 1;
+      save("設定を保存しました");
+    }
+    if (kind === "item") {
+      var i = +f.getAttribute("data-i"), it = i < 0 ? {} : SH.items[i];
+      it.name = f.name.value.trim(); it.cat = f.cat.value.trim(); it.badge = f.badge.value.trim(); it.cost = A.toInt(f.cost.value);
+      var d = A.toInt(f.days.value); if (d) it.days = d; else delete it.days;
+      it.desc = f.desc.value.trim(); it.spec = lines(f.spec.value); it.v = lines(f.v.value).map(function (r) { return [r[0], A.toInt(r[1])]; }); if (!it.v.length) delete it.v;
+      it.ic = f.ic.value; it.hidden = f.hidden.checked; if (!it.badge) delete it.badge; if (!it.hidden) delete it.hidden;
+      if (i < 0) { it.id = "i" + A.newId(); SH.items.push(it); }
+      var file = f.img.files[0];
+      (file ? shrinkImg(file).then(function (url) { return A.save("asv_shopimg_" + it.id, { data: url }).then(function () { IMG[it.id] = url; }); }) : Promise.resolve()).then(function () { A.closeModal(); return save(i < 0 ? "商品を追加しました" : "保存しました"); }).catch(function () { A.toast("写真を保存できませんでした"); });
+    }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target, a = t.getAttribute && t.getAttribute("data-a"), k = t.getAttribute && t.getAttribute("data-k"); if (!a || !k) return;
+    if (a === "status") A.mutate(META, initM, function (m) { m.status[k] = t.value; }).then(function (m) { M = m; view(); A.toast("「" + t.value + "」にしました"); }).catch(function () { A.toast("保存できませんでした"); });
+    if (a === "memo") { var v = t.value.trim(); A.mutate(META, initM, function (m) { if (v) m.memo[k] = v; else delete m.memo[k]; }).then(function (m) { M = m; A.toast("メモを保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
+  });
+  document.addEventListener("DOMContentLoaded", route);
+})();
