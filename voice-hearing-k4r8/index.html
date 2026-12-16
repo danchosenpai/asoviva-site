@@ -15,6 +15,9 @@
 <style>
 :root{--bg:#f4f3f0;--ink:#0a0a0a;--sub:#6b6a66;--line:#dcdad4;--card:#fff;--neg:#c4351f}
 *{box-sizing:border-box;margin:0;padding:0}
+.ph{display:inline-block}
+body{word-break:auto-phrase;line-break:strict;text-wrap:pretty}
+.box small{font-size:12.5px;color:var(--sub)}
 body{background:var(--bg);color:var(--ink);font:500 15px/1.8 "Noto Sans JP",system-ui,sans-serif;font-feature-settings:"palt";-webkit-font-smoothing:antialiased}
 header{background:var(--ink);color:#fff;padding:18px clamp(18px,5vw,48px)}
 header .logo{color:#fff;text-decoration:none}
@@ -56,29 +59,29 @@ footer{text-align:center;font:500 11px "Inter",sans-serif;color:var(--sub);paddi
 <main id="main">
   <p class="eyebrow">Voice Training Hearing Sheet</p>
   <h1>ボイストレーニング<br>ヒアリングシート</h1>
-  <p class="lead">より精度の高いカルテ作成と、ぴったりなトレーニングメニューを組むために、以下の項目へのご記入をお願いいたします。</p>
+  <p class="lead"><span class="ph">より精度の高い</span><span class="ph">カルテ作成と、</span><span class="ph">ぴったりな</span><span class="ph">トレーニングメニューを</span><span class="ph">組むために、</span><span class="ph">以下の項目への</span><span class="ph">ご記入を</span><span class="ph">お願いいたします。</span></p>
 
   <div class="box">
     <h2>歌唱データについてのお願い</h2>
-    <p>現状の骨格や発声のクセを正確に分析するため、ご自身の歌声データのご提出をお願いしています（ワンコーラス程度でも可能ですが、フルコーラスが望ましいです）。</p>
+    <p><span class="ph">現状の骨格や</span><span class="ph">発声のクセを</span><span class="ph">正確に分析するため、</span><span class="ph">ご自身の歌声データの</span><span class="ph">ご提出を</span><span class="ph">お願いしています。</span><br><small><span class="ph">（ワンコーラス程度でも</span><span class="ph">可能ですが、</span><span class="ph">フルコーラスが</span><span class="ph">望ましいです）</span></small></p>
     <ul>
-      <li>エコーやリバーブなどの空間エフェクトが一切かかっていない「ドライ音源」をご用意ください。</li>
-      <li>メインボーカルとオケのデータが望ましいです。</li>
-      <li>ピッチや響きの分析がぶれないよう、できるだけコーラスやダブリングが入っていない、歌だけの単一トラックだと助かります。</li>
-      <li>データはギガファイル便・Googleドライブ・Dropboxなどにアップロードし、共有リンクをご記入ください。</li>
+      <li><span class="ph">エコーやリバーブなどの</span><span class="ph">空間エフェクトが</span><span class="ph">一切かかっていない</span><span class="ph">「ドライ音源」を</span><span class="ph">ご用意ください。</span></li>
+      <li><span class="ph">メインボーカルと</span><span class="ph">オケのデータが</span><span class="ph">望ましいです。</span></li>
+      <li><span class="ph">ピッチや響きの</span><span class="ph">分析がぶれないよう、</span><span class="ph">できるだけ</span><span class="ph">コーラスや</span><span class="ph">ダブリングが</span><span class="ph">入っていない、</span><span class="ph">歌だけの</span><span class="ph">単一トラックだと</span><span class="ph">助かります。</span></li>
+      <li><span class="ph">データは</span><span class="ph">ギガファイル便・</span><span class="ph">Googleドライブ・</span><span class="ph">Dropboxなどに</span><span class="ph">アップロードし、</span><span class="ph">共有リンクを</span><span class="ph">ご記入ください。</span></li>
     </ul>
   </div>
   <div class="box">
     <h2>プライバシーについて</h2>
-    <p>ご記入いただいた内容と歌唱データは、ASOVIVA Group.の担当者のみが確認します。外部への公開や、レッスン以外の目的での利用は一切ありません。</p>
+    <p><span class="ph">ご記入いただいた</span><span class="ph">内容と歌唱データは、</span><span class="ph">ASOVIVA Group.の</span><span class="ph">担当者のみが</span><span class="ph">確認します。</span><span class="ph">外部への公開や、</span><span class="ph">レッスン以外の</span><span class="ph">目的での利用は</span><span class="ph">一切ありません。</span></p>
   </div>
 
   <form id="f" novalidate>
     <div class="q"><label class="t" for="name">お名前（活動名でも可）<span class="req">REQUIRED</span></label><input type="text" id="name" name="name" autocomplete="name"></div>
     <div class="q"><label class="t" for="contact">ご連絡先<span class="req">REQUIRED</span></label><span class="ex">メールアドレス、またはX・Discord などのアカウント名</span><input type="text" id="contact" name="contact" autocomplete="email"></div>
-    <div class="q"><label class="t" for="worry">歌に関する「現状の悩み」<span class="req">REQUIRED</span></label><span class="ex">例：高音が出ない、すぐ喉が枯れる、ピッチが合わない、リズムが苦手…など</span><textarea id="worry" name="worry"></textarea></div>
-    <div class="q"><label class="t" for="learn">今回のボイトレで「一番学びたいこと・強化したいこと」<span class="req">REQUIRED</span></label><span class="ex">例：基礎的な発声方法を知りたい、〇〇のテクニックを身につけたい、表現力の付け方を学びたい、など</span><textarea id="learn" name="learn"></textarea></div>
-    <div class="q"><label class="t" for="ideal">目指したい「理想のボーカル像」<span class="req">REQUIRED</span></label><span class="ex">例：力強く歌いたい、〇〇みたいな表現力が欲しい、など</span><textarea id="ideal" name="ideal"></textarea></div>
+    <div class="q"><label class="t" for="worry">歌に関する「現状の悩み」<span class="req">REQUIRED</span></label><span class="ex"><span class="ph">例：高音が出ない、</span><span class="ph">すぐ喉が枯れる、</span><span class="ph">ピッチが合わない、</span><span class="ph">リズムが苦手…など</span></span><textarea id="worry" name="worry"></textarea></div>
+    <div class="q"><label class="t" for="learn"><span class="ph">今回のボイトレで</span><span class="ph">「一番学びたいこと・</span><span class="ph">強化したいこと」</span><span class="req">REQUIRED</span></label><span class="ex"><span class="ph">例：基礎的な</span><span class="ph">発声方法を知りたい、</span><span class="ph">〇〇のテクニックを</span><span class="ph">身につけたい、</span><span class="ph">表現力の付け方を</span><span class="ph">学びたい、など</span></span><textarea id="learn" name="learn"></textarea></div>
+    <div class="q"><label class="t" for="ideal">目指したい「理想のボーカル像」<span class="req">REQUIRED</span></label><span class="ex"><span class="ph">例：力強く歌いたい、</span><span class="ph">〇〇みたいな</span><span class="ph">表現力が欲しい、など</span></span><textarea id="ideal" name="ideal"></textarea></div>
     <div class="q"><label class="t" for="genre">よく歌うジャンル・好きなアーティスト<span class="req">REQUIRED</span></label><input type="text" id="genre" name="genre"></div>
     <div class="q"><label class="t" for="easy">歌いやすいアーティスト、または曲名<span class="req">REQUIRED</span></label><input type="text" id="easy" name="easy"></div>
     <div class="q"><span class="t" style="display:block;font-weight:700">ボイトレ経験の有無<span class="req">REQUIRED</span></span>
@@ -87,7 +90,7 @@ footer{text-align:center;font:500 11px "Inter",sans-serif;color:var(--sub);paddi
     </div>
     <div class="q"><label class="t" for="expDetail">受講していた期間と内容</label><span class="ex">ボイトレ経験「あり」の方はご記入ください</span><textarea id="expDetail" name="expDetail"></textarea></div>
     <div class="q"><label class="t" for="memo">備考欄</label><span class="ex">ご質問などがあればご記入ください</span><textarea id="memo" name="memo"></textarea></div>
-    <div class="q"><label class="t" for="data">歌唱データの共有リンク<span class="req">REQUIRED</span></label><span class="ex">ギガファイル便・Googleドライブなどのリンクを貼ってください（保存期限があるサービスは、長めの期限でお願いします）</span><input type="url" id="data" name="data" placeholder="https://"></div>
+    <div class="q"><label class="t" for="data">歌唱データの共有リンク<span class="req">REQUIRED</span></label><span class="ex"><span class="ph">ギガファイル便・</span><span class="ph">Googleドライブなどの</span><span class="ph">リンクを</span><span class="ph">貼ってください</span><br><span class="ph">（保存期限がある</span><span class="ph">サービスは、</span><span class="ph">長めの期限で</span><span class="ph">お願いします）</span></span><input type="url" id="data" name="data" placeholder="https://"></div>
     <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="err" id="err" hidden></p>
     <button type="submit" id="send">送信する</button>
