@@ -148,7 +148,7 @@
     var rows = periods(a).map(function (pd) {
       var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; });
       var amts = payees.map(function (p) { return Math.round(net * p.rate); });
-      if (!amts.some(function (x) { return x; }) && !paid[pd.key]) return "";
+      if (!amts.some(function (x) { return x; })) return "";
       var lastYm = S.year + "-" + pad(pd.ms[pd.ms.length - 1]), open = lastYm >= nowKey, st = paid[pd.key];
       var status = st ? "<span class='paid'>支払い済み " + esc(st.at || "") + "</span><button type='button' class='ghost sm' data-a='unpay' data-k='" + pd.key + "'>取り消す</button>"
         : (open ? "<span class='muted'>締め前（途中経過）</span>" : "") + "<button type='button' class='btn sm' data-a='pay' data-k='" + pd.key + "'>支払い済みにする</button>";
