@@ -251,8 +251,8 @@
       "<h3>BASEで売れたときに自動で入れる経費</h3><div class='rates'>" +
       "<label>グッズの経費（売値の%）<input name='cost' inputmode='decimal' value='" + pc(a.baseCostRate, 0.4) + "'></label>" +
       "<label>サイト手数料（売値の%）<input name='fee' inputmode='decimal' value='" + pc(a.baseFeeRate, 0.05) + "'></label>" +
-      "<label>委託者への支払い（売上の%）<input name='consign' inputmode='decimal' value='" + pc(a.consignRate, 0) + "'></label></div>" +
-      "<p class='muted small'>商品ごとに「1個あたりの経費」を決めた商品は、グッズの経費の%ではなくその金額を使います（在庫タブで設定）。販売委託でなければ、委託者への支払いは0%にしてください。次の同期（15分以内）から反映されます。</p>" +
+      "<label>販売手数料（販売委託のとき・売値の%）<input name='consign' inputmode='decimal' value='" + pc(a.commissionRate, 0) + "'></label></div>" +
+      "<p class='muted small'>商品ごとに「1個あたりの経費」を決めた商品は、グッズの経費の%ではなくその金額を使います（在庫タブで設定）。販売委託でなければ、販売手数料は0%にしてください。次の同期（15分以内）から反映されます。</p>" +
       "<h3>取り分の比率</h3><div class='parties'>" + a.parties.map(function (p, i) {
         return "<div class='party'><input name='pn" + i + "' value='" + esc(p.name) + "' aria-label='名前'><input name='pr" + i + "' value='" + esc(p.role) + "' aria-label='役割'>" +
           "<span class='pct'><input name='pp" + i + "' inputmode='decimal' value='" + Math.round(p.rate * 1000) / 10 + "' aria-label='比率'>%</span>" +
@@ -382,7 +382,7 @@
       var name = f.name.value.trim(), rd = function (el) { return (+String(el.value).replace(/[^\d.]/g, "") || 0) / 100; };
       var cost = rd(f.cost), fee = rd(f.fee), consign = rd(f.consign);
       if (cost > 1 || fee > 1 || consign > 1) { busy(btn, false); toast("割合は100%以下にしてください"); return; }
-      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; x.baseFeeRate = fee; x.consignRate = consign; } }); }).then(function () { toast("保存しました"); route(); }, fail);
+      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; x.baseFeeRate = fee; x.commissionRate = consign; } }); }).then(function () { toast("保存しました"); route(); }, fail);
     }
     else if (k === "common") {
       var payers = f.payers.value.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean), wh = (+String(f.wh.value).replace(/[^\d.]/g, "") || 0) / 100;
