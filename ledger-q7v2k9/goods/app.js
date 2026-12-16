@@ -38,7 +38,7 @@
       { id: "x3", date: "2026-12-08", label: "Alibaba（hao feng）注文 30504345501036567", usd: 33, amount: null, project: "" }
     ]
   };
-  function init(v) { v = v && typeof v === "object" ? v : JSON.parse(JSON.stringify(SEED)); v.projects = v.projects || []; v.costs = v.costs || []; v.projects.forEach(function (p) { if (p.status === "頓挫") p.status = "見送り"; }); return v; }
+  function init(v) { v = v && typeof v === "object" ? v : JSON.parse(JSON.stringify(SEED)); v.projects = v.projects || []; v.costs = v.costs || []; v.projects.forEach(function (p) { if (p.status === "頓挫") p.status = "見送り"; if (p.addon === undefined && /カラビナ追加|追加費用/.test(p.item || "")) p.addon = true; }); return v; }
   var D = null, S = { filter: "open", sort: { k: "due", d: 1 }, csort: { k: "sales", d: -1 } };
   // クライアント名を「極美さん（CLUB Shin）」→「極美さん」のようにまとめる
   function who(p) { return String(p.client || "").split(/[（(]/)[0].trim() || "（未設定）"; }
@@ -73,7 +73,7 @@
       "<div class='tbl'><table class='gl'><tr>" + sth("client", "クライアント・商品", S.sort, "sort") + sth("status", "状態", S.sort, "sort") + sth("due", "納期", S.sort, "sort") + sth("amount", "売上（請求額）", S.sort, "sort") + sth("inv", "請求書", S.sort, "sort") + sth("paid", "入金", S.sort, "sort") + sth("cost", "経費", S.sort, "sort") + sth("gross", "粗利", S.sort, "sort") + "</tr>" +
       list.map(function (p) {
         var c = pCost(p), gross = p.amount != null && live(p) ? p.amount - c : null;
-        return "<tr" + (live(p) ? "" : " class='lostrow'") + "><th><button type='button' class='linkbtn' data-a='edit' data-id='" + p.id + "'>" + esc(p.client) + "</button><small>" + esc(p.item) + (p.qty ? "　" + p.qty + "個" + (p.unit ? " × " + yen(p.unit) : "") : "") + "</small>" + (p.check ? "<em class='chk2'>要確認：" + esc(p.check) + "</em>" : "") + "</th>" +
+        return "<tr" + (live(p) ? "" : " class='lostrow'") + "><th><button type='button' class='linkbtn' data-a='edit' data-id='" + p.id + "'>" + esc(p.client) + "</button>" + (p.addon ? " <span class='tag' style='font-size:10px;padding:1px 6px;vertical-align:2px'>追加費用</span>" : "") + "<small>" + esc(p.item) + (p.qty ? "　" + p.qty + "個" + (p.unit ? " × " + yen(p.unit) : "") : "") + "</small>" + (p.check ? "<em class='chk2'>要確認：" + esc(p.check) + "</em>" : "") + "</th>" +
           "<td><span class='st st" + STATUS.indexOf(p.status) + "'>" + esc(p.status) + "</span>" + (p.status === "見積もり中" ? "<button type='button' class='lostbtn' data-a='lost' data-id='" + p.id + "'>見送りにする</button>" : p.status === "見送り" ? "<button type='button' class='lostbtn' data-a='revive' data-id='" + p.id + "'>見積もり中に戻す</button>" : "") + "</td><td>" + esc(p.due || "—") + "</td>" +
           "<td>" + (p.amount != null ? "<b>" + num(p.amount) + "</b>" : "<span class='muted'>未記録</span>") + "</td>" +
           "<td>" + (p.invoicedAt ? esc(p.invoice || "") + "<small>" + esc(p.invoicedAt) + "</small>" : "<span class='muted'>未請求</span>") + "</td>" +
@@ -117,6 +117,7 @@
     A.openModal("<h2>" + (isNew ? "案件を追加" : esc(p.client)) + "</h2><form data-f='proj' data-id='" + (p.id || "") + "'>" +
       "<div class='g2'><label>クライアント<input name='client' value='" + esc(p.client) + "' required></label><label>状態<select name='status'>" + STATUS.map(function (s) { return "<option" + (s === p.status ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select></label></div>" +
       "<label>商品・内容<input name='item' value='" + esc(p.item) + "'></label>" +
+      "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:0 0 10px'><input type='checkbox' name='addon'" + (p.addon ? " checked" : "") + " style='width:auto'> 追加費用（元の案件への追加請求）</label>" +
       "<div class='g3'><label>個数<input name='qty' inputmode='numeric' value='" + esc(p.qty == null ? "" : p.qty) + "'></label><label>単価<input name='unit' inputmode='numeric' value='" + esc(p.unit == null ? "" : p.unit) + "'></label><label>売上（請求額）<input name='amount' inputmode='numeric' value='" + esc(p.amount == null ? "" : p.amount) + "' placeholder='個数×単価なら空でOK'></label></div>" +
       "<div class='g3'><label>納期<input type='date' name='due' value='" + esc(p.due) + "'></label><label>請求書番号<input name='invoice' value='" + esc(p.invoice) + "'></label><label>請求日<input name='invoicedAt' value='" + esc(p.invoicedAt) + "' placeholder='2026-11-16'></label></div>" +
       "<div class='g2'><label>支払期限<input name='payDue' value='" + esc(p.payDue) + "'></label><label>入金日<input name='paidAt' value='" + esc(p.paidAt) + "' placeholder='空＝未入金'></label></div>" +
@@ -158,7 +159,7 @@
       var id = f.getAttribute("data-id"), qty = n(f.qty.value), unit = n(f.unit.value), amt = n(f.amount.value);
       if (amt == null && qty != null && unit != null) amt = qty * unit;
       var costs = f.costs.value.split("\n").map(function (l) { l = l.trim(); if (!l) return null; var m = /^(.*?)[\s　]+([\-\d,]+)$/.exec(l); return m ? { id: A.newId(), label: m[1], amount: A.toInt(m[2]) } : { id: A.newId(), label: l, amount: null }; }).filter(Boolean);
-      var rec = { client: f.client.value.trim(), item: f.item.value.trim(), qty: qty, unit: unit, amount: amt, status: f.status.value, due: f.due.value, invoice: f.invoice.value.trim(), invoicedAt: f.invoicedAt.value.trim(), payDue: f.payDue.value.trim(), paidAt: f.paidAt.value.trim(), costs: costs, note: f.note.value, check: f.check.value.trim() };
+      var rec = { client: f.client.value.trim(), item: f.item.value.trim(), qty: qty, unit: unit, amount: amt, status: f.status.value, due: f.due.value, invoice: f.invoice.value.trim(), invoicedAt: f.invoicedAt.value.trim(), payDue: f.payDue.value.trim(), paidAt: f.paidAt.value.trim(), costs: costs, note: f.note.value, addon: f.addon.checked, check: f.check.value.trim() };
       change(function (v) { if (id) v.projects.forEach(function (p) { if (p.id === id) Object.assign(p, rec); }); else v.projects.unshift(Object.assign({ id: A.newId() }, rec)); }, "保存しました");
     } else if (k === "cyen") { var cid = f.getAttribute("data-id"), val = n(f.v.value); change(function (v) { v.costs.forEach(function (c) { if (c.id === cid) c.amount = val; }); }, "保存しました"); }
     else if (k === "cadd") { var rec2 = { id: A.newId(), date: f.date.value, label: f.label.value.trim(), amount: n(f.amount.value), usd: f.usd.value ? +f.usd.value : null, project: f.project.value }; change(function (v) { v.costs.push(rec2); }, "追加しました"); }
