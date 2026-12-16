@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var A = window.ASV, esc = A.esc, yen = A.yen, sum = A.sum, pad = A.pad;
-  var app = document.getElementById("app"), S = { year: new Date().getFullYear(), open: {} }, L = null, V = null, M = null, G = null;
+  var app = document.getElementById("app"), S = { year: new Date().getFullYear(), open: {} }, L = null, V = null, M = null, G = null, C32 = null;
 
   function store(y) {
     if (!L) return null;
@@ -37,6 +37,12 @@
     var y = String(S.year), sales = sum(ps.filter(function (p) { return ((p.invoicedAt || p.due || "").slice(0, 4) || y) === y; }), function (p) { return +p.amount || 0; });
     return { sales: sales, billed: b, unpaid: b - paid, cost: cost, open: ps.filter(function (p) { return p.status !== "完了"; }).length, pipe: sum(ps.filter(function (p) { return !p.invoicedAt; }), function (p) { return +p.amount || 0; }) };
   }
+  function chan(y) {
+    if (!C32) return null;
+    var ms = []; for (var i = 1; i <= 12; i++) ms.push(y + "-" + pad(i));
+    var f = function (k) { return sum(ms, function (m) { return +((C32.months || {})[m] || {})[k] || 0; }); };
+    var r = { tc: f("tunecore"), vo: f("voice"), me: f("chan32") }; r.total = r.tc + r.vo + r.me; return r;
+  }
   // 金額は部門ごとにタップしたときだけ表示する
   function shown(k) { return !!S.open[k]; }
   function cell(k, label, val) { return "<button type='button' class='kcell' data-a='t' data-k='" + k + "'><p>" + label + "</p><b>" + (shown(k) ? val : "<span class='hidamt'>タップで表示</span>") + "</b></button>"; }
@@ -45,7 +51,7 @@
       (shown(k) ? body + "<button type='button' class='hidebtn' data-a='t' data-k='" + k + "'>金額を隠す</button>" : "<button type='button' class='showbtn' data-a='t' data-k='" + k + "'>タップして金額を表示</button>") + "</div>";
   }
   function view() {
-    var y = S.year, st = store(y), vd = video(y), mu = music(y), gd = goods();
+    var y = S.year, st = store(y), vd = video(y), mu = music(y), gd = goods(), cm = chan(y);
     var totalRev = (st ? st.inc : 0) + (gd ? gd.sales : 0) + (vd ? vd.rev : 0) + (mu ? mu.total : 0);
     app.innerHTML = A.bar("hub", "総合管理") + "<section class='wrap'>" +
       "<div class='ybar'><button type='button' data-a='y' data-d='-1'>‹</button><b>" + y + "年</b><button type='button' data-a='y' data-d='1'>›</button></div>" +
@@ -56,13 +62,14 @@
       card("goods", "goods/", "GOODS LIST", gd ? "<div class='hk'><span>売上</span><b>" + yen(gd.sales) + "</b><span>経費（記録分）</span><b>" + yen(gd.cost) + "</b><span>粗利</span><b>" + yen(gd.sales - gd.cost) + "</b></div><p class='muted small'>進行中の案件 " + gd.open + "件（全期間）</p>" : "<p class='muted'>読み込めませんでした</p>") +
       card("video", "video/", "映像部門", vd ? "<div class='hk'><span>売上</span><b>" + yen(vd.rev) + "</b><span>支払い（外注）</span><b>" + yen(vd.pay) + "</b><span>残り</span><b>" + yen(vd.profit) + "</b></div><p class='muted small'>最新の各費用：" + (vd.last ? A.ymLabel(vd.last) + "の収益" : "なし") + "</p>" : "<p class='muted'>読み込めませんでした</p>") +
       card("music", "music/", "音楽部門", mu ? "<div class='hk'><span>案件の売上</span><b>" + yen(mu.total) + "</b><span>案件数</span><b>" + mu.n + "件</b><span>未集計</span><b>" + mu.open + "件</b></div>" : "<p class='muted'>読み込めませんでした</p>") +
+      card("chan32", "chan32/", "ちゃんみつ（個人）", cm ? "<div class='hk'><span>TuneCore</span><b>" + yen(cm.tc) + "</b><span>voice軍団 YouTube</span><b>" + yen(cm.vo) + "</b><span>ちゃんみつ YouTube</span><b>" + yen(cm.me) + "</b></div><p class='muted small'>合計 " + yen(cm.total) + "（会社の売上の合計には入れていません）</p>" : "<p class='muted'>まだ記録がありません</p>") +
       "</div><p class='note'>売上は入金されたかどうかに関係なく、売上の金額で集計しています（ASOVIVA Store＝注文日、GOODS LIST＝請求日か納期、映像部門＝収益の月、音楽部門＝依頼日）。</p></section>";
   }
   function route() {
     if (!A.loggedIn()) return A.loginView(app, "総合管理", route);
     app.innerHTML = "<p class='boot'>読み込み中…</p>";
-    Promise.all([A.load("asv_ledger"), A.load("asv_video"), A.load("asv_music"), A.load("asv_goods")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
-      L = r[0]; V = r[1] ? Object.assign({ channels: [], months: {}, paid: {} }, r[1]) : null; M = r[2]; G = r[3]; view();
+    Promise.all([A.load("asv_ledger"), A.load("asv_video"), A.load("asv_music"), A.load("asv_goods"), A.load("asv_chan32")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
+      L = r[0]; V = r[1] ? Object.assign({ channels: [], months: {}, paid: {} }, r[1]) : null; M = r[2]; G = r[3]; C32 = r[4]; view();
     });
   }
   document.addEventListener("click", function (e) {
