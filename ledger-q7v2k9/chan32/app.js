@@ -30,7 +30,7 @@
       ms.map(function (m) {
         var row = SRC.map(function (s) { return val(m, s.id) || 0; }), t = sum(row), memo = (D.months[m] || {}).memo || "";
         return "<tr><th>" + (+m.slice(5)) + "月</th>" + SRC.map(function (s) { var v = val(m, s.id); return "<td><input class='amt' inputmode='numeric' data-m='" + m + "' data-s='" + s.id + "' value='" + (v == null ? "" : v.toLocaleString("ja-JP")) + "' placeholder='—'></td>"; }).join("") +
-          "<td><b>" + (t ? num(t) : "<span class='z'>—</span>") + "</b></td><td><input class='memo' data-m='" + m + "' data-s='memo' value='" + esc(memo) + "' placeholder=''></td></tr>";
+          "<td><b>" + (t ? num(t) : "<span class='z'>—</span>") + "</b></td><td><textarea class='memo' rows='" + (memo.length > 16 ? 2 : 1) + "' data-m='" + m + "' data-s='memo'>" + esc(memo) + "</textarea></td></tr>";
       }).join("") +
       "<tr class='tot'><th>合計</th>" + SRC.map(function (s) { return "<td><b>" + num(yearTotal(y, s.id)) + "</b></td>"; }).join("") + "<td><b>" + num(tot) + "</b></td><td></td></tr></table></div>" +
       "<p class='note'>金額の欄に入れると自動で保存されます（空にすると未記録に戻ります）。" + SRC.map(function (s) { return esc(s.name) + "＝" + esc(s.note); }).join("、") + "。</p></section>";
@@ -45,7 +45,7 @@
     A.load(KEY).then(function (v) { D = init(v); view(); }).catch(function () { D = init(null); view(); });
   }
   document.addEventListener("click", function (e) { var t = e.target.closest("[data-a=y]"); if (t) { S.year += +t.getAttribute("data-d"); view(); } });
-  document.addEventListener("change", function (e) { var t = e.target; if (t.matches && t.matches("input[data-m]")) save(t.getAttribute("data-m"), t.getAttribute("data-s"), t.value); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.matches && e.target.matches("input[data-m]")) e.target.blur(); });
+  document.addEventListener("change", function (e) { var t = e.target; if (t.matches && t.matches("input[data-m],textarea[data-m]")) save(t.getAttribute("data-m"), t.getAttribute("data-s"), t.value); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && e.target.matches && e.target.matches("input[data-m],textarea[data-m]")) { e.preventDefault(); e.target.blur(); } });
   document.addEventListener("DOMContentLoaded", route);
 })();

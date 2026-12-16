@@ -269,9 +269,14 @@ table.cl .bar span{display:block;height:6px;background:var(--ink);border-radius:
 table.cl tr.tot th,table.cl tr.tot td{border-top:2px solid var(--ink);font-weight:700}
 
 /* ちゃんみつ 収益 */
-table.c32{min-width:760px}
+table.c32{min-width:720px;width:100%;table-layout:fixed}
+table.c32 th:first-child{min-width:0;max-width:none;width:52px;white-space:nowrap}
+table.c32 tr:first-child th{white-space:normal;line-height:1.35;font-size:11px;vertical-align:bottom}
+table.c32 tr:first-child th:last-child{width:22%}
 table.c32 td input{width:100%;box-sizing:border-box;border:1px solid transparent;background:transparent;padding:6px 8px;border-radius:6px;font:500 14px "Inter","Noto Sans JP",sans-serif;text-align:right}
-table.c32 td input.memo{text-align:left;font-size:12px;min-width:160px}
+table.c32 td textarea.memo{display:block;width:100%;box-sizing:border-box;border:1px solid transparent;background:transparent;padding:6px 8px;border-radius:6px;font:12px/1.5 "Noto Sans JP",sans-serif;resize:none;overflow:hidden}
+table.c32 td textarea.memo:hover{border-color:var(--line)}
+table.c32 td textarea.memo:focus{outline:0;border-color:var(--ink);background:var(--card);overflow:auto}
 table.c32 td input:hover{border-color:var(--line)}
 table.c32 td input:focus{outline:0;border-color:var(--ink);background:var(--card)}
 table.c32 tr.tot th,table.c32 tr.tot td{border-top:2px solid var(--ink)}
