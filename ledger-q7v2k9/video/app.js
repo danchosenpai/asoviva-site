@@ -49,14 +49,14 @@
       "<div class='ybar'><button type='button' data-a='m' data-d='-1' aria-label='前の月'>‹</button><b>" + A.ymLabel(m) + "の収益</b><button type='button' data-a='m' data-d='1' aria-label='次の月'>›</button><span class='muted'>→ 【" + pl.month + "月】分として " + pl.due + " 振込</span></div>" +
       "<div class='kpi k4'><div><p>収益</p><b>" + yen(sm.rev) + "</b></div><div><p>経費</p><b>" + yen(sm.exp) + "</b></div><div><p>支払い（外注）</p><b>" + yen(sm.pay) + "</b></div><div class='hl'><p>ASOVIVA Group.の残り</p><b class='" + (sm.profit < 0 ? "neg" : "") + "'>" + yen(sm.profit) + "</b></div></div>" +
       // 各費用の入力
-      "<div class='half'><div class='hh'><h2>各費用（" + A.ymLabel(m) + "の収益）</h2><span class='muted'>YouTubeの表示額から500円引いた金額を入れる</span></div>" +
+      "<div class='half'><div class='hh'><h2>各費用（" + A.ymLabel(m) + "の収益）</h2><span class='muted'>YouTube Studioの推定収益（その月）をそのまま入れる。手数料がある月は自動で引きます</span></div>" +
       "<form data-f='rev' class='card'><div class='tbl flat'><table class='inp'><tr><th>チャンネル</th><th>収益</th><th>経費</th><th>分配</th><th>担当者へ</th></tr>" +
       D.channels.map(function (ch) {
         var r = c[ch.id], ov = x.override[ch.id];
         return "<tr><th>" + esc(ch.name) + "<small>" + esc(ch.payee) + "・" + Math.round(r.rate * 100) + "%" + (ch.fixed ? "＋固定" + yen(ch.fixed) : "") + (ch.carry ? "・繰越あり" : "") + "</small></th>" +
           "<td><input name='rev_" + ch.id + "' inputmode='numeric' value='" + (x.rev[ch.id] != null ? x.rev[ch.id] : "") + "' placeholder='—'></td>" +
           "<td><input name='exp_" + ch.id + "' inputmode='numeric' value='" + (x.exp[ch.id] || "") + "' placeholder='0'></td>" +
-          "<td>" + (r.base < 0 ? "<span class='neg'>" + yen(r.base) + "（次月へ繰越）</span>" : num(r.base) + " × " + Math.round(r.rate * 100) + "%") + "</td>" +
+          "<td>" + (r.fee ? "<small>手数料" + Math.round(r.feeRate * 100) + "% −" + yen(r.fee) + " → " + yen(r.rev) + "</small>" : "") + (r.base < 0 ? "<span class='neg'>" + yen(r.base) + "（次月へ繰越）</span>" : num(r.base) + " × " + Math.round(r.rate * 100) + "%") + "</td>" +
           "<td><b>" + yen(r.share) + "</b>" + (ov != null && ov !== "" ? "<small>手入力</small>" : "") + "</td></tr>";
       }).join("") + "</table></div>" +
       "<details class='ov'><summary>分配額を手入力で直す（精算どおりにしたいとき）</summary>" + D.channels.map(function (ch) { return "<label>" + esc(ch.name) + "<input name='ov_" + ch.id + "' inputmode='numeric' value='" + (x.override[ch.id] != null ? x.override[ch.id] : "") + "' placeholder='自動'></label>"; }).join("") + "</details>" +
@@ -98,10 +98,11 @@
         return "<div class='chrow'><input name='n" + i + "' value='" + esc(ch.name) + "' aria-label='チャンネル名'><input name='l" + i + "' value='" + esc(ch.label || "") + "' placeholder='略称' aria-label='略称'>" +
           "<input name='p" + i + "' value='" + esc(ch.payee) + "' placeholder='担当者' aria-label='担当者'>" +
           "<input name='r" + i + "' value='" + esc((ch.rates || []).map(function (r) { return r.from + ":" + Math.round(r.rate * 1000) / 10; }).join(" ")) + "' aria-label='分配率' title='「開始月:％」を空白区切り。例 2000-01:49 2026-10:60'>" +
+          "<input name='fe" + i + "' value='" + esc((ch.fees || []).map(function (r) { return r.from + ":" + Math.round(r.rate * 1000) / 10; }).join(" ")) + "' placeholder='手数料' aria-label='手数料' title='「開始月:％」例 2026-11:5'>" +
           "<input name='f" + i + "' inputmode='numeric' value='" + (ch.fixed || "") + "' placeholder='固定額' aria-label='固定額'>" +
           "<label class='chk'><input type='checkbox' name='c" + i + "'" + (ch.carry ? " checked" : "") + ">繰越</label></div>";
       }).join("") +
-      "<p class='muted small'>分配率は「開始月:％」を空白で区切って書きます（例：2000-01:49 2026-10:60 ＝ 2026年10月の収益から60%）。繰越は、経費が収益を上回った分を次の月に持ち越します。</p>" +
+      "<p class='muted small'>分配率と手数料は「開始月:％」を空白で区切って書きます（例：2000-01:49 2026-10:60 ＝ 2026年10月の収益から60%）。手数料はYouTubeの収益から先に引く割合です。繰越は、経費が収益を上回った分を次の月に持ち越します。</p>" +
       "<div class='mfoot'><button type='button' class='ghost' data-a='addch'>＋ チャンネルを追加</button><button type='submit' class='btn'>保存</button></div></form></section>";
   }
 
@@ -149,7 +150,8 @@
     else if (k === "ch") change(function (v) {
       v.channels = v.channels.map(function (ch, i) {
         var rates = f["r" + i].value.trim().split(/\s+/).map(function (s) { var p = s.split(":"); return { from: p[0], rate: (+p[1] || 0) / 100 }; }).filter(function (r) { return /^\d{4}-\d{2}$/.test(r.from); });
-        return Object.assign({}, ch, { name: f["n" + i].value.trim(), label: f["l" + i].value.trim(), payee: f["p" + i].value.trim(), rates: rates.length ? rates : ch.rates, fixed: A.toInt(f["f" + i].value), carry: f["c" + i].checked });
+        var fees = f["fe" + i].value.trim().split(/\s+/).map(function (s) { var p = s.split(":"); return { from: p[0], rate: (+p[1] || 0) / 100 }; }).filter(function (r) { return /^\d{4}-\d{2}$/.test(r.from); });
+        return Object.assign({}, ch, { fees: fees, name: f["n" + i].value.trim(), label: f["l" + i].value.trim(), payee: f["p" + i].value.trim(), rates: rates.length ? rates : ch.rates, fixed: A.toInt(f["f" + i].value), carry: f["c" + i].checked });
       });
     }, "保存しました");
   });

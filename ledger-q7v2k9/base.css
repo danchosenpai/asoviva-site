@@ -201,7 +201,7 @@ details.ov label{display:inline-block;width:200px;margin:8px 12px 0 0}
 .addrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .addrow b{font-size:13px;margin-right:4px}
 .addrow input,.addrow select{width:auto;flex:1;min-width:120px;margin:0;padding:7px 10px;font-size:13px}
-.chrow{display:grid;grid-template-columns:1.4fr .6fr .8fr 1.4fr .7fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.chrow{display:grid;grid-template-columns:1.3fr .5fr .7fr 1.3fr .8fr .6fr auto;gap:8px;align-items:center;margin-bottom:8px}
 .chrow input{margin:0}
 @media (max-width:760px){.chrow{grid-template-columns:1fr 1fr}}
 
