@@ -167,3 +167,60 @@ table.pay td.st .muted{font-size:11px;margin-right:8px}
 .paid{font-size:12px;font-weight:700;margin-right:8px}
 table.pay tr.done td:not(.st){color:var(--sub)}
 .party{grid-template-columns:1fr 1.6fr 90px auto auto}
+
+/* 部門の切り替え */
+.bar{gap:20px}
+.bar a.brand{color:#fff;text-decoration:none}
+.sect{display:flex;gap:4px;margin-left:auto;margin-right:8px;overflow-x:auto;scrollbar-width:none}
+.sect a{color:#ffffffa8;text-decoration:none;font-size:13px;font-weight:500;padding:7px 12px;border-radius:999px;white-space:nowrap}
+.sect a:hover{color:#fff}
+.sect a.on{background:#fff;color:var(--ink)}
+@media (max-width:760px){.bar{flex-wrap:wrap}.sect{order:3;width:100%;margin:0}.brand span{display:none}}
+.kpi.k4{grid-template-columns:repeat(4,1fr)}
+@media (max-width:760px){.kpi.k4{grid-template-columns:1fr 1fr}}
+
+/* 映像部門 */
+.tbl.flat{border:0}
+table.inp{min-width:640px}
+table.inp td{text-align:right}
+table.inp input{width:120px;margin:0 0 0 auto;padding:6px 8px;text-align:right}
+table.inp th small,table.inp td small{display:block;font-size:11px;color:var(--sub);font-weight:400;margin:2px 0 0}
+details.ov{margin-top:12px;font-size:13px}
+details.ov summary{cursor:pointer;color:var(--sub)}
+details.ov label{display:inline-block;width:200px;margin:8px 12px 0 0}
+.stmts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.stmt{margin:0}
+.stmt.done{opacity:.7}
+.stmt .sh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.stmt h3{font-size:15px}
+.stmt .sh b{font:600 20px "Inter",sans-serif}
+.stmt ul,ul.inc{list-style:none;font-size:13px}
+.stmt li,ul.inc li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--soft)}
+.stmt .sf{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.x{color:var(--sub);font-size:13px;padding:0 4px}
+.addrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.addrow b{font-size:13px;margin-right:4px}
+.addrow input,.addrow select{width:auto;flex:1;min-width:120px;margin:0;padding:7px 10px;font-size:13px}
+.chrow{display:grid;grid-template-columns:1.4fr .6fr .8fr 1.4fr .7fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.chrow input{margin:0}
+@media (max-width:760px){.chrow{grid-template-columns:1fr 1fr}}
+
+/* 音楽部門 */
+table.jobs td small{display:block;font-size:10px;color:var(--sub);font-weight:400}
+table.jobs td.tl{text-align:left;white-space:normal;min-width:200px}
+.linkbtn{text-align:left;font-weight:500;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.arow{display:grid;grid-template-columns:1.6fr repeat(4,1fr);gap:8px;margin-bottom:8px}
+.arow input{margin:0}
+.arow.head span{font-size:11px;color:var(--sub)}
+
+/* 総合 */
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:20px}
+.hcard{display:block;background:var(--card);border:1px solid var(--line);padding:20px;color:inherit;text-decoration:none;transition:border-color .15s}
+.hcard:hover{border-color:var(--ink)}
+.hcard .hh span{margin-left:auto;font-size:12px;color:var(--sub)}
+.hk{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline;margin:6px 0 12px}
+.hk span{font-size:12px;color:var(--sub)}
+.hk b{font:600 18px "Inter",sans-serif;text-align:right}
+table.mini{min-width:0;width:100%;font-size:12px}
+table.mini th,table.mini td{padding:5px 0;border-bottom:1px solid var(--soft)}
+table.mini th{position:static;font-weight:500;background:none}

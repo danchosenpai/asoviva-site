@@ -1,0 +1,55 @@
+/* ASOVIVA Group. 総合管理ページ（ASOVIVA Store・映像部門・音楽部門をまとめて見る） */
+(function () {
+  "use strict";
+  var A = window.ASV, esc = A.esc, yen = A.yen, sum = A.sum, pad = A.pad;
+  var app = document.getElementById("app"), S = { year: new Date().getFullYear() }, L = null, V = null, M = null;
+
+  function store(y) {
+    if (!L) return null;
+    var rows = (L.artists || []).map(function (a) {
+      var es = (L.entries || []).filter(function (e) { return e.a === a.id && e.ym.slice(0, 4) === String(y); });
+      var inc = sum(es.filter(function (e) { return e.kind === "inc"; }), function (e) { return +e.amount; }), exp = sum(es.filter(function (e) { return e.kind === "exp"; }), function (e) { return +e.amount; });
+      return { name: a.name, inc: inc, exp: exp, net: inc - exp };
+    }).filter(function (r) { return r.inc || r.exp; });
+    return { rows: rows, inc: sum(rows, function (r) { return r.inc; }), exp: sum(rows, function (r) { return r.exp; }) };
+  }
+  function video(y) {
+    if (!V) return null;
+    var c = A.videoCalc(V), ms = []; for (var i = 1; i <= 12; i++) ms.push(y + "-" + pad(i));
+    var s = ms.map(function (m) { return c.monthSummary(m); });
+    var r = { rev: sum(s, function (x) { return x.rev; }), exp: sum(s, function (x) { return x.exp; }), pay: sum(s, function (x) { return x.pay; }), profit: sum(s, function (x) { return x.profit; }) };
+    // 未払い：振込予定日を過ぎていない分も含めて、支払い済みでない明細
+    var unpaid = 0, keys = Object.keys(V.months || {});
+    keys.forEach(function (m) { var k = A.shiftYm(m, 1); c.payees().forEach(function (p) { if (!((V.paid || {})[k] || {})[p]) unpaid += Math.max(0, c.statement(m, p).total); }); });
+    r.unpaid = unpaid; r.last = keys.sort().slice(-1)[0];
+    return r;
+  }
+  function music(y) {
+    if (!M) return null;
+    var js = (M.jobs || []).filter(function (j) { return (j.date || "").slice(0, 4) === String(y); });
+    return { total: sum(js, function (j) { return +j.amount; }), n: js.length, open: js.filter(function (j) { return !j.closed; }).length };
+  }
+  function card(href, title, body) { return "<a class='hcard' href='" + href + "'><div class='hh'><h2>" + title + "</h2><span>開く →</span></div>" + body + "</a>"; }
+  function view() {
+    var y = S.year, st = store(y), vd = video(y), mu = music(y);
+    var totalRev = (st ? st.inc : 0) + (vd ? vd.rev : 0) + (mu ? mu.total : 0);
+    app.innerHTML = A.bar("hub", "総合管理") + "<section class='wrap'>" +
+      "<div class='ybar'><button type='button' data-a='y' data-d='-1'>‹</button><b>" + y + "年</b><button type='button' data-a='y' data-d='1'>›</button></div>" +
+      "<div class='kpi'><div><p>売上の合計（3部門）</p><b>" + yen(totalRev) + "</b></div><div><p>映像部門の未払い</p><b>" + (vd ? yen(vd.unpaid) : "—") + "</b></div><div class='hl'><p>映像部門の残り</p><b>" + (vd ? yen(vd.profit) : "—") + "</b></div></div>" +
+      "<div class='hgrid'>" +
+      card("store/", "ASOVIVA Store", st ? "<div class='hk'><span>売上</span><b>" + yen(st.inc) + "</b><span>経費</span><b>" + yen(st.exp) + "</b><span>収支</span><b>" + yen(st.inc - st.exp) + "</b></div>" +
+        "<table class='mini'>" + st.rows.map(function (r) { return "<tr><th>" + esc(r.name) + "</th><td>" + yen(r.inc) + "</td><td class='" + (r.net < 0 ? "neg" : "") + "'>" + yen(r.net) + "</td></tr>"; }).join("") + "</table>" : "<p class='muted'>読み込めませんでした</p>") +
+      card("video/", "映像部門", vd ? "<div class='hk'><span>収益</span><b>" + yen(vd.rev) + "</b><span>支払い（外注）</span><b>" + yen(vd.pay) + "</b><span>残り</span><b>" + yen(vd.profit) + "</b></div><p class='muted small'>最新の各費用：" + (vd.last ? A.ymLabel(vd.last) + "の収益" : "なし") + "</p>" : "<p class='muted'>読み込めませんでした</p>") +
+      card("music/", "音楽部門", mu ? "<div class='hk'><span>案件の売上</span><b>" + yen(mu.total) + "</b><span>案件数</span><b>" + mu.n + "件</b><span>未集計</span><b>" + mu.open + "件</b></div>" : "<p class='muted'>読み込めませんでした</p>") +
+      "</div><p class='note'>各部門の数字は依頼日・収益の月・注文日で、この年に入るものを集計しています。</p></section>";
+  }
+  function route() {
+    if (!A.loggedIn()) return A.loginView(app, "総合管理", route);
+    app.innerHTML = "<p class='boot'>読み込み中…</p>";
+    Promise.all([A.load("asv_ledger"), A.load("asv_video"), A.load("asv_music")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
+      L = r[0]; V = r[1] ? Object.assign({ channels: [], months: {}, paid: {} }, r[1]) : null; M = r[2]; view();
+    });
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest("[data-a=y]"); if (t) { S.year += +t.getAttribute("data-d"); view(); } });
+  document.addEventListener("DOMContentLoaded", route);
+})();

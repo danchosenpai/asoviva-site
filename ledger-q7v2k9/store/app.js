@@ -109,8 +109,7 @@
   function header(sub) {
     var a = artist();
     var tabs = [["dash", "#/", "集計"], ["records", "#/records", "記録"], ["stock", "#/stock", "在庫（BASE）"], ["settings", "#/settings", "設定"]];
-    return "<header class='bar'><div class='brand'><b>ASOVIVA Group.</b><span>収支表</span></div>" +
-      "<button type='button' class='ghost' data-a='logout'>ログアウト</button></header>" +
+    return window.ASV.bar("store", "ASOVIVA Store 収支表") +
       "<nav class='artists'>" + D.artists.map(function (x) { return "<button type='button' data-a='artist' data-id='" + esc(x.id) + "'" + (a && x.id === a.id ? " class='on'" : "") + ">" + esc(x.name) + "</button>"; }).join("") +
       "<button type='button' class='add' data-a='addArtist'>＋ アーティスト</button></nav>" +
       "<nav class='tabs'>" + tabs.map(function (t) { return "<a href='" + t[1] + "'" + (t[0] === sub ? " class='on'" : "") + ">" + t[2] + "</a>"; }).join("") + "</nav>" +
@@ -328,7 +327,7 @@
     app.innerHTML = header("") + "<section class='wrap'><p class='muted empty'>アーティストがまだいません。上の「＋ アーティスト」から追加してください。</p></section>";
   }
   function viewLogin() {
-    app.innerHTML = "<div class='login'><b class='logo'>ASOVIVA Group.</b><h1>収支表</h1><form data-f='login'><input type='password' name='pw' placeholder='パスワード' aria-label='パスワード' autofocus>" +
+    app.innerHTML = "<div class='login'><b class='logo'>ASOVIVA Group.</b><h1>ASOVIVA Store 収支表</h1><form data-f='login'><input type='password' name='pw' placeholder='パスワード' aria-label='パスワード' autofocus>" +
       "<p class='err' hidden>パスワードが正しくありません</p><button type='submit' class='btn'>入る</button></form></div>";
   }
 
