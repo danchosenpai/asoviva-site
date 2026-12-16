@@ -41,6 +41,7 @@
     });
   }
   A.load = function (k) { return req(REST + "?key=eq." + encodeURIComponent(k) + "&select=value", { headers: HEAD }, "読み込み", 2).then(function (r) { return r && r.length ? r[0].value : null; }); };
+  A.loadPrefix = function (p) { return req(REST + "?key=like." + encodeURIComponent(p) + "*&select=key,value&order=key.desc&limit=500", { headers: HEAD }, "読み込み", 2).then(function (r) { return r || []; }); };
   A.save = function (k, v) { return req(REST, { method: "POST", headers: Object.assign({}, HEAD, { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify({ key: k, value: v }) }, "保存", 1); };
   // 最新を読み直してから変更を当てて保存（ほかの端末の入力を消さない）
   A.mutate = function (k, init, fn) { return A.load(k).then(function (v) { v = init(v); fn(v); return A.save(k, v).then(function () { return v; }); }); };
@@ -58,8 +59,8 @@
   };
 
   /* ---------- ヘッダー（部門の切り替え） ---------- */
-  var ROOT = location.pathname.replace(/(store|video|music|goods|chan32)\/[^/]*$/, "").replace(/[^/]*$/, "");
-  A.SECTIONS = [["hub", "", "総合"], ["store", "store/", "ASOVIVA Store"], ["goods", "goods/", "GOODS LIST"], ["video", "video/", "映像部門"], ["music", "music/", "音楽部門"], ["chan32", "chan32/", "ちゃんみつ"]];
+  var ROOT = location.pathname.replace(/(store|video|music|goods|chan32|hearing)\/[^/]*$/, "").replace(/[^/]*$/, "");
+  A.SECTIONS = [["hub", "", "総合"], ["store", "store/", "ASOVIVA Store"], ["goods", "goods/", "GOODS LIST"], ["video", "video/", "映像部門"], ["music", "music/", "音楽部門"], ["chan32", "chan32/", "ちゃんみつ"], ["hearing", "hearing/", "ヒアリング"]];
   A.bar = function (active, sub) {
     return "<header class='bar'><a class='brand' href='" + ROOT + "'><b>ASOVIVA Group.</b><span>" + A.esc(sub || "管理") + "</span></a>" +
       "<nav class='sect'>" + A.SECTIONS.map(function (s) { return "<a href='" + ROOT + s[1] + "'" + (s[0] === active ? " class='on'" : "") + ">" + s[2] + "</a>"; }).join("") + "</nav>" +

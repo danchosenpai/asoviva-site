@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var A = window.ASV, esc = A.esc, yen = A.yen, sum = A.sum, pad = A.pad;
-  var app = document.getElementById("app"), S = { year: new Date().getFullYear(), open: {} }, L = null, V = null, M = null, G = null, C32 = null;
+  var app = document.getElementById("app"), S = { year: new Date().getFullYear(), open: {} }, L = null, V = null, M = null, G = null, C32 = null, HR = null, HM = null;
 
   function store(y) {
     if (!L) return null;
@@ -63,13 +63,14 @@
       card("video", "video/", "映像部門", vd ? "<div class='hk'><span>売上</span><b>" + yen(vd.rev) + "</b><span>支払い（外注）</span><b>" + yen(vd.pay) + "</b><span>残り</span><b>" + yen(vd.profit) + "</b></div><p class='muted small'>最新の各費用：" + (vd.last ? A.ymLabel(vd.last) + "の収益" : "なし") + "</p>" : "<p class='muted'>読み込めませんでした</p>") +
       card("music", "music/", "音楽部門", mu ? "<div class='hk'><span>案件の売上</span><b>" + yen(mu.total) + "</b><span>案件数</span><b>" + mu.n + "件</b><span>未集計</span><b>" + mu.open + "件</b></div>" : "<p class='muted'>読み込めませんでした</p>") +
       card("chan32", "chan32/", "ちゃんみつ（個人）", cm ? "<div class='hk'><span>TuneCore</span><b>" + yen(cm.tc) + "</b><span>voice軍団 YouTube</span><b>" + yen(cm.vo) + "</b><span>ちゃんみつ YouTube</span><b>" + yen(cm.me) + "</b></div><p class='muted small'>合計 " + yen(cm.total) + "（会社の売上の合計には入れていません）</p>" : "<p class='muted'>まだ記録がありません</p>") +
+      "<div class='hcard'><div class='hh'><h2>ボイトレ ヒアリングシート</h2><a href='hearing/'>開く →</a></div>" + (HR ? (function () { var open = HR.filter(function (r) { return !((HM || {}).done || {})[r.key]; }); return "<div class='hk'><span>未対応</span><b>" + open.length + "件</b><span>回答の総数</span><b>" + HR.length + "件</b></div>" + (open.length ? "<table class='mini'>" + open.slice(0, 5).map(function (r) { return "<tr><th>" + esc(r.value.name || "（名前なし）") + "</th><td>" + esc(String(r.value.at || "").slice(0, 10).replace(/-/g, "/")) + "</td></tr>"; }).join("") + "</table>" : "<p class='muted small'>未対応の回答はありません</p>"); })() : "<p class='muted'>読み込めませんでした</p>") + "</div>" +
       "</div><p class='note'>売上は入金されたかどうかに関係なく、売上の金額で集計しています（ASOVIVA Store＝注文日、GOODS LIST＝請求日か納期、映像部門＝収益の月、音楽部門＝依頼日）。</p></section>";
   }
   function route() {
     if (!A.loggedIn()) return A.loginView(app, "総合管理", route);
     app.innerHTML = "<p class='boot'>読み込み中…</p>";
-    Promise.all([A.load("asv_ledger"), A.load("asv_video"), A.load("asv_music"), A.load("asv_goods"), A.load("asv_chan32")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
-      L = r[0]; V = r[1] ? Object.assign({ channels: [], months: {}, paid: {} }, r[1]) : null; M = r[2]; G = r[3]; C32 = r[4]; view();
+    Promise.all([A.load("asv_ledger"), A.load("asv_video"), A.load("asv_music"), A.load("asv_goods"), A.load("asv_chan32"), A.loadPrefix("asv_hear_"), A.load("asv_hearing_meta")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
+      L = r[0]; V = r[1] ? Object.assign({ channels: [], months: {}, paid: {} }, r[1]) : null; M = r[2]; G = r[3]; C32 = r[4]; HR = (r[5] || []).filter(function (x) { return x.value && typeof x.value === "object"; }).sort(function (a, b) { return String(b.value.at).localeCompare(String(a.value.at)); }); HM = r[6]; view();
     });
   }
   document.addEventListener("click", function (e) {
