@@ -248,6 +248,8 @@
     var tot = Math.round(sum(a.parties, function (p) { return p.rate; }) * 1000) / 10;
     app.innerHTML = header("settings") + "<section class='wrap'>" +
       "<form data-f='artist' class='card'><h2>アーティスト</h2><label>名前<input name='name' value='" + esc(a.name) + "' required></label>" +
+      "<label>自動割り当てのことば（読点「、」区切り）<input name='kw' value='" + esc((a.keywords || []).join("、")) + "' placeholder='例：たくぱん'></label>" +
+      "<p class='muted small'>BASEに新しい商品が出たとき、商品名にこのことばが入っていれば自動でこのアーティストに割り当てます。</p>" +
       "<h3>BASEで売れたときに自動で入れる経費</h3><div class='rates'>" +
       "<label>グッズの経費（売値の%）<input name='cost' inputmode='decimal' value='" + pc(a.baseCostRate, 0.4) + "'></label>" +
       "<label>サイト手数料（売値の%）<input name='fee' inputmode='decimal' value='" + pc(a.baseFeeRate, 0.05) + "'></label>" +
@@ -380,9 +382,9 @@
       var tot = Math.round(sum(ps, function (p) { return p.rate; }) * 1000) / 10;
       if (tot !== 100) { busy(btn, false); toast("比率の合計が" + tot + "%です。100%にしてください"); return; }
       var name = f.name.value.trim(), rd = function (el) { return (+String(el.value).replace(/[^\d.]/g, "") || 0) / 100; };
-      var cost = rd(f.cost), fee = rd(f.fee), consign = rd(f.consign);
+      var cost = rd(f.cost), fee = rd(f.fee), consign = rd(f.consign), kw = f.kw.value.split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean);
       if (cost > 1 || fee > 1 || consign > 1) { busy(btn, false); toast("割合は100%以下にしてください"); return; }
-      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; x.baseFeeRate = fee; x.commissionRate = consign; } }); }).then(function () { toast("保存しました"); route(); }, fail);
+      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; x.baseFeeRate = fee; x.commissionRate = consign; x.keywords = kw; } }); }).then(function () { toast("保存しました"); route(); }, fail);
     }
     else if (k === "common") {
       var payers = f.payers.value.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean), wh = (+String(f.wh.value).replace(/[^\d.]/g, "") || 0) / 100;
