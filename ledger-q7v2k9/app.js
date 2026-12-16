@@ -283,7 +283,9 @@
         return "<li><div class='ih'>" + (it.image ? "<img src='" + esc(it.image) + "' alt='' loading='lazy'>" : "<span class='noimg'></span>") +
           "<div class='in'><b>" + esc(it.name) + "</b><span class='muted'>" + (it.price != null ? yen(it.price) : "") + (it.visible === false ? "・非公開" : "") + "</span>" +
           "<select data-a='map' data-item='" + it.id + "'>" + opts(sel) + "</select>" +
-          "<form class='uc' data-f='unitcost' data-item='" + it.id + "'><span>1個あたりの経費</span><input name='uc' inputmode='numeric' placeholder='—' value='" + esc((D.baseItemCost || {})[String(it.id)] || "") + "'><span>円</span><button type='submit' class='ghost'>保存</button></form></div></div>" +
+          (function () { var uc = (D.baseItemCost || {})[String(it.id)];
+            if (uc && typeof uc === "object") return "<p class='uc'>経費：売値の" + Math.round(uc.rate * 1000) / 10 + "%" + (uc.add ? "＋1個" + (+uc.add).toLocaleString("ja-JP") + "円" : "") + "</p></div></div>";
+            return "<form class='uc' data-f='unitcost' data-item='" + it.id + "'><span>1個あたりの経費</span><input name='uc' inputmode='numeric' placeholder='—' value='" + esc(uc || "") + "'><span>円</span><button type='submit' class='ghost'>保存</button></form></div></div>"; })() +
           "<div class='stks'>" + (it.variations && it.variations.length ? it.variations.map(function (v) { return stockCell(it, v); }).join("") : stockCell(it, null)) + "</div></li>";
       }).join("") + "</ul>" : "<p class='muted empty'>商品はまだ表示できません</p>") +
       ((B.log || []).length ? "<h3 class='lh'>最近の在庫変更</h3><ul class='log'>" + B.log.slice().reverse().slice(0, 10).map(function (l) {
