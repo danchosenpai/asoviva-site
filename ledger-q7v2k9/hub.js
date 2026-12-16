@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var A = window.ASV, esc = A.esc, yen = A.yen, sum = A.sum, pad = A.pad;
-  var app = document.getElementById("app"), S = { year: new Date().getFullYear() }, L = null, V = null, M = null, G = null;
+  var app = document.getElementById("app"), S = { year: new Date().getFullYear(), open: {} }, L = null, V = null, M = null, G = null;
 
   function store(y) {
     if (!L) return null;
@@ -37,19 +37,25 @@
     var y = String(S.year), sales = sum(ps.filter(function (p) { return ((p.invoicedAt || p.due || "").slice(0, 4) || y) === y; }), function (p) { return +p.amount || 0; });
     return { sales: sales, billed: b, unpaid: b - paid, cost: cost, open: ps.filter(function (p) { return p.status !== "完了"; }).length, pipe: sum(ps.filter(function (p) { return !p.invoicedAt; }), function (p) { return +p.amount || 0; }) };
   }
-  function card(href, title, body) { return "<a class='hcard' href='" + href + "'><div class='hh'><h2>" + title + "</h2><span>開く →</span></div>" + body + "</a>"; }
+  // 金額は部門ごとにタップしたときだけ表示する
+  function shown(k) { return !!S.open[k]; }
+  function cell(k, label, val) { return "<button type='button' class='kcell' data-a='t' data-k='" + k + "'><p>" + label + "</p><b>" + (shown(k) ? val : "<span class='hidamt'>タップで表示</span>") + "</b></button>"; }
+  function card(k, href, title, body) {
+    return "<div class='hcard'><div class='hh'><h2>" + title + "</h2><a href='" + href + "'>開く →</a></div>" +
+      (shown(k) ? body + "<button type='button' class='hidebtn' data-a='t' data-k='" + k + "'>金額を隠す</button>" : "<button type='button' class='showbtn' data-a='t' data-k='" + k + "'>タップして金額を表示</button>") + "</div>";
+  }
   function view() {
     var y = S.year, st = store(y), vd = video(y), mu = music(y), gd = goods();
     var totalRev = (st ? st.inc : 0) + (gd ? gd.sales : 0) + (vd ? vd.rev : 0) + (mu ? mu.total : 0);
     app.innerHTML = A.bar("hub", "総合管理") + "<section class='wrap'>" +
       "<div class='ybar'><button type='button' data-a='y' data-d='-1'>‹</button><b>" + y + "年</b><button type='button' data-a='y' data-d='1'>›</button></div>" +
-      "<div class='kpi k5'><div class='hl'><p>売上の合計</p><b>" + yen(totalRev) + "</b></div><div><p>ASOVIVA Store</p><b>" + (st ? yen(st.inc) : "—") + "</b></div><div><p>GOODS LIST</p><b>" + (gd ? yen(gd.sales) : "—") + "</b></div><div><p>映像部門</p><b>" + (vd ? yen(vd.rev) : "—") + "</b></div><div><p>音楽部門</p><b>" + (mu ? yen(mu.total) : "—") + "</b></div></div>" +
+      "<div class='kpi k5 kpitap'><div class='hl'>" + cell("all", "売上の合計", yen(totalRev)).replace("<button", "<button style='all:unset;cursor:pointer;display:block;width:100%'") + "</div>" + cell("store", "ASOVIVA Store", st ? yen(st.inc) : "—") + cell("goods", "GOODS LIST", gd ? yen(gd.sales) : "—") + cell("video", "映像部門", vd ? yen(vd.rev) : "—") + cell("music", "音楽部門", mu ? yen(mu.total) : "—") + "</div>" +
       "<div class='hgrid'>" +
-      card("store/", "ASOVIVA Store", st ? "<div class='hk'><span>売上</span><b>" + yen(st.inc) + "</b><span>経費</span><b>" + yen(st.exp) + "</b><span>収支</span><b>" + yen(st.inc - st.exp) + "</b></div>" +
+      card("store", "store/", "ASOVIVA Store", st ? "<div class='hk'><span>売上</span><b>" + yen(st.inc) + "</b><span>経費</span><b>" + yen(st.exp) + "</b><span>収支</span><b>" + yen(st.inc - st.exp) + "</b></div>" +
         "<table class='mini'>" + st.rows.map(function (r) { return "<tr><th>" + esc(r.name) + "</th><td>" + yen(r.inc) + "</td><td class='" + (r.net < 0 ? "neg" : "") + "'>" + yen(r.net) + "</td></tr>"; }).join("") + "</table>" : "<p class='muted'>読み込めませんでした</p>") +
-      card("goods/", "GOODS LIST", gd ? "<div class='hk'><span>売上</span><b>" + yen(gd.sales) + "</b><span>経費（記録分）</span><b>" + yen(gd.cost) + "</b><span>粗利</span><b>" + yen(gd.sales - gd.cost) + "</b></div><p class='muted small'>進行中の案件 " + gd.open + "件（全期間）</p>" : "<p class='muted'>読み込めませんでした</p>") +
-      card("video/", "映像部門", vd ? "<div class='hk'><span>売上</span><b>" + yen(vd.rev) + "</b><span>支払い（外注）</span><b>" + yen(vd.pay) + "</b><span>残り</span><b>" + yen(vd.profit) + "</b></div><p class='muted small'>最新の各費用：" + (vd.last ? A.ymLabel(vd.last) + "の収益" : "なし") + "</p>" : "<p class='muted'>読み込めませんでした</p>") +
-      card("music/", "音楽部門", mu ? "<div class='hk'><span>案件の売上</span><b>" + yen(mu.total) + "</b><span>案件数</span><b>" + mu.n + "件</b><span>未集計</span><b>" + mu.open + "件</b></div>" : "<p class='muted'>読み込めませんでした</p>") +
+      card("goods", "goods/", "GOODS LIST", gd ? "<div class='hk'><span>売上</span><b>" + yen(gd.sales) + "</b><span>経費（記録分）</span><b>" + yen(gd.cost) + "</b><span>粗利</span><b>" + yen(gd.sales - gd.cost) + "</b></div><p class='muted small'>進行中の案件 " + gd.open + "件（全期間）</p>" : "<p class='muted'>読み込めませんでした</p>") +
+      card("video", "video/", "映像部門", vd ? "<div class='hk'><span>売上</span><b>" + yen(vd.rev) + "</b><span>支払い（外注）</span><b>" + yen(vd.pay) + "</b><span>残り</span><b>" + yen(vd.profit) + "</b></div><p class='muted small'>最新の各費用：" + (vd.last ? A.ymLabel(vd.last) + "の収益" : "なし") + "</p>" : "<p class='muted'>読み込めませんでした</p>") +
+      card("music", "music/", "音楽部門", mu ? "<div class='hk'><span>案件の売上</span><b>" + yen(mu.total) + "</b><span>案件数</span><b>" + mu.n + "件</b><span>未集計</span><b>" + mu.open + "件</b></div>" : "<p class='muted'>読み込めませんでした</p>") +
       "</div><p class='note'>売上は入金されたかどうかに関係なく、売上の金額で集計しています（ASOVIVA Store＝注文日、GOODS LIST＝請求日か納期、映像部門＝収益の月、音楽部門＝依頼日）。</p></section>";
   }
   function route() {
@@ -59,6 +65,9 @@
       L = r[0]; V = r[1] ? Object.assign({ channels: [], months: {}, paid: {} }, r[1]) : null; M = r[2]; G = r[3]; view();
     });
   }
-  document.addEventListener("click", function (e) { var t = e.target.closest("[data-a=y]"); if (t) { S.year += +t.getAttribute("data-d"); view(); } });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-a=y]"); if (t) { S.year += +t.getAttribute("data-d"); view(); return; }
+    var g = e.target.closest("[data-a=t]"); if (g) { var k = g.getAttribute("data-k"); S.open[k] = !S.open[k]; view(); }
+  });
   document.addEventListener("DOMContentLoaded", route);
 })();
