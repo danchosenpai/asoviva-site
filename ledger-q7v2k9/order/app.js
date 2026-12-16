@@ -32,7 +32,7 @@
   function st(k) { return (M && M.status[k]) || "新規"; }
   function isOpen(k) { var s = st(k); return s !== "完了" && s !== "キャンセル"; }
   function dt(s) { var d = new Date(s); return isNaN(d) ? "" : d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + A.pad(d.getHours()) + ":" + A.pad(d.getMinutes()); }
-  function price(it, delta) { return (+it.cost || 0) + (+delta || 0) + (+SH.settings.margin || 0); }
+  function price(it, delta) { var b = (+it.cost || 0) + (+delta || 0) + (+SH.settings.margin || 0), f = Math.min(20, Math.max(0, +SH.settings.feeRate || 0)); return f > 0 ? Math.ceil(b / (1 - f / 100) / 10) * 10 : b; }
   function leadTxt(it) { var d = +(it.days || SH.settings.leadDays); return d >= 28 && d <= 31 ? "約1ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日"; }
   function save(msg) { return A.mutate(SHOP, initShop, function (v) { v.settings = SH.settings; v.items = SH.items; }).then(function (v) { SH = v; view(); A.toast(msg || "保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
 
@@ -85,7 +85,7 @@
 
   function items() {
     var s = SH.settings;
-    return "<p class='muted small' style='margin:0 0 10px'>卸値＝原価＋" + yen(s.margin) + "（設定で変更）。ここで保存すると、注文ページにすぐ反映されます。</p>" +
+    return "<p class='muted small' style='margin:0 0 10px'>卸値＝（原価＋" + yen(s.margin) + "）に決済手数料" + (+s.feeRate || 0) + "%を含めた金額（10円単位で切り上げ。設定で変更）。ここで保存すると、注文ページにすぐ反映されます。</p>" +
       "<div style='overflow-x:auto'><table class='tbl' style='width:100%'><thead><tr><th style='text-align:left'>商品</th><th>カテゴリ</th><th>原価</th><th>卸値</th><th>納期</th><th>表示</th><th></th></tr></thead><tbody>" +
       SH.items.map(function (it, i) {
         return "<tr" + (it.hidden ? " style='opacity:.45'" : "") + "><td style='text-align:left'>" + (IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:36px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px'>" : "") + "<b>" + esc(it.name) + "</b>" + (it.badge ? " <span class='tag inc'>" + esc(it.badge) + "</span>" : "") + (it.v && it.v.length ? "<br><span class='muted small'>" + it.v.map(function (x) { return esc(x[0]) + (x[1] ? "（" + (x[1] > 0 ? "+" : "") + x[1] + "）" : ""); }).join("／") + "</span>" : "") + "</td>" +
@@ -102,6 +102,7 @@
       field("原価に乗せる金額（1個あたり・円）", "margin", s.margin, "number") + field("最小ロット（個）", "min", s.min, "number") + field("追加の単位（個）", "step", s.step, "number") +
       field("製作の納期（日）※商品ごとに指定がないとき", "leadDays", s.leadDays, "number") + field("デザイン確定までの目安（日）", "designDays", s.designDays, "number") +
       field("送料（1注文あたり・税別・円）0なら送料なし", "shipping", s.shipping || 0, "number") +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>価格に含める決済手数料（%）Stripeは3.6%。0なら含めない</span><input name='feeRate' type='number' step='0.1' min='0' max='20' value='" + esc(s.feeRate == null ? 3.6 : s.feeRate) + "' style='" + IN + "'></label>" +
       "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:4px 0 16px'><input type='checkbox' name='stripe'" + (s.stripe ? " checked" : "") + "> 注文時にStripeで支払ってもらう（Stripeの設定が終わってからオンにする）</label>" +
       "<button type='submit' class='btn'>保存する</button></form>" +
       "<p class='note'>お届け目安の日付は「デザイン確定までの日数＋製作の納期」で注文ページに表示されます。</p>";
@@ -170,7 +171,7 @@
     var f = e.target, kind = f.getAttribute("data-f"); if (!kind) return; e.preventDefault();
     if (kind === "settings") {
       var s = SH.settings; s.brand = f.brand.value.trim(); s.mail = f.mail.value.trim();
-      s.stripe = f.stripe.checked;
+      s.stripe = f.stripe.checked; s.feeRate = Math.min(20, Math.max(0, parseFloat(f.feeRate.value) || 0));
       ["margin", "min", "step", "leadDays", "designDays", "shipping"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
       if (!s.min) s.min = 1; if (!s.step) s.step = 1;
       save("設定を保存しました");
