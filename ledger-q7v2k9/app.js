@@ -1,0 +1,309 @@
+/* =========================================================
+   ASOVIVA Group. 収支表（スプレッドシート「R7年分」アーティスト別シートのサイト版）
+   画面：集計（#/）・記録（#/records）・設定（#/settings）
+   計算：その月の（収益−経費）× 各取り分の比率。半期（1–6月／7–12月）ごとに小計と源泉徴収の目安を出す
+   保存場所：Supabase（キー asv_ledger の1件）
+   ========================================================= */
+(function () {
+  "use strict";
+  var C = window.LEDGER_CONFIG;
+  var REST = C.supabaseUrl + "/rest/v1/" + C.table;
+  var HEAD = { "Content-Type": "application/json", apikey: C.anonKey, Authorization: "Bearer " + C.anonKey };
+  var app = document.getElementById("app"), modal = document.getElementById("modal"), toastEl = document.getElementById("toast");
+  var SKEY = "asv_ledger_session", SESSION_MS = 30 * 24 * 3600 * 1000;
+
+  /* ---------- 小道具 ---------- */
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function yen(n) { n = Math.round(n || 0); return (n < 0 ? "-¥" : "¥") + Math.abs(n).toLocaleString("ja-JP"); }
+  function num(n) { n = Math.round(n || 0); return n === 0 ? "<span class='z'>0</span>" : (n < 0 ? "<span class='neg'>-" + Math.abs(n).toLocaleString("ja-JP") + "</span>" : n.toLocaleString("ja-JP")); }
+  function sum(a, f) { return a.reduce(function (x, y) { return x + f(y); }, 0); }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function nowYm() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+  function toast(m) { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2400); }
+  function openModal(h) { modal.innerHTML = "<div class='mbox'>" + h + "</div>"; modal.hidden = false; var f = modal.querySelector("input,select"); if (f) f.focus(); }
+  function closeModal() { modal.hidden = true; modal.innerHTML = ""; }
+  modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !modal.hidden) closeModal(); });
+
+  /* ---------- 保存場所 ---------- */
+  var status = { ok: null, error: "" };
+  function req(url, opt, label, retry) {
+    return fetch(url, opt).then(function (r) {
+      if (!r.ok) throw new Error(label + "に失敗しました（" + r.status + "）");
+      return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+    }).then(function (d) { status.ok = true; status.error = ""; return d; }).catch(function (e) {
+      if (retry > 0) return new Promise(function (res) { setTimeout(res, 700); }).then(function () { return req(url, opt, label, retry - 1); });
+      status.ok = false; status.error = e.message || String(e); throw e;
+    });
+  }
+  function load() {
+    return req(REST + "?key=eq." + encodeURIComponent(C.key) + "&select=value", { headers: HEAD }, "読み込み", 2).then(function (rows) {
+      return rows && rows.length ? rows[0].value : null;
+    });
+  }
+  function save(v) {
+    return req(REST, { method: "POST", headers: Object.assign({}, HEAD, { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify({ key: C.key, value: v }) }, "保存", 1);
+  }
+  var EMPTY = { v: 1, wh: 0.1021, payers: ["ちゃんみつ", "児山"], artists: [], entries: [] };
+  var D = null;
+  function normalize(v) {
+    v = v && typeof v === "object" ? v : JSON.parse(JSON.stringify(EMPTY));
+    if (!Array.isArray(v.artists)) v.artists = [];
+    if (!Array.isArray(v.entries)) v.entries = [];
+    if (!Array.isArray(v.payers)) v.payers = EMPTY.payers.slice();
+    if (v.wh == null) v.wh = EMPTY.wh;
+    return v;
+  }
+  function refresh() { return load().then(function (v) { D = normalize(v); }); }
+  // 変更は「最新を読み直す → 変更を当てる → 保存」の順で行い、ほかの端末の入力を消さない
+  function mutate(fn) {
+    return refresh().then(function () { fn(D); return save(D); }).then(function () { return refresh(); });
+  }
+
+  /* ---------- ログイン ---------- */
+  function loggedIn() { try { var x = JSON.parse(localStorage.getItem(SKEY) || "null"); if (x && x.exp > Date.now()) return true; } catch (e) {} return false; }
+  function setLogin(on) { try { if (on) localStorage.setItem(SKEY, JSON.stringify({ exp: Date.now() + SESSION_MS })); else localStorage.removeItem(SKEY); } catch (e) {} }
+
+  /* ---------- 状態 ---------- */
+  var S = { artist: null, year: null, recMonth: "" };
+  function artist() { return D.artists.filter(function (a) { return a.id === S.artist; })[0] || D.artists[0] || null; }
+  function entriesOf(a) { return D.entries.filter(function (e) { return e.a === a.id; }); }
+  function yearsOf(a) {
+    var ys = {}; entriesOf(a).forEach(function (e) { ys[+e.ym.slice(0, 4)] = 1; }); ys[new Date().getFullYear()] = 1;
+    return Object.keys(ys).map(Number).sort();
+  }
+  function pickDefaults() {
+    var a = artist(); if (!a) return; S.artist = a.id;
+    if (!S.year) { var es = entriesOf(a); S.year = es.length ? Math.max.apply(null, es.map(function (e) { return +e.ym.slice(0, 4); })) : new Date().getFullYear(); }
+  }
+
+  /* ---------- 計算 ---------- */
+  function monthTotals(a, y, m) {
+    var k = y + "-" + pad(m), l = entriesOf(a).filter(function (e) { return e.ym === k; });
+    var inc = sum(l.filter(function (e) { return e.kind === "inc"; }), function (e) { return +e.amount || 0; });
+    var exp = sum(l.filter(function (e) { return e.kind === "exp"; }), function (e) { return +e.amount || 0; });
+    var paid = {}; D.payers.forEach(function (p) { paid[p] = 0; });
+    l.filter(function (e) { return e.kind === "exp" && e.who; }).forEach(function (e) { paid[e.who] = (paid[e.who] || 0) + (+e.amount || 0); });
+    return { inc: inc, exp: exp, net: inc - exp, paid: paid };
+  }
+  function half(a, y, h) {
+    var ms = h === 1 ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+    var cols = ms.map(function (m) { return monthTotals(a, y, m); });
+    var tot = { inc: sum(cols, function (c) { return c.inc; }), exp: sum(cols, function (c) { return c.exp; }) };
+    tot.net = tot.inc - tot.exp;
+    return { ms: ms, cols: cols, tot: tot };
+  }
+
+  /* ---------- 画面の部品 ---------- */
+  function header(sub) {
+    var a = artist();
+    var tabs = [["dash", "#/", "集計"], ["records", "#/records", "記録"], ["settings", "#/settings", "設定"]];
+    return "<header class='bar'><div class='brand'><b>ASOVIVA Group.</b><span>収支表</span></div>" +
+      "<button type='button' class='ghost' data-a='logout'>ログアウト</button></header>" +
+      "<nav class='artists'>" + D.artists.map(function (x) { return "<button type='button' data-a='artist' data-id='" + esc(x.id) + "'" + (a && x.id === a.id ? " class='on'" : "") + ">" + esc(x.name) + "</button>"; }).join("") +
+      "<button type='button' class='add' data-a='addArtist'>＋ アーティスト</button></nav>" +
+      "<nav class='tabs'>" + tabs.map(function (t) { return "<a href='" + t[1] + "'" + (t[0] === sub ? " class='on'" : "") + ">" + t[2] + "</a>"; }).join("") + "</nav>" +
+      (status.ok === false ? "<p class='err'>" + esc(status.error) + " <button type='button' data-a='reload'>再読み込み</button></p>" : "");
+  }
+  function yearBar(a) {
+    var ys = yearsOf(a);
+    return "<div class='ybar'><button type='button' data-a='year' data-d='-1' aria-label='前の年'>‹</button><b>" + S.year + "年</b><button type='button' data-a='year' data-d='1' aria-label='次の年'>›</button>" +
+      "<span class='muted'>" + (ys.length > 1 ? "記録がある年：" + ys.join("・") : "") + "</span></div>";
+  }
+
+  /* ---------- 集計 ---------- */
+  function viewDash() {
+    var a = artist();
+    if (!a) return viewEmpty();
+    var h1 = half(a, S.year, 1), h2 = half(a, S.year, 2);
+    var yInc = h1.tot.inc + h2.tot.inc, yExp = h1.tot.exp + h2.tot.exp;
+    var html = header("dash") + "<section class='wrap'>" + yearBar(a) +
+      "<div class='kpi'><div><p>収益</p><b>" + yen(yInc) + "</b></div><div><p>経費</p><b>" + yen(yExp) + "</b></div>" +
+      "<div class='hl'><p>収支（収益−経費）</p><b class='" + (yInc - yExp < 0 ? "neg" : "") + "'>" + yen(yInc - yExp) + "</b></div></div>" +
+      "<div class='ratio'>" + a.parties.map(function (p) { return "<span><b>" + esc(p.name) + "</b>" + esc(p.role) + "<i>" + Math.round(p.rate * 1000) / 10 + "%</i></span>"; }).join("") + "</div>" +
+      halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") +
+      "<p class='note'>各取り分＝その月の（収益−経費）×比率。マイナスは、まだ経費を回収できていない分です。源泉徴収は個人（源泉ありの人）の半期の取り分がプラスのときだけ、" + Math.round(D.wh * 10000) / 100 + "%で目安を出しています。</p></section>";
+    app.innerHTML = html;
+  }
+  function halfTable(a, h, label, payMonth) {
+    var th = "<tr><th></th>" + h.ms.map(function (m) { return "<th>" + m + "月</th>"; }).join("") + "<th class='sub'>小計</th><th class='wh'>源泉徴収</th></tr>";
+    function row(name, vals, total, cls, wh) { return "<tr class='" + (cls || "") + "'><th>" + name + "</th>" + vals.map(function (v) { return "<td>" + num(v) + "</td>"; }).join("") + "<td class='sub'>" + num(total) + "</td><td class='wh'>" + (wh == null ? "" : wh) + "</td></tr>"; }
+    var body = row("収益", h.cols.map(function (c) { return c.inc; }), h.tot.inc, "inc") +
+      row("経費", h.cols.map(function (c) { return -c.exp; }), -h.tot.exp, "exp") +
+      "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>取り分</td></tr>" +
+      a.parties.map(function (p) {
+        var vals = h.cols.map(function (c) { return c.net * p.rate; }), t = h.tot.net * p.rate;
+        var wh = p.wh ? (t > 0 ? "-" + Math.round(t * D.wh).toLocaleString("ja-JP") : "—") : "";
+        return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%</small>", vals, t, "party", wh);
+      }).join("") +
+      "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>経費を払った人（立替）</td></tr>" +
+      D.payers.map(function (p) { var vals = h.cols.map(function (c) { return c.paid[p] || 0; }); return row(esc(p), vals, sum(vals, function (v) { return v; }), "payer"); }).join("");
+    var empty = !h.tot.inc && !h.tot.exp;
+    return "<div class='half'><div class='hh'><h2>" + S.year + "年 " + label + "</h2><span class='muted'>" + payMonth + "精算</span></div>" +
+      (empty ? "<p class='muted empty'>この期間の記録はありません</p>" : "<div class='tbl'><table>" + th + body + "</table></div>") + "</div>";
+  }
+
+  /* ---------- 記録 ---------- */
+  function viewRecords() {
+    var a = artist();
+    if (!a) return viewEmpty();
+    var list = entriesOf(a).filter(function (e) { return +e.ym.slice(0, 4) === S.year && (!S.recMonth || e.ym === S.recMonth); })
+      .sort(function (x, y) { return x.ym < y.ym ? 1 : x.ym > y.ym ? -1 : (x.c || 0) < (y.c || 0) ? 1 : -1; });
+    var months = []; for (var m = 1; m <= 12; m++) months.push(S.year + "-" + pad(m));
+    var groups = {}; list.forEach(function (e) { (groups[e.ym] = groups[e.ym] || []).push(e); });
+    var html = header("records") + "<section class='wrap'>" + yearBar(a) +
+      "<div class='rtools'><select data-a='recMonth'><option value=''>すべての月</option>" + months.map(function (k) { return "<option value='" + k + "'" + (k === S.recMonth ? " selected" : "") + ">" + (+k.slice(5)) + "月</option>"; }).join("") + "</select>" +
+      "<button type='button' class='btn' data-a='new'>＋ 記録する</button></div>" +
+      (list.length ? Object.keys(groups).sort().reverse().map(function (k) {
+        var g = groups[k], inc = sum(g.filter(function (e) { return e.kind === "inc"; }), function (e) { return +e.amount; }), exp = sum(g.filter(function (e) { return e.kind === "exp"; }), function (e) { return +e.amount; });
+        return "<div class='mgroup'><div class='mh'><h3>" + (+k.slice(5)) + "月</h3><span>収益 " + yen(inc) + "　経費 " + yen(exp) + "</span></div><ul class='rec'>" +
+          g.map(function (e) {
+            return "<li><button type='button' data-a='edit' data-id='" + esc(e.id) + "'><span class='tag " + e.kind + "'>" + (e.kind === "inc" ? "収益" : "経費") + "</span>" +
+              "<span class='t'>" + esc(e.title) + (e.who ? "<small>" + esc(e.who) + "</small>" : "") + "</span><b class='" + (e.kind === "exp" ? "neg" : "") + "'>" + (e.kind === "exp" ? "-" : "") + yen(e.amount).replace("-", "") + "</b></button></li>";
+          }).join("") + "</ul></div>";
+      }).join("") : "<p class='muted empty'>記録はまだありません</p>") + "</section>";
+    app.innerHTML = html;
+  }
+  function entryForm(e) {
+    var isNew = !e; e = e || { ym: S.recMonth || (S.year === new Date().getFullYear() ? nowYm() : S.year + "-01"), kind: "exp", title: "", amount: "", who: "" };
+    var whoOpts = "<option value=''>—（なし）</option>" + D.payers.map(function (p) { return "<option" + (p === e.who ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") +
+      (isNew && D.payers.length > 1 ? "<option value='__split'>" + esc(D.payers.join("・")) + "で折半</option>" : "");
+    openModal("<h2>" + (isNew ? "記録する" : "記録を直す") + "</h2><form data-f='entry' data-id='" + esc(e.id || "") + "'>" +
+      "<div class='seg'><label><input type='radio' name='kind' value='inc'" + (e.kind === "inc" ? " checked" : "") + "><span>収益</span></label><label><input type='radio' name='kind' value='exp'" + (e.kind === "exp" ? " checked" : "") + "><span>経費</span></label></div>" +
+      "<label>年月<input type='month' name='ym' value='" + esc(e.ym) + "' required></label>" +
+      "<label>名目<input name='title' value='" + esc(e.title) + "' placeholder='例：アクスタ製造、MV制作費、グッズ売上' required></label>" +
+      "<label>金額（円）<input name='amount' inputmode='numeric' value='" + esc(e.amount) + "' required></label>" +
+      "<label>払った人（経費のとき）<select name='who'>" + whoOpts + "</select></label>" +
+      "<p class='muted small'>「折半」を選ぶと、金額を人数で割って1人ずつ記録します（スプレッドシートと同じ形）。</p>" +
+      "<div class='mfoot'>" + (isNew ? "" : "<button type='button' class='danger' data-a='del' data-id='" + esc(e.id) + "'>削除</button>") +
+      "<button type='button' class='ghost' data-a='close'>やめる</button><button type='submit' class='btn'>保存</button></div></form>");
+  }
+
+  /* ---------- 設定 ---------- */
+  function viewSettings() {
+    var a = artist();
+    if (!a) return viewEmpty();
+    var tot = Math.round(sum(a.parties, function (p) { return p.rate; }) * 1000) / 10;
+    app.innerHTML = header("settings") + "<section class='wrap'>" +
+      "<form data-f='artist' class='card'><h2>アーティスト</h2><label>名前<input name='name' value='" + esc(a.name) + "' required></label>" +
+      "<h3>取り分の比率</h3><div class='parties'>" + a.parties.map(function (p, i) {
+        return "<div class='party'><input name='pn" + i + "' value='" + esc(p.name) + "' aria-label='名前'><input name='pr" + i + "' value='" + esc(p.role) + "' aria-label='役割'>" +
+          "<span class='pct'><input name='pp" + i + "' inputmode='decimal' value='" + Math.round(p.rate * 1000) / 10 + "' aria-label='比率'>%</span>" +
+          "<label class='chk'><input type='checkbox' name='pw" + i + "'" + (p.wh ? " checked" : "") + ">源泉あり</label></div>";
+      }).join("") + "</div><p class='muted small'>合計 " + tot + "%（100%にしてください）</p>" +
+      "<div class='mfoot'><button type='button' class='danger' data-a='delArtist'>このアーティストを削除</button><button type='submit' class='btn'>保存</button></div></form>" +
+      "<form data-f='common' class='card'><h2>共通</h2><label>経費を払う人（読点「、」区切り）<input name='payers' value='" + esc(D.payers.join("、")) + "'></label>" +
+      "<label>源泉徴収の率（%）<input name='wh' inputmode='decimal' value='" + Math.round(D.wh * 10000) / 100 + "'></label>" +
+      "<div class='mfoot'><button type='submit' class='btn'>保存</button></div></form></section>";
+  }
+  function viewEmpty() {
+    app.innerHTML = header("") + "<section class='wrap'><p class='muted empty'>アーティストがまだいません。上の「＋ アーティスト」から追加してください。</p></section>";
+  }
+  function viewLogin() {
+    app.innerHTML = "<div class='login'><b class='logo'>ASOVIVA Group.</b><h1>収支表</h1><form data-f='login'><input type='password' name='pw' placeholder='パスワード' aria-label='パスワード' autofocus>" +
+      "<p class='err' hidden>パスワードが正しくありません</p><button type='submit' class='btn'>入る</button></form></div>";
+  }
+
+  /* ---------- 画面の切り替え ---------- */
+  function route() {
+    if (!loggedIn()) return viewLogin();
+    if (!D) { app.innerHTML = "<p class='boot'>読み込み中…</p>"; return refresh().then(route, function () { app.innerHTML = "<div class='login'><p>読み込みに失敗しました</p><p class='err'>" + esc(status.error) + "</p><button type='button' class='btn' data-a='reload'>再読み込み</button></div>"; }); }
+    pickDefaults();
+    var h = location.hash || "#/";
+    if (h.indexOf("#/records") === 0) viewRecords(); else if (h.indexOf("#/settings") === 0) viewSettings(); else viewDash();
+  }
+  window.addEventListener("hashchange", route);
+
+  /* ---------- 操作 ---------- */
+  function busy(btn, on) { if (btn) { btn.disabled = on; } }
+  app.addEventListener("click", onClick); modal.addEventListener("click", onClick);
+  function onClick(ev) {
+    var t = ev.target.closest("[data-a]"); if (!t || t.tagName === "SELECT") return;
+    var a = t.getAttribute("data-a");
+    if (a === "logout") { setLogin(false); route(); }
+    else if (a === "reload") { D = null; route(); }
+    else if (a === "artist") { S.artist = t.getAttribute("data-id"); S.year = null; S.recMonth = ""; route(); }
+    else if (a === "year") { S.year += +t.getAttribute("data-d"); S.recMonth = ""; route(); }
+    else if (a === "new") entryForm(null);
+    else if (a === "edit") { var e = D.entries.filter(function (x) { return x.id === t.getAttribute("data-id"); })[0]; if (e) entryForm(e); }
+    else if (a === "close") closeModal();
+    else if (a === "del") {
+      if (!confirmInline(t, "本当に削除")) return;
+      var id = t.getAttribute("data-id"); busy(t, true);
+      mutate(function (d) { d.entries = d.entries.filter(function (x) { return x.id !== id; }); }).then(function () { closeModal(); toast("削除しました"); route(); }, function () { busy(t, false); toast(status.error); });
+    }
+    else if (a === "addArtist") {
+      openModal("<h2>アーティストを追加</h2><form data-f='newArtist'><label>名前<input name='name' required></label><p class='muted small'>取り分の比率は、追加したあと「設定」で決められます（最初はたくぱんと同じ 10・30・30・30%）。</p>" +
+        "<div class='mfoot'><button type='button' class='ghost' data-a='close'>やめる</button><button type='submit' class='btn'>追加</button></div></form>");
+    }
+    else if (a === "delArtist") {
+      var ar = artist(); if (!ar) return;
+      if (entriesOf(ar).length) { toast("記録が残っているアーティストは削除できません"); return; }
+      if (!confirmInline(t, "本当に削除")) return;
+      mutate(function (d) { d.artists = d.artists.filter(function (x) { return x.id !== ar.id; }); }).then(function () { S.artist = null; S.year = null; toast("削除しました"); location.hash = "#/"; route(); });
+    }
+  }
+  // 確認ダイアログを出さずに、ボタンを2回押して確定する
+  function confirmInline(btn, label) {
+    if (btn.getAttribute("data-armed")) return true;
+    btn.setAttribute("data-armed", "1"); var old = btn.textContent; btn.textContent = label + "（もう一度押す）";
+    setTimeout(function () { btn.removeAttribute("data-armed"); btn.textContent = old; }, 3000);
+    return false;
+  }
+  app.addEventListener("change", function (ev) {
+    var t = ev.target; if (t.getAttribute("data-a") === "recMonth") { S.recMonth = t.value; route(); }
+  });
+  document.addEventListener("submit", function (ev) {
+    var f = ev.target, k = f.getAttribute("data-f"); if (!k) return; ev.preventDefault();
+    var btn = f.querySelector("button[type=submit]");
+    if (k === "login") {
+      if (f.pw.value === C.password) { setLogin(true); route(); } else { f.querySelector(".err").hidden = false; f.pw.value = ""; }
+      return;
+    }
+    busy(btn, true);
+    var fail = function () { busy(btn, false); toast(status.error || "保存できませんでした"); };
+    if (k === "entry") {
+      var amt = Math.round(+String(f.amount.value).replace(/[^\d.\-]/g, ""));
+      if (!amt) { busy(btn, false); toast("金額を入れてください"); return; }
+      var id = f.getAttribute("data-id"), kind = f.kind.value, rec = { a: S.artist, ym: f.ym.value, title: f.title.value.trim(), kind: kind, amount: amt, who: kind === "exp" ? f.who.value : "" };
+      mutate(function (d) {
+        if (id) { d.entries.forEach(function (x) { if (x.id === id) Object.assign(x, rec); }); return; }
+        if (rec.who === "__split") {
+          var n = d.payers.length, each = Math.floor(amt / n), rest = amt - each * n;
+          d.payers.forEach(function (p, i) { d.entries.push(Object.assign({}, rec, { id: newId(), who: p, amount: each + (i === 0 ? rest : 0), c: Date.now() + i })); });
+        } else d.entries.push(Object.assign({}, rec, { id: newId(), c: Date.now() }));
+      }).then(function () { S.year = +rec.ym.slice(0, 4); closeModal(); toast("保存しました"); route(); }, fail);
+    }
+    else if (k === "newArtist") {
+      var nm = f.name.value.trim(), nid = newId();
+      mutate(function (d) {
+        d.artists.push({ id: nid, name: nm, parties: [
+          { name: nm, role: "アーティスト", rate: 0.1, wh: true },
+          { name: "児山", role: "作詞作曲・REC・MIX・アレンジ", rate: 0.3, wh: true },
+          { name: "ASOVEAT", role: "プロデューサー・レーベル業務", rate: 0.3, wh: false },
+          { name: "プール", role: "アーティストプール", rate: 0.3, wh: false }] });
+      }).then(function () { S.artist = nid; S.year = null; closeModal(); location.hash = "#/settings"; route(); }, fail);
+    }
+    else if (k === "artist") {
+      var ar = artist(), ps = ar.parties.map(function (p, i) { return { name: f["pn" + i].value.trim(), role: f["pr" + i].value.trim(), rate: (+String(f["pp" + i].value).replace(/[^\d.]/g, "") || 0) / 100, wh: f["pw" + i].checked }; });
+      var tot = Math.round(sum(ps, function (p) { return p.rate; }) * 1000) / 10;
+      if (tot !== 100) { busy(btn, false); toast("比率の合計が" + tot + "%です。100%にしてください"); return; }
+      var name = f.name.value.trim();
+      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; } }); }).then(function () { toast("保存しました"); route(); }, fail);
+    }
+    else if (k === "common") {
+      var payers = f.payers.value.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean), wh = (+String(f.wh.value).replace(/[^\d.]/g, "") || 0) / 100;
+      mutate(function (d) { d.payers = payers; d.wh = wh; }).then(function () { toast("保存しました"); route(); }, fail);
+    }
+  });
+
+  // ほかの端末の入力を拾う（画面を開いているあいだ、入力中でなければ30秒ごと）
+  setInterval(function () {
+    if (!loggedIn() || !D || !modal.hidden || document.hidden) return;
+    var before = JSON.stringify(D);
+    refresh().then(function () { if (JSON.stringify(D) !== before) route(); }, function () {});
+  }, 30000);
+
+  route();
+})();
