@@ -17,6 +17,9 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font:500 15px/1.8 "Noto Sans JP",system-ui,sans-serif;font-feature-settings:"palt";-webkit-font-smoothing:antialiased}
 header{background:var(--ink);color:#fff;padding:18px clamp(18px,5vw,48px)}
+header .logo{color:#fff;text-decoration:none}
+.back{display:inline-block;margin-top:32px;padding:13px 36px;border:1px solid var(--ink);border-radius:999px;color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}
+.back:hover{background:var(--ink);color:#fff}
 header b{font:700 17px "Inter",sans-serif;letter-spacing:-.01em}
 main{max-width:720px;margin:0 auto;padding:48px clamp(18px,5vw,32px) 96px}
 .eyebrow{font:600 11px "Inter",sans-serif;letter-spacing:.2em;color:var(--sub);text-transform:uppercase}
@@ -49,7 +52,7 @@ footer{text-align:center;font:500 11px "Inter",sans-serif;color:var(--sub);paddi
 </style>
 </head>
 <body>
-<header><b>ASOVIVA Group.</b></header>
+<header><a href="/" class="logo"><b>ASOVIVA Group.</b></a></header>
 <main id="main">
   <p class="eyebrow">Voice Training Hearing Sheet</p>
   <h1>ボイストレーニング<br>ヒアリングシート</h1>
@@ -111,7 +114,7 @@ footer{text-align:center;font:500 11px "Inter",sans-serif;color:var(--sub);paddi
     b.disabled=true; b.textContent="送信中…";
     fetch(C.supabaseUrl+"/rest/v1/"+C.table,{method:"POST",headers:{"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey,Prefer:"return=minimal"},body:JSON.stringify({key:id,value:v})})
       .then(function(res){ if(!res.ok) throw new Error(res.status);
-        document.getElementById("main").innerHTML="<div class='done'><p class='eyebrow'>Thank you</p><h2>送信が完了しました</h2><p>ご記入ありがとうございました。<br>内容を確認のうえ、担当者よりご連絡いたします。</p></div>"; scrollTo(0,0); })
+        document.getElementById("main").innerHTML="<div class='done'><p class='eyebrow'>Thank you</p><h2>送信が完了しました</h2><p>ご記入ありがとうございました。<br>内容を確認のうえ、担当者よりご連絡いたします。</p><a class='back' href='/'>ASOVIVA Group. トップへ戻る</a></div>"; scrollTo(0,0); })
       .catch(function(){ b.disabled=false; b.textContent="送信する"; err.textContent="送信できませんでした。時間をおいてもう一度お試しください。"; err.hidden=false; });
   });
 })();
