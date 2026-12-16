@@ -286,3 +286,31 @@ table.c32 tr.tot th,table.c32 tr.tot td{border-top:2px solid var(--ink)}
 @media (max-width:600px){.kpi.k6{grid-template-columns:1fr 1fr}}
 .kpi.k6 b{font-size:clamp(18px,2vw,24px)}
 .kpi.k6 .hidamt{font-size:13px;white-space:nowrap}
+
+/* 素材（AI・EPSビューア） */
+.asv-drop{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);padding:26px 16px;cursor:pointer}
+.asv-drop.over{border-color:var(--ink)}
+.asv-drop b{font-size:15px}.asv-drop span{font-size:12px;color:var(--sub)}
+.asv-tagin input{margin-left:6px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;min-width:180px}
+.asv-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 12px}
+.asv-chips{display:flex;gap:6px;flex-wrap:wrap}
+.asv-chips button{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:12px;cursor:pointer}
+.asv-chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.asv-tools input[type=search]{padding:8px 12px;border:1px solid var(--line);border-radius:999px;font:inherit;min-width:200px}
+.asv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.asv-card{display:flex;flex-direction:column;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;font:inherit;color:inherit}
+.asv-card:hover{border-color:var(--ink)}
+.asv-pv{aspect-ratio:1;border-radius:6px;display:grid;place-items:center;overflow:hidden}
+.asv-pv img{max-width:88%;max-height:88%;object-fit:contain}
+.asv-pv i{font-style:normal;font-weight:700;color:var(--sub)}
+.asv-n{font-size:12px;font-weight:600;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asv-m{font-size:11px;color:var(--sub)}
+.asv-modal{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+@media(max-width:720px){.asv-modal{grid-template-columns:1fr}}
+.asv-big{border-radius:8px;min-height:280px;display:grid;place-items:center;overflow:auto;border:1px solid var(--line)}
+.asv-big img{max-width:92%;max-height:70vh;object-fit:contain;padding:12px}
+.asv-seg{display:flex;gap:4px}
+.asv-seg button{flex:1;padding:7px;border:1px solid var(--line);background:var(--card);border-radius:6px;cursor:pointer;font-size:12px}
+.asv-seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.asv-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.asv-acts button{width:100%}

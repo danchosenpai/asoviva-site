@@ -223,6 +223,7 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 <dialog id="dlg"><div class="dl" id="dlBody"></div></dialog>
 
 <script src="/ledger-q7v2k9/config.js?v=24"></script>
+<script src="/lib/aiview/aiview.js?v=1"></script>
 <script src="shop-default.js?v=4"></script>
 <script>
 {
@@ -230,7 +231,7 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 const C=window.LEDGER_CONFIG, DEF=window.SHOP_DEFAULT;
 const REST=C.supabaseUrl+"/rest/v1/"+C.table, HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
 let BRAND,MAIL,MARGIN,MIN,STEP,DESIGN_DAYS,LEAD_DAYS,STRIPE=false,SHIP=0,FEE=0,ITEMS=[],cats=[];
-const MAX_FILE_MB=10;
+const MAX_FILE_MB=25;
 const I={
  acsta:'<rect x="17" y="5" width="14" height="28" rx="3"/><path d="M9 38h30v5H9z"/><path d="M22 33v5M26 33v5"/><circle cx="24" cy="15" r="4"/>',
  ackey:'<circle cx="24" cy="8" r="4"/><rect x="13" y="15" width="22" height="26" rx="7"/><path d="M24 12v3"/><circle cx="24" cy="27" r="5"/>',
@@ -356,8 +357,8 @@ function drawCart(){
       <span class="ls">${yen(unit(it,l.vi)*l.qty)}</span></div>
     <div class="drop" data-drop="${i}">
       ${l.files.map((f,j)=>`<div class="th">${f.url?`<img src="${f.url}" alt="">`:esc(f.file.name.slice(-12))}<button data-fx="${i}_${j}" aria-label="添付を外す">×</button></div>`).join("")}
-      <label><input type="file" multiple accept="image/*,.pdf,.ai,.psd,.zip" data-file="${i}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>画像・写真を添付</label>
-      <p class="hint">イメージ画像、使いたいお写真、ロゴなど（1点${MAX_FILE_MB}MBまで）</p>
+      <label><input type="file" multiple accept="image/*,.pdf,.ai,.eps,.svg,.psd,.zip" data-file="${i}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>画像・写真を添付</label>
+      <p class="hint">イメージ画像、使いたいお写真、ロゴ（AI・EPSも可）など（1点${MAX_FILE_MB}MBまで）</p>
     </div>
     <textarea class="ln" data-note="${i}" placeholder="このアイテムへのご要望（入れたい文字、色など）">${esc(l.note)}</textarea>
   </div>`}).join(""):`<div class="empty">カートは空です<br><button class="btn ghost" style="margin-top:16px" id="toItems">アイテムを選ぶ</button></div>`;
@@ -404,7 +405,9 @@ function addFiles(i,list){
   const err=$("err");err.hidden=true;
   for(const file of list){
     if(file.size>MAX_FILE_MB*1048576){err.textContent=`${file.name} は${MAX_FILE_MB}MBを超えています`;err.hidden=false;continue}
-    cart[i].files.push({file,url:file.type.startsWith("image/")?URL.createObjectURL(file):""});
+    const fo={file,url:/^image\/(png|jpe?g|webp|gif|svg\+xml)$/.test(file.type)?URL.createObjectURL(file):""};cart[i].files.push(fo);
+    // AI・EPS・PDFは中身を絵にしてサムネイルを出す
+    if(!fo.url&&window.AIView&&AIView.isVector(file.name))AIView.render(file,{max:200}).then(r=>{fo.url=r.canvas.toDataURL("image/png");drawCart()}).catch(()=>{});
   }
   drawCart();
 }

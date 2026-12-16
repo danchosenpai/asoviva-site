@@ -158,7 +158,8 @@
       e.preventDefault(); var fk = t.getAttribute("data-f");
       if (t.dataset.url) { var dl = document.createElement("a"); dl.href = t.dataset.url; dl.download = t.getAttribute("data-n"); document.body.appendChild(dl); dl.click(); dl.remove(); return; }
       t.textContent = "読み込み中…";
-      A.load(fk).then(function (v) { if (!v) throw 0; t.dataset.url = v.data; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)) + "<br>保存"; A.toast("もう一度押すと保存できます"); }).catch(function () { t.textContent = "読み込めません"; });
+      A.load(fk).then(function (v) { if (!v) throw 0; t.dataset.url = v.data; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)) + "<br>保存"; A.toast("もう一度押すと保存できます");
+        if (!/^image\//.test(v.type) && window.AIView && AIView.isVector(v.name)) AIView.render(v.data, { max: 300, name: v.name }).then(function (r) { t.innerHTML = "<img src='" + r.canvas.toDataURL("image/png") + "' alt='' style='width:100%;height:100%;object-fit:contain;background:#fff'>"; }).catch(function () {}); }).catch(function () { t.textContent = "読み込めません"; });
     }
     if (a === "up" || a === "down") { var j = a === "up" ? i - 1 : i + 1; if (j < 0 || j >= SH.items.length) return; var x = SH.items[i]; SH.items[i] = SH.items[j]; SH.items[j] = x; save("並び順を保存しました"); }
     if (a === "edit") editItem(i);
