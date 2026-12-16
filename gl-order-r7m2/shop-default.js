@@ -1,7 +1,7 @@
 /* GOODS LIST 小ロット注文 ― 初期データ
    管理画面（総合管理 →「小ロット注文」）で保存すると、Supabase のキー asv_shop の内容が優先される */
 window.SHOP_DEFAULT = {
-  settings: { brand: "GOODS LIST", mail: "info@asoviva.online", margin: 800, min: 50, step: 10, designDays: 7, leadDays: 30, shipping: 0, stripe: false },
+  settings: { brand: "GOODS LIST", mail: "info@goodslist.jp", margin: 800, min: 50, step: 10, designDays: 7, leadDays: 30, shipping: 1200, stripe: false },
   items: [
     { id: "tapestry", ic: "tapestry", name: "タペストリー", cost: 1100, cat: "会グッズ", badge: "人気", v: [["B2（515×728mm）", 0], ["B3（364×515mm）", -300], ["A3（297×420mm）", -400]],
       desc: "お部屋やお茶会の会場に飾れる、存在感のあるタペストリー。\nお写真やロゴを大きく使ったデザインに向いています。", spec: [["素材", "スエード調ポリエステル"], ["印刷", "フルカラー（片面）"], ["付属", "上下の棒・吊り紐"]] },
