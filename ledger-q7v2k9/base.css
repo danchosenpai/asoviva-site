@@ -257,3 +257,13 @@ table.gl td select{padding:5px 8px;font-size:12px;margin:0;max-width:220px}
 .lostbtn[data-armed]{color:#9b4a3c;font-weight:700}
 tr.lostrow th,tr.lostrow td{opacity:.5}
 tr.lostrow td b{text-decoration:line-through}
+
+/* GOODS LIST：並べ替え・クライアント別 */
+.sortbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sortbtn i{font-style:normal;font-size:10px;color:var(--sub);opacity:.6}
+.sortbtn.on i{opacity:1;color:var(--ink)}
+.sortbtn:hover{color:var(--ink)}
+table.cl{min-width:760px}
+table.cl .bar{display:block;height:6px;background:var(--line);border-radius:3px;overflow:hidden;min-width:90px;padding:0}
+table.cl .bar span{display:block;height:6px;background:var(--ink);border-radius:3px}
+table.cl tr.tot th,table.cl tr.tot td{border-top:2px solid var(--ink);font-weight:700}

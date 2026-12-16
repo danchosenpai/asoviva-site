@@ -39,7 +39,15 @@
     ]
   };
   function init(v) { v = v && typeof v === "object" ? v : JSON.parse(JSON.stringify(SEED)); v.projects = v.projects || []; v.costs = v.costs || []; v.projects.forEach(function (p) { if (p.status === "頓挫") p.status = "見送り"; }); return v; }
-  var D = null, S = { filter: "open" };
+  var D = null, S = { filter: "open", sort: { k: "due", d: 1 }, csort: { k: "sales", d: -1 } };
+  // クライアント名を「極美さん（CLUB Shin）」→「極美さん」のようにまとめる
+  function who(p) { return String(p.client || "").split(/[（(]/)[0].trim() || "（未設定）"; }
+  function sorter(key, dir, get) { return function (a, b) { var x = get(a, key), y = get(b, key); var ex = x == null || x === "", ey = y == null || y === ""; if (ex && ey) return 0; if (ex) return 1; if (ey) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; }; }
+  function pval(p, k) {
+    if (k === "client") return who(p); if (k === "status") return STATUS.indexOf(p.status); if (k === "due") return p.due || ""; if (k === "amount") return p.amount;
+    if (k === "inv") return p.invoicedAt || ""; if (k === "paid") return p.paidAt || ""; if (k === "cost") return pCost(p); if (k === "gross") return p.amount != null && live(p) ? p.amount - pCost(p) : null; return "";
+  }
+  function sth(k, label, cur, tag) { var on = cur.k === k; return "<th><button type='button' class='sortbtn" + (on ? " on" : "") + "' data-a='" + tag + "' data-k='" + k + "'>" + label + "<i>" + (on ? (cur.d > 0 ? "▲" : "▼") : "↕") + "</i></button></th>"; }
 
   function pCost(p) { return sum(p.costs || [], function (c) { return +c.amount || 0; }) + sum(D.costs.filter(function (c) { return c.project === p.id; }), function (c) { return +c.amount || 0; }); }
   function totals() {
@@ -52,17 +60,17 @@
   }
 
   function tabs(sub) {
-    var t = [["list", "#/", "案件"], ["costs", "#/costs", "経費"]];
+    var t = [["list", "#/", "案件"], ["clients", "#/clients", "クライアント別"], ["costs", "#/costs", "経費"]];
     return A.bar("goods", "GOODS LIST 収支表") + "<nav class='tabs'>" + t.map(function (x) { return "<a href='" + x[1] + "'" + (x[0] === sub ? " class='on'" : "") + ">" + x[2] + "</a>"; }).join("") + "</nav>" +
       (A.status.ok === false ? "<p class='err'>" + esc(A.status.error) + "</p>" : "");
   }
   function viewList() {
-    var t = totals(), list = D.projects.filter(function (p) { return S.filter === "all" || (S.filter === "lost" ? p.status === "見送り" : p.status !== "完了" && p.status !== "見送り"); });
+    var t = totals(), list = D.projects.filter(function (p) { return S.filter === "all" || (S.filter === "lost" ? p.status === "見送り" : p.status !== "完了" && p.status !== "見送り"); }).slice().sort(sorter(S.sort.k, S.sort.d, pval));
     app.innerHTML = tabs("list") + "<section class='wrap'>" +
       "<div class='kpi'><div><p>売上</p><b>" + yen(t.sales) + "</b></div><div><p>経費（記録分）</p><b>" + yen(t.cost) + "</b></div><div class='hl'><p>粗利</p><b class='" + (t.sales - t.cost < 0 ? "neg" : "") + "'>" + yen(t.sales - t.cost) + "</b></div></div>" +
       (t.check ? "<p class='warnline'>金額が分からない項目が " + t.check + " 件あります（オレンジの「要確認」）。請求書やfreeeの金額を入れてください。</p>" : "") +
       "<div class='rtools'><select data-a='filter'><option value='open'" + (S.filter === "open" ? " selected" : "") + ">進行中だけ</option><option value='all'" + (S.filter === "all" ? " selected" : "") + ">すべて</option><option value='lost'" + (S.filter === "lost" ? " selected" : "") + ">見送った案件</option></select><button type='button' class='btn' data-a='new'>＋ 案件を追加</button></div>" +
-      "<div class='tbl'><table class='gl'><tr><th>クライアント・商品</th><th>状態</th><th>納期</th><th>売上（請求額）</th><th>請求書</th><th>入金</th><th>経費</th><th>粗利</th></tr>" +
+      "<div class='tbl'><table class='gl'><tr>" + sth("client", "クライアント・商品", S.sort, "sort") + sth("status", "状態", S.sort, "sort") + sth("due", "納期", S.sort, "sort") + sth("amount", "売上（請求額）", S.sort, "sort") + sth("inv", "請求書", S.sort, "sort") + sth("paid", "入金", S.sort, "sort") + sth("cost", "経費", S.sort, "sort") + sth("gross", "粗利", S.sort, "sort") + "</tr>" +
       list.map(function (p) {
         var c = pCost(p), gross = p.amount != null && live(p) ? p.amount - c : null;
         return "<tr" + (live(p) ? "" : " class='lostrow'") + "><th><button type='button' class='linkbtn' data-a='edit' data-id='" + p.id + "'>" + esc(p.client) + "</button><small>" + esc(p.item) + (p.qty ? "　" + p.qty + "個" + (p.unit ? " × " + yen(p.unit) : "") : "") + "</small>" + (p.check ? "<em class='chk2'>要確認：" + esc(p.check) + "</em>" : "") + "</th>" +
@@ -72,6 +80,26 @@
           "<td>" + (p.paidAt ? "済<small>" + esc(p.paidAt) + "</small>" : p.invoicedAt ? "<button type='button' class='btn sm' data-a='paid' data-id='" + p.id + "'>入金済みにする</button>" : "—") + "</td>" +
           "<td>" + num(-c) + "</td><td>" + (gross != null ? num(gross) : "—") + "</td></tr>";
       }).join("") + "</table></div><p class='note'>案件名を押すと、金額・請求書・経費・メモを直せます。Discordの「GOODS LIST」の各クライアントのチャンネルと「請求書」チャンネルの内容から作っています。</p></section>";
+  }
+  function viewClients() {
+    var m = {};
+    D.projects.filter(live).forEach(function (p) {
+      var k = who(p), r = m[k] || (m[k] = { name: k, n: 0, sales: 0, billed: 0, paid: 0, cost: 0, open: 0, last: "" });
+      var a = +p.amount || 0, c = pCost(p); r.n++; r.sales += a; r.cost += c;
+      if (p.invoicedAt) r.billed += a; if (p.paidAt) r.paid += a; if (p.status !== "完了" && p.status !== "納品済み") r.open++;
+      var d = p.invoicedAt || p.due || ""; if (d > r.last) r.last = d;
+    });
+    var rows = Object.keys(m).map(function (k) { var r = m[k]; r.gross = r.sales - r.cost; return r; });
+    var total = sum(rows, function (r) { return r.sales; }) || 1;
+    rows.sort(sorter(S.csort.k, S.csort.d, function (r, k) { return k === "name" ? r.name : r[k]; }));
+    app.innerHTML = tabs("clients") + "<section class='wrap'>" +
+      "<div class='tbl'><table class='gl cl'><tr>" + sth("name", "クライアント", S.csort, "csort") + sth("n", "案件数", S.csort, "csort") + sth("sales", "売上", S.csort, "csort") + "<th>割合</th>" + sth("cost", "経費", S.csort, "csort") + sth("gross", "粗利", S.csort, "csort") + sth("open", "進行中", S.csort, "csort") + sth("last", "最新の請求・納期", S.csort, "csort") + "</tr>" +
+      rows.map(function (r) {
+        var pct = r.sales / total * 100;
+        return "<tr><th>" + esc(r.name) + "</th><td>" + r.n + "件</td><td><b>" + num(r.sales) + "</b></td><td><span class='bar'><span style='width:" + pct.toFixed(1) + "%'></span></span><small>" + pct.toFixed(1) + "%</small></td><td>" + num(-r.cost) + "</td><td>" + num(r.gross) + "</td><td>" + (r.open ? r.open + "件" : "—") + "</td><td>" + esc(r.last || "—") + "</td></tr>";
+      }).join("") +
+      "<tr class='tot'><th>合計</th><td>" + sum(rows, function (r) { return r.n; }) + "件</td><td><b>" + num(sum(rows, function (r) { return r.sales; })) + "</b></td><td></td><td>" + num(-sum(rows, function (r) { return r.cost; })) + "</td><td>" + num(sum(rows, function (r) { return r.gross; })) + "</td><td></td><td></td></tr>" +
+      "</table></div><p class='note'>見送った案件は入れていません。「極美さん（CLUB Shin）」のようなカッコ付きの名前は、カッコの前の名前でまとめています。列の見出しを押すと並べ替えられます。</p></section>";
   }
   function viewCosts() {
     var opts = function (sel) { return "<option value=''>— 案件未定</option>" + D.projects.map(function (p) { return "<option value='" + p.id + "'" + (p.id === sel ? " selected" : "") + ">" + esc(p.client + "：" + p.item).slice(0, 40) + "</option>"; }).join(""); };
@@ -101,7 +129,7 @@
   function route() {
     if (!A.loggedIn()) return A.loginView(app, "GOODS LIST 収支表", route);
     if (!D) { app.innerHTML = "<p class='boot'>読み込み中…</p>"; return A.load(KEY).then(function (v) { var fresh = !v; D = init(v); if (fresh) return A.save(KEY, D); }).then(route, function () { app.innerHTML = "<p class='err'>" + esc(A.status.error) + "</p>"; }); }
-    if (location.hash.indexOf("#/costs") === 0) viewCosts(); else viewList();
+    if (location.hash.indexOf("#/costs") === 0) viewCosts(); else if (location.hash.indexOf("#/clients") === 0) viewClients(); else viewList();
   }
   window.addEventListener("hashchange", route);
   function change(fn, msg) { return A.mutate(KEY, init, fn).then(function (v) { D = v; A.closeModal(); if (msg) A.toast(msg); route(); }, function () { A.toast(A.status.error); }); }
@@ -109,6 +137,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-a]"); if (!t || t.tagName === "SELECT") return;
     var a = t.getAttribute("data-a"), id = t.getAttribute("data-id");
+    if (a === "sort" || a === "csort") { var st = a === "sort" ? S.sort : S.csort, k = t.getAttribute("data-k"); if (st.k === k) st.d = -st.d; else { st.k = k; st.d = (k === "client" || k === "name" || k === "status" || k === "due") ? 1 : -1; } route(); return; }
     if (a === "new") form(null);
     else if (a === "edit") form(D.projects.filter(function (p) { return p.id === id; })[0]);
     else if (a === "paid") change(function (v) { v.projects.forEach(function (p) { if (p.id === id) p.paidAt = new Date().toISOString().slice(0, 10); }); }, "入金済みにしました");
