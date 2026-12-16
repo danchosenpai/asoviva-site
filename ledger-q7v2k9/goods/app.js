@@ -46,7 +46,8 @@
     var amt = sum(billed, function (p) { return +p.amount || 0; }), got = sum(ps.filter(function (p) { return p.paidAt; }), function (p) { return +p.amount || 0; });
     var cost = sum(ps, pCost) + sum(D.costs.filter(function (c) { return !c.project; }), function (c) { return +c.amount || 0; });
     var pipe = sum(ps.filter(function (p) { return !p.invoicedAt; }), function (p) { return +p.amount || 0; });
-    return { billed: amt, paid: got, unpaid: amt - got, cost: cost, pipe: pipe, check: ps.filter(function (p) { return p.check; }).length + D.costs.filter(function (c) { return c.amount == null; }).length };
+    var sales = sum(ps, function (p) { return +p.amount || 0; });
+    return { sales: sales, billed: amt, paid: got, unpaid: amt - got, cost: cost, pipe: pipe, check: ps.filter(function (p) { return p.check; }).length + D.costs.filter(function (c) { return c.amount == null; }).length };
   }
 
   function tabs(sub) {
@@ -57,7 +58,7 @@
   function viewList() {
     var t = totals(), list = D.projects.filter(function (p) { return S.filter === "all" || p.status !== "完了"; });
     app.innerHTML = tabs("list") + "<section class='wrap'>" +
-      "<div class='kpi k4'><div><p>請求済み</p><b>" + yen(t.billed) + "</b></div><div><p>未入金</p><b class='" + (t.unpaid ? "neg" : "") + "'>" + yen(t.unpaid) + "</b></div><div><p>経費（記録分）</p><b>" + yen(t.cost) + "</b></div><div class='hl'><p>これから請求（見込み）</p><b>" + yen(t.pipe) + "</b></div></div>" +
+      "<div class='kpi'><div><p>売上</p><b>" + yen(t.sales) + "</b></div><div><p>経費（記録分）</p><b>" + yen(t.cost) + "</b></div><div class='hl'><p>粗利</p><b class='" + (t.sales - t.cost < 0 ? "neg" : "") + "'>" + yen(t.sales - t.cost) + "</b></div></div>" +
       (t.check ? "<p class='warnline'>金額が分からない項目が " + t.check + " 件あります（オレンジの「要確認」）。請求書やfreeeの金額を入れてください。</p>" : "") +
       "<div class='rtools'><select data-a='filter'><option value='open'" + (S.filter === "open" ? " selected" : "") + ">進行中だけ</option><option value='all'" + (S.filter === "all" ? " selected" : "") + ">すべて</option></select><button type='button' class='btn' data-a='new'>＋ 案件を追加</button></div>" +
       "<div class='tbl'><table class='gl'><tr><th>クライアント・商品</th><th>状態</th><th>納期</th><th>売上（請求額）</th><th>請求書</th><th>入金</th><th>経費</th><th>粗利</th></tr>" +

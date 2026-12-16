@@ -47,7 +47,7 @@
     var m = S.m, c = calc(m), x = mo(m), pl = payLabel(m), sm = monthSummary(m);
     var html = tabs("month") + "<section class='wrap'>" +
       "<div class='ybar'><button type='button' data-a='m' data-d='-1' aria-label='前の月'>‹</button><b>" + A.ymLabel(m) + "の収益</b><button type='button' data-a='m' data-d='1' aria-label='次の月'>›</button><span class='muted'>→ 【" + pl.month + "月】分として " + pl.due + " 振込</span></div>" +
-      "<div class='kpi k4'><div><p>収益</p><b>" + yen(sm.rev) + "</b></div><div><p>経費</p><b>" + yen(sm.exp) + "</b></div><div><p>支払い（外注）</p><b>" + yen(sm.pay) + "</b></div><div class='hl'><p>ASOVIVA Group.の残り</p><b class='" + (sm.profit < 0 ? "neg" : "") + "'>" + yen(sm.profit) + "</b></div></div>" +
+      "<div class='kpi k4'><div><p>売上</p><b>" + yen(sm.rev) + "</b></div><div><p>経費</p><b>" + yen(sm.exp) + "</b></div><div><p>支払い（外注）</p><b>" + yen(sm.pay) + "</b></div><div class='hl'><p>ASOVIVA Group.の残り</p><b class='" + (sm.profit < 0 ? "neg" : "") + "'>" + yen(sm.profit) + "</b></div></div>" +
       // 各費用の入力
       "<div class='half'><div class='hh'><h2>各費用（" + A.ymLabel(m) + "の収益）</h2><span class='muted'>YouTube Studioの推定収益（その月）をそのまま入れる。手数料がある月は自動で引きます</span></div>" +
       "<form data-f='rev' class='card'><div class='tbl flat'><table class='inp'><tr><th>チャンネル</th><th>収益</th><th>経費</th><th>分配</th><th>担当者へ</th></tr>" +
@@ -84,8 +84,8 @@
     var rows = ms.map(function (m) { return { m: m, s: monthSummary(m), has: !!D.months[m] }; });
     var t = { rev: sum(rows, function (r) { return r.s.rev; }), exp: sum(rows, function (r) { return r.s.exp; }), pay: sum(rows, function (r) { return r.s.pay; }), profit: sum(rows, function (r) { return r.s.profit; }) };
     app.innerHTML = tabs("year") + "<section class='wrap'><div class='ybar'><button type='button' data-a='y' data-d='-1'>‹</button><b>" + y + "年</b><button type='button' data-a='y' data-d='1'>›</button><span class='muted'>収益の月で集計</span></div>" +
-      "<div class='kpi k4'><div><p>収益</p><b>" + yen(t.rev) + "</b></div><div><p>経費</p><b>" + yen(t.exp) + "</b></div><div><p>支払い（外注）</p><b>" + yen(t.pay) + "</b></div><div class='hl'><p>ASOVIVA Group.の残り</p><b>" + yen(t.profit) + "</b></div></div>" +
-      "<div class='tbl'><table><tr><th>収益の月</th>" + D.channels.map(function (c) { return "<th>" + esc(c.label || c.name) + "</th>"; }).join("") + "<th class='sub'>収益計</th><th>支払い</th><th class='sub'>残り</th></tr>" +
+      "<div class='kpi k4'><div><p>売上</p><b>" + yen(t.rev) + "</b></div><div><p>経費</p><b>" + yen(t.exp) + "</b></div><div><p>支払い（外注）</p><b>" + yen(t.pay) + "</b></div><div class='hl'><p>ASOVIVA Group.の残り</p><b>" + yen(t.profit) + "</b></div></div>" +
+      "<div class='tbl'><table><tr><th>収益の月</th>" + D.channels.map(function (c) { return "<th>" + esc(c.label || c.name) + "</th>"; }).join("") + "<th class='sub'>売上計</th><th>支払い</th><th class='sub'>残り</th></tr>" +
       rows.map(function (r) {
         var c = calc(r.m);
         return "<tr><th><a href='#/' data-a='goto' data-m='" + r.m + "'>" + (+r.m.slice(5)) + "月</a></th>" + D.channels.map(function (ch) { return "<td>" + num(c[ch.id].rev) + "</td>"; }).join("") +
