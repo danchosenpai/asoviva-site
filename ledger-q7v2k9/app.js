@@ -132,9 +132,22 @@
       "<div class='kpi'><div><p>収益</p><b>" + yen(yInc) + "</b></div><div><p>経費</p><b>" + yen(yExp) + "</b></div>" +
       "<div class='hl'><p>収支（収益−経費）</p><b class='" + (yInc - yExp < 0 ? "neg" : "") + "'>" + yen(yInc - yExp) + "</b></div></div>" +
       "<div class='ratio'>" + a.parties.map(function (p) { return "<span><b>" + esc(p.name) + "</b>" + esc(p.role) + "<i>" + Math.round(p.rate * 1000) / 10 + "%</i></span>"; }).join("") + "</div>" +
-      halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") +
+      halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") + soldTable(a) +
       "<p class='note'>各取り分＝その月の（収益−経費）×比率。マイナスは、まだ経費を回収できていない分です。源泉徴収は個人（源泉ありの人）の半期の取り分がプラスのときだけ、" + Math.round(D.wh * 10000) / 100 + "%で目安を出しています。</p></section>";
     app.innerHTML = html;
+  }
+  function soldTable(a) {
+    var y = ((B.sold || {})[String(S.year)]) || {}, names = {};
+    (B.items || []).forEach(function (it) { names[String(it.id)] = it.name; });
+    var rows = Object.keys(y).filter(function (id) { return D.baseMap[id] === a.id; }).map(function (id) { return { id: id, v: y[id] }; })
+      .sort(function (p, q) { return q.v.total - p.v.total; });
+    if (!rows.length) return "";
+    var tc = sum(rows, function (r) { return r.v.count; }), tt = sum(rows, function (r) { return r.v.total; });
+    return "<div class='half'><div class='hh'><h2>" + S.year + "年 ASOVIVA Storeの販売数</h2><span class='muted'>キャンセルを除く</span></div><div class='tbl'><table class='sold'>" +
+      "<tr><th>商品</th><th>販売数</th><th>売上</th></tr>" + rows.map(function (r) {
+        var vs = Object.keys(r.v.vars || {}).map(function (k) { return esc(k) + " " + r.v.vars[k]; }).join("・");
+        return "<tr><th>" + esc(names[r.id] || r.v.title) + (vs ? "<small class='vs'>" + vs + "</small>" : "") + "</th><td>" + r.v.count.toLocaleString("ja-JP") + "</td><td>" + num(r.v.total) + "</td></tr>";
+      }).join("") + "<tr class='inc'><th>合計</th><td>" + tc.toLocaleString("ja-JP") + "</td><td>" + num(tt) + "</td></tr></table></div></div>";
   }
   function halfTable(a, h, label, payMonth) {
     var th = "<tr><th></th>" + h.ms.map(function (m) { return "<th>" + m + "月</th>"; }).join("") + "<th class='sub'>小計</th><th class='wh'>源泉徴収</th></tr>";
@@ -190,6 +203,7 @@
       "<button type='button' class='ghost' data-a='close'>やめる</button><button type='submit' class='btn'>保存</button></div></form>");
   }
 
+  function pc(v, d) { return Math.round((v == null ? d : v) * 1000) / 10; }
   /* ---------- 在庫（BASE） ---------- */
   function hm(iso) { if (!iso) return ""; var d = new Date(iso); return (d.getMonth() + 1) + "/" + d.getDate() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
   function pendingOf(itemId, varId) { return Q.filter(function (q) { return String(q.item_id) === String(itemId) && String(q.variation_id || "") === String(varId || ""); }).slice(-1)[0]; }
@@ -215,7 +229,8 @@
         var sel = D.baseMap[String(it.id)] || "";
         return "<li><div class='ih'>" + (it.image ? "<img src='" + esc(it.image) + "' alt='' loading='lazy'>" : "<span class='noimg'></span>") +
           "<div class='in'><b>" + esc(it.name) + "</b><span class='muted'>" + (it.price != null ? yen(it.price) : "") + (it.visible === false ? "・非公開" : "") + "</span>" +
-          "<select data-a='map' data-item='" + it.id + "'>" + opts(sel) + "</select></div></div>" +
+          "<select data-a='map' data-item='" + it.id + "'>" + opts(sel) + "</select>" +
+          "<form class='uc' data-f='unitcost' data-item='" + it.id + "'><span>1個あたりの経費</span><input name='uc' inputmode='numeric' placeholder='—' value='" + esc((D.baseItemCost || {})[String(it.id)] || "") + "'><span>円</span><button type='submit' class='ghost'>保存</button></form></div></div>" +
           "<div class='stks'>" + (it.variations && it.variations.length ? it.variations.map(function (v) { return stockCell(it, v); }).join("") : stockCell(it, null)) + "</div></li>";
       }).join("") + "</ul>" : "<p class='muted empty'>商品はまだ表示できません</p>") +
       ((B.log || []).length ? "<h3 class='lh'>最近の在庫変更</h3><ul class='log'>" + B.log.slice().reverse().slice(0, 10).map(function (l) {
@@ -233,8 +248,11 @@
     var tot = Math.round(sum(a.parties, function (p) { return p.rate; }) * 1000) / 10;
     app.innerHTML = header("settings") + "<section class='wrap'>" +
       "<form data-f='artist' class='card'><h2>アーティスト</h2><label>名前<input name='name' value='" + esc(a.name) + "' required></label>" +
-      "<label>BASE売上のうち経費とする割合（%）<input name='cost' inputmode='decimal' value='" + Math.round((a.baseCostRate == null ? 0.4 : a.baseCostRate) * 1000) / 10 + "'></label>" +
-      "<p class='muted small'>BASEで売れたとき、売値のこの割合を自動で経費として記録します（次の同期から反映）。</p>" +
+      "<h3>BASEで売れたときに自動で入れる経費</h3><div class='rates'>" +
+      "<label>グッズの経費（売値の%）<input name='cost' inputmode='decimal' value='" + pc(a.baseCostRate, 0.4) + "'></label>" +
+      "<label>サイト手数料（売値の%）<input name='fee' inputmode='decimal' value='" + pc(a.baseFeeRate, 0.05) + "'></label>" +
+      "<label>委託者への支払い（売上の%）<input name='consign' inputmode='decimal' value='" + pc(a.consignRate, 0) + "'></label></div>" +
+      "<p class='muted small'>商品ごとに「1個あたりの経費」を決めた商品は、グッズの経費の%ではなくその金額を使います（在庫タブで設定）。販売委託でなければ、委託者への支払いは0%にしてください。次の同期（15分以内）から反映されます。</p>" +
       "<h3>取り分の比率</h3><div class='parties'>" + a.parties.map(function (p, i) {
         return "<div class='party'><input name='pn" + i + "' value='" + esc(p.name) + "' aria-label='名前'><input name='pr" + i + "' value='" + esc(p.role) + "' aria-label='役割'>" +
           "<span class='pct'><input name='pp" + i + "' inputmode='decimal' value='" + Math.round(p.rate * 1000) / 10 + "' aria-label='比率'>%</span>" +
@@ -318,6 +336,12 @@
     }
     busy(btn, true);
     var fail = function () { busy(btn, false); toast(status.error || "保存できませんでした"); };
+    if (k === "unitcost") {
+      var iid = f.getAttribute("data-item"), v = String(f.uc.value).replace(/[^\d]/g, "");
+      mutate(function (d) { if (!d.baseItemCost) d.baseItemCost = {}; if (v) d.baseItemCost[iid] = +v; else delete d.baseItemCost[iid]; })
+        .then(function () { toast(v ? "1個 " + (+v).toLocaleString("ja-JP") + "円で保存しました（次の同期から反映）" : "1個あたりの経費を外しました"); route(); }, fail);
+      return;
+    }
     if (k === "stock") {
       var cnt = parseInt(String(f.count.value).replace(/[^\d]/g, ""), 10);
       if (isNaN(cnt) || cnt < 0 || cnt > 100000) { busy(btn, false); toast("0〜100000の数を入れてください"); return; }
@@ -355,9 +379,10 @@
       var ar = artist(), ps = ar.parties.map(function (p, i) { return { name: f["pn" + i].value.trim(), role: f["pr" + i].value.trim(), rate: (+String(f["pp" + i].value).replace(/[^\d.]/g, "") || 0) / 100, wh: f["pw" + i].checked }; });
       var tot = Math.round(sum(ps, function (p) { return p.rate; }) * 1000) / 10;
       if (tot !== 100) { busy(btn, false); toast("比率の合計が" + tot + "%です。100%にしてください"); return; }
-      var name = f.name.value.trim(), cost = (+String(f.cost.value).replace(/[^\d.]/g, "") || 0) / 100;
-      if (cost > 1) { busy(btn, false); toast("経費の割合は100%以下にしてください"); return; }
-      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; } }); }).then(function () { toast("保存しました"); route(); }, fail);
+      var name = f.name.value.trim(), rd = function (el) { return (+String(el.value).replace(/[^\d.]/g, "") || 0) / 100; };
+      var cost = rd(f.cost), fee = rd(f.fee), consign = rd(f.consign);
+      if (cost > 1 || fee > 1 || consign > 1) { busy(btn, false); toast("割合は100%以下にしてください"); return; }
+      mutate(function (d) { d.artists.forEach(function (x) { if (x.id === ar.id) { x.name = name; x.parties = ps; x.baseCostRate = cost; x.baseFeeRate = fee; x.consignRate = consign; } }); }).then(function () { toast("保存しました"); route(); }, fail);
     }
     else if (k === "common") {
       var payers = f.payers.value.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean), wh = (+String(f.wh.value).replace(/[^\d.]/g, "") || 0) / 100;

@@ -1,7 +1,7 @@
 :root{--bg:#f4f3f0;--ink:#0a0a0a;--sub:#6b6a66;--line:#dcdad4;--card:#fff;--neg:#c4351f;--inc:#0a0a0a;--soft:#ebe9e4}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-body{background:var(--bg);color:var(--ink);font:500 14px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;font-feature-settings:"palt";min-height:100vh}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.6 "Noto Sans JP",system-ui,sans-serif;font-feature-settings:"palt","tnum";min-height:100vh}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}
 .boot{padding:40vh 0 0;text-align:center;color:var(--sub)}
@@ -11,7 +11,7 @@ button{cursor:pointer;background:none;border:0}
 /* ヘッダー */
 .bar{display:flex;align-items:center;justify-content:space-between;padding:18px clamp(16px,4vw,40px);background:var(--ink);color:#fff}
 .brand{display:flex;align-items:baseline;gap:12px}
-.brand b{font:700 18px/1 "Space Grotesk",sans-serif;letter-spacing:-.01em}
+.brand b{font:600 17px/1 "Inter",sans-serif;letter-spacing:-.02em}
 .brand span{font-size:12px;opacity:.6;letter-spacing:.1em}
 .bar .ghost{color:#fff;border-color:#ffffff40}
 .artists{display:flex;gap:6px;overflow-x:auto;padding:14px clamp(16px,4vw,40px) 0;scrollbar-width:none}
@@ -26,7 +26,7 @@ button{cursor:pointer;background:none;border:0}
 
 .wrap{max-width:1120px;margin:0 auto;padding:24px clamp(16px,4vw,40px) 80px}
 .ybar{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
-.ybar b{font:700 22px/1 "Space Grotesk","Zen Kaku Gothic New",sans-serif;min-width:92px;text-align:center}
+.ybar b{font:700 22px/1 "Inter","Noto Sans JP",sans-serif;min-width:92px;text-align:center}
 .ybar button{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:var(--card);font-size:18px;line-height:1}
 .ybar .muted{font-size:12px;margin-left:6px}
 
@@ -34,29 +34,29 @@ button{cursor:pointer;background:none;border:0}
 .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:14px}
 .kpi div{background:var(--card);padding:16px 18px}
 .kpi p{font-size:12px;color:var(--sub)}
-.kpi b{display:block;font:600 clamp(20px,3vw,28px)/1.2 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin-top:4px}
+.kpi b{display:block;font:600 clamp(20px,3vw,28px)/1.2 "Inter",sans-serif;letter-spacing:-.02em;margin-top:4px}
 .kpi .hl{background:var(--ink);color:#fff}.kpi .hl p{color:#ffffffa0}.kpi .hl .neg{color:#ff8a74}
 .ratio{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
 .ratio span{display:flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:12px;color:var(--sub)}
-.ratio b{color:var(--ink);font-size:13px}.ratio i{font:600 13px "Space Grotesk",sans-serif;font-style:normal;color:var(--ink)}
+.ratio b{color:var(--ink);font-size:13px}.ratio i{font:600 13px "Inter",sans-serif;font-style:normal;color:var(--ink)}
 
 /* 半期の表 */
 .half{margin-bottom:34px}
 .hh{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
-.hh h2{font-size:17px;font-weight:900}
+.hh h2{font-size:17px;font-weight:700}
 .hh .muted{font-size:12px}
 .tbl{overflow-x:auto;border:1px solid var(--line);background:var(--card)}
-table{border-collapse:collapse;width:100%;min-width:760px;font:500 13px/1.3 "Space Grotesk","Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;min-width:760px;font:500 13px/1.3 "Inter","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
 th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--soft);white-space:nowrap}
 tr:first-child th{font-size:11px;color:var(--sub);font-weight:600;background:#fafaf8;border-bottom:1px solid var(--line)}
-tbody th,tr th:first-child{text-align:left;font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;position:sticky;left:0;background:var(--card)}
+tbody th,tr th:first-child{text-align:left;font-family:"Noto Sans JP",sans-serif;font-weight:700;position:sticky;left:0;background:var(--card)}
 tr:first-child th:first-child{background:#fafaf8}
-th small{font:500 11px "Space Grotesk",sans-serif;color:var(--sub);margin-left:6px}
+th small{font:500 11px "Inter",sans-serif;color:var(--sub);margin-left:6px}
 .sub{background:#f7f6f3;font-weight:700}
 tr th.sub{background:#f2f1ed}
 .wh{color:var(--sub);font-size:12px}
 tr.inc td{font-weight:600}
-tr.sep td{text-align:left;font:700 11px "Zen Kaku Gothic New",sans-serif;color:var(--sub);background:#fafaf8;letter-spacing:.08em;padding:7px 12px}
+tr.sep td{text-align:left;font:700 11px "Noto Sans JP",sans-serif;color:var(--sub);background:#fafaf8;letter-spacing:.08em;padding:7px 12px}
 .note{font-size:12px;color:var(--sub);max-width:720px}
 
 /* 記録 */
@@ -65,7 +65,7 @@ tr.sep td{text-align:left;font:700 11px "Zen Kaku Gothic New",sans-serif;color:v
 .rtools .btn{margin-left:auto}
 .mgroup{margin-bottom:22px}
 .mh{display:flex;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:2px}
-.mh h3{font:700 18px "Space Grotesk","Zen Kaku Gothic New",sans-serif}
+.mh h3{font:700 18px "Inter","Noto Sans JP",sans-serif}
 .mh span{font-size:12px;color:var(--sub)}
 .rec{list-style:none}
 .rec li button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 4px;border-bottom:1px solid var(--line);text-align:left}
@@ -74,11 +74,11 @@ tr.sep td{text-align:left;font:700 11px "Zen Kaku Gothic New",sans-serif;color:v
 .tag.inc{background:var(--ink);color:#fff}
 .rec .t{flex:1;min-width:0;white-space:pre-line}
 .rec .t small{display:block;font-size:11px;color:var(--sub)}
-.rec b{font:600 15px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.rec b{font:600 15px "Inter",sans-serif;font-variant-numeric:tabular-nums}
 
 /* 設定 */
 .card{background:var(--card);border:1px solid var(--line);padding:22px;margin-bottom:18px}
-.card h2{font-size:16px;font-weight:900;margin-bottom:14px}
+.card h2{font-size:16px;font-weight:700;margin-bottom:14px}
 .card h3{font-size:13px;margin:18px 0 8px;color:var(--sub)}
 .parties{display:grid;gap:8px}
 .party{display:grid;grid-template-columns:1fr 1.6fr 90px auto;gap:8px;align-items:center}
@@ -105,13 +105,13 @@ input:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
 #modal{position:fixed;inset:0;background:#0a0a0a80;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 #modal[hidden]{display:none}
 .mbox{background:var(--card);width:100%;max-width:440px;padding:24px;border-radius:12px;max-height:92vh;overflow:auto}
-.mbox h2{font-size:17px;font-weight:900;margin-bottom:16px}
+.mbox h2{font-size:17px;font-weight:700;margin-bottom:16px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:20}
 
 /* ログイン */
 .login{max-width:320px;margin:0 auto;padding:26vh 20px 0;text-align:center}
-.login .logo{font:700 15px "Space Grotesk",sans-serif;letter-spacing:-.01em}
-.login h1{font-size:28px;font-weight:900;margin:6px 0 26px}
+.login .logo{font:700 15px "Inter",sans-serif;letter-spacing:-.01em}
+.login h1{font-size:28px;font-weight:700;margin:6px 0 26px}
 .login input{text-align:center;margin-bottom:10px}
 .login .btn{width:100%}
 .login .err{padding:0 0 10px}
@@ -131,7 +131,7 @@ input:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
 .stks{display:grid;gap:6px}
 .stk{display:grid;grid-template-columns:minmax(0,1fr) 48px 80px auto;gap:8px;align-items:center}
 .stk .vn{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stk b{font:600 16px "Space Grotesk",sans-serif;text-align:right}
+.stk b{font:600 16px "Inter",sans-serif;text-align:right}
 .stk input{margin:0;padding:6px 8px;text-align:right}
 .stk .ghost{padding:6px 10px}
 .stk em{grid-column:1/-1;font-style:normal;font-size:11px;color:#b07a00;text-align:right}
@@ -139,3 +139,12 @@ input:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
 .log{list-style:none;font-size:12px;color:var(--sub);margin-bottom:20px}
 .log li{padding:4px 0;border-bottom:1px solid var(--soft)}
 @media (max-width:720px){.items li{grid-template-columns:1fr}}
+
+.rates{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:640px){.rates{grid-template-columns:1fr}}
+.uc{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--sub)}
+.uc input{width:90px;margin:0;padding:5px 8px;text-align:right;font-size:13px}
+.uc .ghost{padding:5px 10px;font-size:12px}
+table.sold{min-width:520px}
+table.sold th:first-child{white-space:normal;min-width:260px}
+.vs{display:block;margin:2px 0 0!important;font-weight:400}
