@@ -44,18 +44,16 @@
     var r = { tc: f("tunecore") + f("tunecore_voice"), vo: f("voice"), me: f("chan32"), tw: f("twitch") }; r.total = r.tc + r.vo + r.me + r.tw; return r;
   }
   // 金額は部門ごとにタップしたときだけ表示する
-  function shown(k) { return !!S.open[k]; }
-  function cell(k, label, val) { return "<button type='button' class='kcell' data-a='t' data-k='" + k + "'><p>" + label + "</p><b>" + (shown(k) ? val : "<span class='hidamt'>タップで表示</span>") + "</b></button>"; }
+  function cell(k, label, val) { return "<div><p>" + label + "</p><b>" + val + "</b></div>"; }
   function card(k, href, title, body) {
-    return "<div class='hcard'><div class='hh'><h2>" + title + "</h2><a href='" + href + "'>開く →</a></div>" +
-      (shown(k) ? body + "<button type='button' class='hidebtn' data-a='t' data-k='" + k + "'>金額を隠す</button>" : "<button type='button' class='showbtn' data-a='t' data-k='" + k + "'>タップして金額を表示</button>") + "</div>";
+    return "<div class='hcard'><div class='hh'><h2>" + title + "</h2><a href='" + href + "'>開く →</a></div>" + body + "</div>";
   }
   function view() {
     var y = S.year, st = store(y), vd = video(y), mu = music(y), gd = goods(), cm = chan(y);
     var totalRev = (st ? st.inc : 0) + (gd ? gd.sales : 0) + (vd ? vd.rev : 0) + (mu ? mu.total : 0) + (cm ? cm.total : 0);
     app.innerHTML = A.bar("hub", "総合管理") + "<section class='wrap'>" +
       "<div class='ybar'><button type='button' data-a='y' data-d='-1'>‹</button><b>" + y + "年</b><button type='button' data-a='y' data-d='1'>›</button></div>" +
-      "<div class='kpi k6 kpitap'><div class='hl'>" + cell("all", "売上の合計", yen(totalRev)).replace("<button", "<button style='all:unset;cursor:pointer;display:block;width:100%'") + "</div>" + cell("store", "ASOVIVA Store", st ? yen(st.inc) : "—") + cell("goods", "GOODS LIST", gd ? yen(gd.sales) : "—") + cell("video", "映像部門", vd ? yen(vd.rev) : "—") + cell("music", "音楽部門", mu ? yen(mu.total) : "—") + cell("chan32", "ちゃんみつ", cm ? yen(cm.total) : "—") + "</div>" +
+      "<div class='kpi k6 kpitap'><div class='hl'>" + "<p>売上の合計</p><b>" + yen(totalRev) + "</b>" + "</div>" + cell("store", "ASOVIVA Store", st ? yen(st.inc) : "—") + cell("goods", "GOODS LIST", gd ? yen(gd.sales) : "—") + cell("video", "映像部門", vd ? yen(vd.rev) : "—") + cell("music", "音楽部門", mu ? yen(mu.total) : "—") + cell("chan32", "ちゃんみつ", cm ? yen(cm.total) : "—") + "</div>" +
       "<div class='hgrid'>" +
       card("store", "store/", "ASOVIVA Store", st ? "<div class='hk'><span>売上</span><b>" + yen(st.inc) + "</b><span>経費</span><b>" + yen(st.exp) + "</b><span>収支</span><b>" + yen(st.inc - st.exp) + "</b></div>" +
         "<table class='mini'>" + st.rows.map(function (r) { return "<tr><th>" + esc(r.name) + "</th><td>" + yen(r.inc) + "</td><td class='" + (r.net < 0 ? "neg" : "") + "'>" + yen(r.net) + "</td></tr>"; }).join("") + "</table>" : "<p class='muted'>読み込めませんでした</p>") +
