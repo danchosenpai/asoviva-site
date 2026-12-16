@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>YouTube 連携｜ASOVIVA Group.</title>
+<link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f3f0;--ink:#0a0a0a;--sub:#6b6a66;--line:#dcdad4;--card:#fff;--neg:#c4351f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.8 "Noto Sans JP",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:18px clamp(18px,5vw,48px)}header b{font:700 17px "Inter",sans-serif}
+main{max-width:640px;margin:0 auto;padding:56px 24px}
+h1{font-size:24px;margin-bottom:14px}p{color:#33322f}
+.box{background:var(--card);border:1px solid var(--line);padding:22px 24px;margin:24px 0}
+ol{padding-left:1.3em}li{margin:4px 0}
+.btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-weight:700;padding:14px 36px;border-radius:999px;margin-top:20px}
+.ok{font-size:20px;font-weight:700}.err{color:var(--neg)}
+</style>
+</head>
+<body>
+<header><b>ASOVIVA Group.</b></header>
+<main id="m"></main>
+<script src="/ledger-q7v2k9/config.js?v=20"></script>
+<script>
+(function(){
+  var CLIENT_ID = "";  // Google Cloud で作った接続用ID（公開しても問題ない値）
+  var C=window.LEDGER_CONFIG, m=document.getElementById("m"), q=new URLSearchParams(location.search);
+  var REDIRECT=location.origin+location.pathname;
+  var code=q.get("code"), err=q.get("error");
+  if(code||err) history.replaceState(null,"",location.pathname); // アドレス欄にコードを残さない
+  if(err){ m.innerHTML="<h1>許可されませんでした</h1><p class='err'>"+(err==="access_denied"?"許可がキャンセルされました。":"エラー："+err.replace(/[<>&"']/g,""))+"</p><a class='btn' href='"+location.pathname+"'>もう一度やる</a>"; return; }
+  if(code){
+    m.innerHTML="<p>受け取っています…</p>";
+    var key="asv_yt_code_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    fetch(C.supabaseUrl+"/rest/v1/"+C.table,{method:"POST",headers:{"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey,Prefer:"return=minimal"},body:JSON.stringify({key:key,value:{code:code,at:new Date().toISOString()}})})
+      .then(function(r){ if(!r.ok) throw 0; m.innerHTML="<p class='ok'>許可を受け取りました</p><p>このチャンネルの収益は、これから毎月自動で管理ページに入ります。ほかのチャンネルも続けて許可する場合は、下のボタンから同じ手順をくり返してください。</p><a class='btn' href='"+location.pathname+"'>別のチャンネルを許可する</a>"; })
+      .catch(function(){ m.innerHTML="<h1>受け取れませんでした</h1><p class='err'>通信に失敗しました。もう一度最初からやり直してください。</p><a class='btn' href='"+location.pathname+"'>もう一度やる</a>"; });
+    return;
+  }
+  if(!CLIENT_ID){ m.innerHTML="<h1>準備中です</h1><p>接続の設定がまだ終わっていません。</p>"; return; }
+  var url="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:CLIENT_ID,redirect_uri:REDIRECT,response_type:"code",access_type:"offline",prompt:"select_account consent",include_granted_scopes:"false",
+    scope:"https://www.googleapis.com/auth/yt-analytics-monetary.readonly https://www.googleapis.com/auth/youtube.readonly"}).toString();
+  m.innerHTML="<h1>YouTube の収益を自動で取り込む</h1><p>チャンネルの推定収益を、毎月自動で管理ページに入れるための許可です。収益と再生数などを<strong>見るだけ</strong>の許可で、動画やチャンネルの設定は変えられません。</p>"+
+    "<div class='box'><ol><li>下のボタンを押して、Google アカウント（danchosenpai@gmail.com）を選ぶ</li><li>許可したい<strong>チャンネル</strong>を選ぶ</li><li>「このアプリは Google で確認されていません」と出たら「詳細」→「（安全ではないページ）に移動」</li><li>内容を確認して「続行」／「許可」</li></ol></div>"+
+    "<a class='btn' href='"+url+"'>許可を始める</a>";
+})();
+</script>
+</body>
+</html>
