@@ -224,3 +224,16 @@ table.jobs td.tl{text-align:left;white-space:normal;min-width:200px}
 table.mini{min-width:0;width:100%;font-size:12px}
 table.mini th,table.mini td{padding:5px 0;border-bottom:1px solid var(--soft)}
 table.mini th{position:static;font-weight:500;background:none}
+
+/* GOODS LIST */
+table.gl{min-width:860px}
+table.gl th small,table.gl td small{display:block;font-size:11px;color:var(--sub);font-weight:400;white-space:normal;margin-top:2px}
+table.gl th:first-child{white-space:normal;min-width:260px;max-width:360px}
+.chk2{display:inline-block;margin-top:4px;font-style:normal;font-size:11px;font-weight:700;color:#b06a00;background:#fff3e0;padding:1px 6px;border-radius:4px}
+.warnline{font-size:13px;color:#b06a00;background:#fff3e0;padding:8px 12px;border-radius:6px;margin-bottom:14px}
+.st{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.st0{color:var(--sub)}.st1{background:#eef3ff;border-color:#cfdaf5}.st2{background:#eaf6ee;border-color:#c7e6d1}.st3{background:var(--ink);color:#fff;border-color:var(--ink)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}
+form.inl{display:flex;gap:6px;align-items:center}form.inl input{width:100px;margin:0;padding:5px 8px;text-align:right}
+table.gl td select{padding:5px 8px;font-size:12px;margin:0;max-width:220px}

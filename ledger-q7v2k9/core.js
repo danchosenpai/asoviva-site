@@ -58,8 +58,8 @@
   };
 
   /* ---------- ヘッダー（部門の切り替え） ---------- */
-  var ROOT = location.pathname.replace(/(store|video|music)\/[^/]*$/, "").replace(/[^/]*$/, "");
-  A.SECTIONS = [["hub", "", "総合"], ["store", "store/", "ASOVIVA Store"], ["video", "video/", "映像部門"], ["music", "music/", "音楽部門"]];
+  var ROOT = location.pathname.replace(/(store|video|music|goods)\/[^/]*$/, "").replace(/[^/]*$/, "");
+  A.SECTIONS = [["hub", "", "総合"], ["store", "store/", "ASOVIVA Store"], ["goods", "goods/", "GOODS LIST"], ["video", "video/", "映像部門"], ["music", "music/", "音楽部門"]];
   A.bar = function (active, sub) {
     return "<header class='bar'><a class='brand' href='" + ROOT + "'><b>ASOVIVA Group.</b><span>" + A.esc(sub || "管理") + "</span></a>" +
       "<nav class='sect'>" + A.SECTIONS.map(function (s) { return "<a href='" + ROOT + s[1] + "'" + (s[0] === active ? " class='on'" : "") + ">" + s[2] + "</a>"; }).join("") + "</nav>" +
