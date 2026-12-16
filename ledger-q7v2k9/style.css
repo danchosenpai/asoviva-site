@@ -148,3 +148,14 @@ input:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
 table.sold{min-width:520px}
 table.sold th:first-child{white-space:normal;min-width:260px}
 .vs{display:block;margin:2px 0 0!important;font-weight:400}
+
+.cellbtn{font:inherit;color:inherit;padding:2px 4px;margin:-2px -4px;border-radius:4px;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer}
+.cellbtn:hover{background:var(--soft)}
+.mbox.wide{max-width:620px}
+.brk{list-style:none;margin-top:12px}
+.brk>li{padding:10px 0;border-bottom:1px solid var(--line)}
+.bh{display:flex;justify-content:space-between;gap:12px}
+.bh b{font-size:14px}.bh span{font-weight:600;white-space:nowrap}
+.brk ul{list-style:none;margin-top:6px}
+.brk ul li{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--sub);padding:2px 0 2px 10px}
+.brk ul li span:last-child{white-space:nowrap}

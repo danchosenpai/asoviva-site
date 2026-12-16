@@ -152,8 +152,14 @@
   function halfTable(a, h, label, payMonth) {
     var th = "<tr><th></th>" + h.ms.map(function (m) { return "<th>" + m + "月</th>"; }).join("") + "<th class='sub'>小計</th><th class='wh'>源泉徴収</th></tr>";
     function row(name, vals, total, cls, wh) { return "<tr class='" + (cls || "") + "'><th>" + name + "</th>" + vals.map(function (v) { return "<td>" + num(v) + "</td>"; }).join("") + "<td class='sub'>" + num(total) + "</td><td class='wh'>" + (wh == null ? "" : wh) + "</td></tr>"; }
-    var body = row("収益", h.cols.map(function (c) { return c.inc; }), h.tot.inc, "inc") +
-      row("経費", h.cols.map(function (c) { return -c.exp; }), -h.tot.exp, "exp") +
+    // 収益・経費の数字は押すと中身（どの記録か）が出る
+    function crow(name, kind, vals, total) {
+      var cell = function (v, ym) { return "<td>" + (v ? "<button type='button' class='cellbtn' data-a='cell' data-kind='" + kind + "' data-ym='" + ym + "'>" + num(v) + "</button>" : num(v)) + "</td>"; };
+      return "<tr class='" + kind + "'><th>" + name + "</th>" + vals.map(function (v, i) { return cell(v, S.year + "-" + pad(h.ms[i])); }).join("") +
+        "<td class='sub'>" + (total ? "<button type='button' class='cellbtn' data-a='cell' data-kind='" + kind + "' data-ym='" + S.year + "-H" + (h.ms[0] === 1 ? 1 : 2) + "'>" + num(total) + "</button>" : num(total)) + "</td><td class='wh'></td></tr>";
+    }
+    var body = crow("収益", "inc", h.cols.map(function (c) { return c.inc; }), h.tot.inc) +
+      crow("経費", "exp", h.cols.map(function (c) { return -c.exp; }), -h.tot.exp) +
       "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>取り分</td></tr>" +
       a.parties.map(function (p) {
         var vals = h.cols.map(function (c) { return c.net * p.rate; }), t = h.tot.net * p.rate;
@@ -165,6 +171,30 @@
     var empty = !h.tot.inc && !h.tot.exp;
     return "<div class='half'><div class='hh'><h2>" + S.year + "年 " + label + "</h2><span class='muted'>" + payMonth + "精算</span></div>" +
       (empty ? "<p class='muted empty'>この期間の記録はありません</p>" : "<div class='tbl'><table>" + th + body + "</table></div>") + "</div>";
+  }
+
+  function showCell(kind, ym) {
+    var ar = artist(), m = /-H(\d)$/.exec(ym), y = ym.slice(0, 4);
+    var inRange = function (e) { if (!m) return e.ym === ym; var mo = +e.ym.slice(5); return e.ym.slice(0, 4) === y && (m[1] === "1" ? mo <= 6 : mo >= 7); };
+    var list = entriesOf(ar).filter(function (e) { return e.kind === kind && inRange(e); });
+    // 名目ごとにまとめる（BASEの売上・経費は「：」の前の種類でまとめて、商品ごとの内訳も出す）
+    var groups = {};
+    list.forEach(function (e) {
+      var parts = String(e.title).split("："), key = e.src === "base" ? parts[0] : e.title;
+      var g = groups[key] = groups[key] || { total: 0, n: 0, items: {} };
+      g.total += +e.amount; g.n++;
+      var sub = e.src === "base" ? (parts.slice(1).join("：").replace(/ ×\d+$/, "")) : (e.who || "");
+      if (sub) g.items[sub] = (g.items[sub] || 0) + (+e.amount);
+    });
+    var keys = Object.keys(groups).sort(function (p, q) { return groups[q].total - groups[p].total; });
+    var label = m ? y + "年 " + (m[1] === "1" ? "1–6月" : "7–12月") : y + "年" + (+ym.slice(5)) + "月";
+    openModal("<h2>" + label + "の" + (kind === "inc" ? "収益" : "経費") + "</h2><p class='muted small'>" + esc(ar.name) + "　合計 " + yen(sum(list, function (e) { return +e.amount; })) + "（" + list.length + "件）</p>" +
+      "<ul class='brk'>" + keys.map(function (k) {
+        var g = groups[k], its = Object.keys(g.items).sort(function (p, q) { return g.items[q] - g.items[p]; });
+        return "<li><div class='bh'><b>" + esc(k) + "</b><span>" + yen(g.total) + "</span></div>" +
+          (its.length ? "<ul>" + its.map(function (i) { return "<li><span>" + esc(i) + "</span><span>" + yen(g.items[i]) + "</span></li>"; }).join("") + "</ul>" : "") + "</li>";
+      }).join("") + "</ul><div class='mfoot'><button type='button' class='btn' data-a='close'>閉じる</button></div>");
+    modal.querySelector(".mbox").classList.add("wide");
   }
 
   /* ---------- 記録 ---------- */
@@ -298,6 +328,7 @@
     else if (a === "new") entryForm(null);
     else if (a === "edit") { var e = D.entries.filter(function (x) { return x.id === t.getAttribute("data-id"); })[0]; if (e && e.src === "base") toast("BASEの売上は自動で入ります（注文がキャンセルされると自動で外れます）"); else if (e) entryForm(e); }
     else if (a === "close") closeModal();
+    else if (a === "cell") showCell(t.getAttribute("data-kind"), t.getAttribute("data-ym"));
     else if (a === "del") {
       if (!confirmInline(t, "本当に削除")) return;
       var id = t.getAttribute("data-id"); busy(t, true);
