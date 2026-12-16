@@ -1,0 +1,92 @@
+// GOODS LIST 小ロット注文 ― Stripe の支払いページを作る
+// 金額は送られてきた値を使わず、保存済みの注文と商品データ（asv_shop）からサーバー側で計算し直す。
+// 必要な秘密の値：STRIPE_SECRET_KEY（SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY は自動で入る）
+
+const TABLE = "kv_store_c6e4d527";
+const SB = Deno.env.get("SUPABASE_URL")!;
+const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SK = Deno.env.get("STRIPE_SECRET_KEY") || "";
+const ORIGINS = ["https://asoviva.online", "https://www.asoviva.online"];
+
+const DEF = { margin: 800, min: 50, step: 10, shipping: 0 };
+
+function cors(origin: string | null) {
+  const o = origin && (ORIGINS.includes(origin) || origin.startsWith("http://localhost")) ? origin : ORIGINS[0];
+  return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
+}
+function json(body: unknown, status: number, h: Record<string, string>) {
+  return new Response(JSON.stringify(body), { status, headers: { ...h, "Content-Type": "application/json" } });
+}
+async function kvGet(key: string) {
+  const r = await fetch(`${SB}/rest/v1/${TABLE}?key=eq.${encodeURIComponent(key)}&select=value`, { headers: { apikey: SR, Authorization: `Bearer ${SR}` } });
+  if (!r.ok) throw new Error("db read " + r.status);
+  const a = await r.json();
+  return a.length ? a[0].value : null;
+}
+async function kvPut(key: string, value: unknown) {
+  const r = await fetch(`${SB}/rest/v1/${TABLE}`, { method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key, value }) });
+  if (!r.ok) throw new Error("db write " + r.status);
+}
+
+Deno.serve(async (req) => {
+  const h = cors(req.headers.get("origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers: h });
+  if (req.method !== "POST") return json({ error: "method" }, 405, h);
+  if (!SK) return json({ error: "支払いの準備ができていません（Stripeの鍵が未設定）" }, 503, h);
+  try {
+    const { order } = await req.json();
+    if (typeof order !== "string" || !/^asv_order_[0-9]{12}_[A-Z0-9]{4}$/.test(order)) return json({ error: "注文が見つかりません" }, 400, h);
+    const sfx = order.slice(10);
+    const [o, shop, paidRec] = await Promise.all([kvGet(order), kvGet("asv_shop"), kvGet("asv_opaid_" + sfx)]);
+    if (!o || !Array.isArray(o.items)) return json({ error: "注文が見つかりません" }, 404, h);
+    if (paidRec?.at) return json({ error: "この注文はお支払い済みです" }, 409, h);
+
+    const st = { ...DEF, ...(shop?.settings || {}) };
+    const items: any[] = shop?.items || [];
+    const lines: { name: string; unit: number; qty: number }[] = [];
+    for (const li of o.items) {
+      const it = items.find((x) => x.id === li.id);
+      if (!it || it.hidden) return json({ error: `「${li.name}」は現在ご注文いただけません` }, 409, h);
+      const vi = it.v ? it.v.findIndex((v: any) => v[0] === li.variant) : -1;
+      if (it.v && vi < 0) return json({ error: `「${li.name}」の仕様が変更されています。お手数ですが、もう一度ご注文ください` }, 409, h);
+      const unit = (+it.cost || 0) + (vi >= 0 ? +it.v[vi][1] || 0 : 0) + (+st.margin || 0);
+      const qty = Math.floor(+li.qty);
+      if (!(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) return json({ error: "数量が正しくありません" }, 400, h);
+      lines.push({ name: it.name + (vi >= 0 ? `（${it.v[vi][0]}）` : ""), unit, qty });
+    }
+    const sub = lines.reduce((a, l) => a + l.unit * l.qty, 0);
+    const ship = Math.max(0, Math.floor(+st.shipping || 0));
+    const tax = Math.floor((sub + ship) * 0.1);
+    const total = sub + ship + tax;
+
+    const back = (h["Access-Control-Allow-Origin"]) + "/gl-order-r7m2/";
+    const f = new URLSearchParams();
+    f.set("mode", "payment");
+    f.set("locale", "ja");
+    f.set("client_reference_id", order);
+    f.set("metadata[order]", order);
+    f.set("metadata[no]", String(o.no || ""));
+    f.set("payment_intent_data[metadata][order]", order);
+    f.set("payment_intent_data[description]", `${o.brand || "GOODS LIST"} 小ロットグッズ ${o.no || ""}`);
+    f.set("success_url", `${back}?paid=${encodeURIComponent(o.no || "")}`);
+    f.set("cancel_url", `${back}?unpaid=${encodeURIComponent(order)}`);
+    f.set("expires_at", String(Math.floor(Date.now() / 1000) + 23 * 3600));
+    const all = [...lines.map((l) => ({ name: l.name, amount: l.unit, qty: l.qty })), ...(ship ? [{ name: "送料", amount: ship, qty: 1 }] : []), ...(tax ? [{ name: "消費税（10%）", amount: tax, qty: 1 }] : [])];
+    all.forEach((l, i) => {
+      f.set(`line_items[${i}][quantity]`, String(l.qty));
+      f.set(`line_items[${i}][price_data][currency]`, "jpy");
+      f.set(`line_items[${i}][price_data][unit_amount]`, String(l.amount));
+      f.set(`line_items[${i}][price_data][product_data][name]`, l.name);
+    });
+    const r = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { Authorization: `Bearer ${SK}`, "Content-Type": "application/x-www-form-urlencoded", "Idempotency-Key": `${order}_${total}_${Math.floor(Date.now() / 600000)}` }, body: f });
+    const s = await r.json();
+    if (!r.ok) { console.error(s); return json({ error: "支払いページを作れませんでした" }, 502, h); }
+
+    // 請求額を記録（キー asv_opay_*。入金の記録は stripe-webhook が asv_opaid_* に書く）
+    await kvPut("asv_opay_" + sfx, { order, amount: total, session: s.id, at: new Date().toISOString() });
+    return json({ url: s.url, amount: total }, 200, h);
+  } catch (e) {
+    console.error(e);
+    return json({ error: "支払いページを作れませんでした" }, 500, h);
+  }
+});
