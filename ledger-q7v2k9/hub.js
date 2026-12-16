@@ -52,19 +52,19 @@
   }
   function view() {
     var y = S.year, st = store(y), vd = video(y), mu = music(y), gd = goods(), cm = chan(y);
-    var totalRev = (st ? st.inc : 0) + (gd ? gd.sales : 0) + (vd ? vd.rev : 0) + (mu ? mu.total : 0);
+    var totalRev = (st ? st.inc : 0) + (gd ? gd.sales : 0) + (vd ? vd.rev : 0) + (mu ? mu.total : 0) + (cm ? cm.total : 0);
     app.innerHTML = A.bar("hub", "総合管理") + "<section class='wrap'>" +
       "<div class='ybar'><button type='button' data-a='y' data-d='-1'>‹</button><b>" + y + "年</b><button type='button' data-a='y' data-d='1'>›</button></div>" +
-      "<div class='kpi k5 kpitap'><div class='hl'>" + cell("all", "売上の合計", yen(totalRev)).replace("<button", "<button style='all:unset;cursor:pointer;display:block;width:100%'") + "</div>" + cell("store", "ASOVIVA Store", st ? yen(st.inc) : "—") + cell("goods", "GOODS LIST", gd ? yen(gd.sales) : "—") + cell("video", "映像部門", vd ? yen(vd.rev) : "—") + cell("music", "音楽部門", mu ? yen(mu.total) : "—") + "</div>" +
+      "<div class='kpi k6 kpitap'><div class='hl'>" + cell("all", "売上の合計", yen(totalRev)).replace("<button", "<button style='all:unset;cursor:pointer;display:block;width:100%'") + "</div>" + cell("store", "ASOVIVA Store", st ? yen(st.inc) : "—") + cell("goods", "GOODS LIST", gd ? yen(gd.sales) : "—") + cell("video", "映像部門", vd ? yen(vd.rev) : "—") + cell("music", "音楽部門", mu ? yen(mu.total) : "—") + cell("chan32", "ちゃんみつ", cm ? yen(cm.total) : "—") + "</div>" +
       "<div class='hgrid'>" +
       card("store", "store/", "ASOVIVA Store", st ? "<div class='hk'><span>売上</span><b>" + yen(st.inc) + "</b><span>経費</span><b>" + yen(st.exp) + "</b><span>収支</span><b>" + yen(st.inc - st.exp) + "</b></div>" +
         "<table class='mini'>" + st.rows.map(function (r) { return "<tr><th>" + esc(r.name) + "</th><td>" + yen(r.inc) + "</td><td class='" + (r.net < 0 ? "neg" : "") + "'>" + yen(r.net) + "</td></tr>"; }).join("") + "</table>" : "<p class='muted'>読み込めませんでした</p>") +
       card("goods", "goods/", "GOODS LIST", gd ? "<div class='hk'><span>売上</span><b>" + yen(gd.sales) + "</b><span>経費（記録分）</span><b>" + yen(gd.cost) + "</b><span>粗利</span><b>" + yen(gd.sales - gd.cost) + "</b></div><p class='muted small'>進行中の案件 " + gd.open + "件（全期間）</p>" : "<p class='muted'>読み込めませんでした</p>") +
       card("video", "video/", "映像部門", vd ? "<div class='hk'><span>売上</span><b>" + yen(vd.rev) + "</b><span>支払い（外注）</span><b>" + yen(vd.pay) + "</b><span>残り</span><b>" + yen(vd.profit) + "</b></div><p class='muted small'>最新の各費用：" + (vd.last ? A.ymLabel(vd.last) + "の収益" : "なし") + "</p>" : "<p class='muted'>読み込めませんでした</p>") +
       card("music", "music/", "音楽部門", mu ? "<div class='hk'><span>案件の売上</span><b>" + yen(mu.total) + "</b><span>案件数</span><b>" + mu.n + "件</b><span>未集計</span><b>" + mu.open + "件</b></div>" : "<p class='muted'>読み込めませんでした</p>") +
-      card("chan32", "chan32/", "ちゃんみつ（個人）", cm ? "<div class='hk'><span>TuneCore</span><b>" + yen(cm.tc) + "</b><span>voice軍団 YouTube</span><b>" + yen(cm.vo) + "</b><span>ちゃんみつ YouTube</span><b>" + yen(cm.me) + "</b></div><p class='muted small'>合計 " + yen(cm.total) + "（会社の売上の合計には入れていません）</p>" : "<p class='muted'>まだ記録がありません</p>") +
+      card("chan32", "chan32/", "ちゃんみつ（個人）", cm ? "<div class='hk'><span>TuneCore</span><b>" + yen(cm.tc) + "</b><span>voice軍団 YouTube</span><b>" + yen(cm.vo) + "</b><span>ちゃんみつ YouTube</span><b>" + yen(cm.me) + "</b></div><p class='muted small'>合計 " + yen(cm.total) + "</p>" : "<p class='muted'>まだ記録がありません</p>") +
       "<div class='hcard'><div class='hh'><h2>ボイトレ ヒアリングシート</h2><a href='hearing/'>開く →</a></div>" + (HR ? (function () { var open = HR.filter(function (r) { return !((HM || {}).done || {})[r.key]; }); return "<div class='hk'><span>未対応</span><b>" + open.length + "件</b><span>回答の総数</span><b>" + HR.length + "件</b></div>" + (open.length ? "<table class='mini'>" + open.slice(0, 5).map(function (r) { return "<tr><th>" + esc(r.value.name || "（名前なし）") + "</th><td>" + esc(String(r.value.at || "").slice(0, 10).replace(/-/g, "/")) + "</td></tr>"; }).join("") + "</table>" : "<p class='muted small'>未対応の回答はありません</p>"); })() : "<p class='muted'>読み込めませんでした</p>") + "</div>" +
-      "</div><p class='note'>売上は入金されたかどうかに関係なく、売上の金額で集計しています（ASOVIVA Store＝注文日、GOODS LIST＝請求日か納期、映像部門＝収益の月、音楽部門＝依頼日）。</p></section>";
+      "</div><p class='note'>売上は入金されたかどうかに関係なく、売上の金額で集計しています（ASOVIVA Store＝注文日、GOODS LIST＝請求日か納期、映像部門＝収益の月、音楽部門＝依頼日、ちゃんみつ＝収益の月）。</p></section>";
   }
   function route() {
     if (!A.loggedIn()) return A.loginView(app, "総合管理", route);

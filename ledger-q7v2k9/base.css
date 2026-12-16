@@ -275,3 +275,7 @@ table.c32 td input.memo{text-align:left;font-size:12px;min-width:160px}
 table.c32 td input:hover{border-color:var(--line)}
 table.c32 td input:focus{outline:0;border-color:var(--ink);background:var(--card)}
 table.c32 tr.tot th,table.c32 tr.tot td{border-top:2px solid var(--ink)}
+
+.kpi.k6{grid-template-columns:1.3fr repeat(5,1fr)}
+@media (max-width:1000px){.kpi.k6{grid-template-columns:1fr 1fr 1fr}}
+@media (max-width:600px){.kpi.k6{grid-template-columns:1fr 1fr}}
