@@ -250,8 +250,10 @@ table.gl td select{padding:5px 8px;font-size:12px;margin:0;max-width:220px}
 .showbtn,.hidebtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;text-align:center;padding:14px 0;margin-top:6px;border:1px dashed currentColor;border-radius:10px;opacity:.6;font-size:.9em}
 .hidebtn{border:none;padding:8px 0 0;font-size:.8em}
 
-/* GOODS LIST：頓挫 */
+/* GOODS LIST：見送り */
 .st4{background:#f3ecec;color:#9b4a3c;border-color:#e6cfca}
-.lostbtn{display:block;margin-top:6px;font-size:11px;padding:3px 8px}
+.lostbtn{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;text-align:right;margin-top:6px;font-size:11px;color:var(--sub);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.lostbtn:hover{color:var(--ink)}
+.lostbtn[data-armed]{color:#9b4a3c;font-weight:700}
 tr.lostrow th,tr.lostrow td{opacity:.5}
 tr.lostrow td b{text-decoration:line-through}

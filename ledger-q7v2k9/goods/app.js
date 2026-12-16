@@ -7,8 +7,8 @@
   "use strict";
   var A = window.ASV, esc = A.esc, yen = A.yen, num = A.num, sum = A.sum;
   var KEY = "asv_goods", app = document.getElementById("app");
-  var STATUS = ["見積もり中", "制作中", "納品済み", "完了", "頓挫"];
-  function live(p) { return p.status !== "頓挫"; } // 頓挫した案件は売上・経費の集計に入れない
+  var STATUS = ["見積もり中", "制作中", "納品済み", "完了", "見送り"];
+  function live(p) { return p.status !== "見送り"; } // 見送った案件は売上・経費の集計に入れない
 
   var SEED = {
     v: 1,
@@ -38,7 +38,7 @@
       { id: "x3", date: "2026-12-08", label: "Alibaba（hao feng）注文 30504345501036567", usd: 33, amount: null, project: "" }
     ]
   };
-  function init(v) { v = v && typeof v === "object" ? v : JSON.parse(JSON.stringify(SEED)); v.projects = v.projects || []; v.costs = v.costs || []; return v; }
+  function init(v) { v = v && typeof v === "object" ? v : JSON.parse(JSON.stringify(SEED)); v.projects = v.projects || []; v.costs = v.costs || []; v.projects.forEach(function (p) { if (p.status === "頓挫") p.status = "見送り"; }); return v; }
   var D = null, S = { filter: "open" };
 
   function pCost(p) { return sum(p.costs || [], function (c) { return +c.amount || 0; }) + sum(D.costs.filter(function (c) { return c.project === p.id; }), function (c) { return +c.amount || 0; }); }
@@ -57,16 +57,16 @@
       (A.status.ok === false ? "<p class='err'>" + esc(A.status.error) + "</p>" : "");
   }
   function viewList() {
-    var t = totals(), list = D.projects.filter(function (p) { return S.filter === "all" || (S.filter === "lost" ? p.status === "頓挫" : p.status !== "完了" && p.status !== "頓挫"); });
+    var t = totals(), list = D.projects.filter(function (p) { return S.filter === "all" || (S.filter === "lost" ? p.status === "見送り" : p.status !== "完了" && p.status !== "見送り"); });
     app.innerHTML = tabs("list") + "<section class='wrap'>" +
       "<div class='kpi'><div><p>売上</p><b>" + yen(t.sales) + "</b></div><div><p>経費（記録分）</p><b>" + yen(t.cost) + "</b></div><div class='hl'><p>粗利</p><b class='" + (t.sales - t.cost < 0 ? "neg" : "") + "'>" + yen(t.sales - t.cost) + "</b></div></div>" +
       (t.check ? "<p class='warnline'>金額が分からない項目が " + t.check + " 件あります（オレンジの「要確認」）。請求書やfreeeの金額を入れてください。</p>" : "") +
-      "<div class='rtools'><select data-a='filter'><option value='open'" + (S.filter === "open" ? " selected" : "") + ">進行中だけ</option><option value='all'" + (S.filter === "all" ? " selected" : "") + ">すべて</option><option value='lost'" + (S.filter === "lost" ? " selected" : "") + ">頓挫した案件</option></select><button type='button' class='btn' data-a='new'>＋ 案件を追加</button></div>" +
+      "<div class='rtools'><select data-a='filter'><option value='open'" + (S.filter === "open" ? " selected" : "") + ">進行中だけ</option><option value='all'" + (S.filter === "all" ? " selected" : "") + ">すべて</option><option value='lost'" + (S.filter === "lost" ? " selected" : "") + ">見送った案件</option></select><button type='button' class='btn' data-a='new'>＋ 案件を追加</button></div>" +
       "<div class='tbl'><table class='gl'><tr><th>クライアント・商品</th><th>状態</th><th>納期</th><th>売上（請求額）</th><th>請求書</th><th>入金</th><th>経費</th><th>粗利</th></tr>" +
       list.map(function (p) {
         var c = pCost(p), gross = p.amount != null && live(p) ? p.amount - c : null;
         return "<tr" + (live(p) ? "" : " class='lostrow'") + "><th><button type='button' class='linkbtn' data-a='edit' data-id='" + p.id + "'>" + esc(p.client) + "</button><small>" + esc(p.item) + (p.qty ? "　" + p.qty + "個" + (p.unit ? " × " + yen(p.unit) : "") : "") + "</small>" + (p.check ? "<em class='chk2'>要確認：" + esc(p.check) + "</em>" : "") + "</th>" +
-          "<td><span class='st st" + STATUS.indexOf(p.status) + "'>" + esc(p.status) + "</span>" + (p.status === "見積もり中" ? "<button type='button' class='btn sm lostbtn' data-a='lost' data-id='" + p.id + "'>頓挫にする</button>" : p.status === "頓挫" ? "<button type='button' class='btn sm lostbtn' data-a='revive' data-id='" + p.id + "'>見積もり中に戻す</button>" : "") + "</td><td>" + esc(p.due || "—") + "</td>" +
+          "<td><span class='st st" + STATUS.indexOf(p.status) + "'>" + esc(p.status) + "</span>" + (p.status === "見積もり中" ? "<button type='button' class='lostbtn' data-a='lost' data-id='" + p.id + "'>見送りにする</button>" : p.status === "見送り" ? "<button type='button' class='lostbtn' data-a='revive' data-id='" + p.id + "'>見積もり中に戻す</button>" : "") + "</td><td>" + esc(p.due || "—") + "</td>" +
           "<td>" + (p.amount != null ? "<b>" + num(p.amount) + "</b>" : "<span class='muted'>未記録</span>") + "</td>" +
           "<td>" + (p.invoicedAt ? esc(p.invoice || "") + "<small>" + esc(p.invoicedAt) + "</small>" : "<span class='muted'>未請求</span>") + "</td>" +
           "<td>" + (p.paidAt ? "済<small>" + esc(p.paidAt) + "</small>" : p.invoicedAt ? "<button type='button' class='btn sm' data-a='paid' data-id='" + p.id + "'>入金済みにする</button>" : "—") + "</td>" +
@@ -112,7 +112,7 @@
     if (a === "new") form(null);
     else if (a === "edit") form(D.projects.filter(function (p) { return p.id === id; })[0]);
     else if (a === "paid") change(function (v) { v.projects.forEach(function (p) { if (p.id === id) p.paidAt = new Date().toISOString().slice(0, 10); }); }, "入金済みにしました");
-    else if (a === "lost") { if (!t.getAttribute("data-armed")) { t.setAttribute("data-armed", "1"); t.textContent = "頓挫で確定（もう一度押す）"; return; } change(function (v) { v.projects.forEach(function (p) { if (p.id === id) { p.status = "頓挫"; p.lostAt = new Date().toISOString().slice(0, 10); } }); }, "頓挫にしました（売上から外れます）"); }
+    else if (a === "lost") { if (!t.getAttribute("data-armed")) { t.setAttribute("data-armed", "1"); t.textContent = "見送りで確定（もう一度押す）"; return; } change(function (v) { v.projects.forEach(function (p) { if (p.id === id) { p.status = "見送り"; p.lostAt = new Date().toISOString().slice(0, 10); } }); }, "見送りにしました（売上から外れます）"); }
     else if (a === "revive") change(function (v) { v.projects.forEach(function (p) { if (p.id === id) { p.status = "見積もり中"; delete p.lostAt; } }); }, "見積もり中に戻しました");
     else if (a === "del") { if (!t.getAttribute("data-armed")) { t.setAttribute("data-armed", "1"); t.textContent = "本当に削除（もう一度押す）"; return; } change(function (v) { v.projects = v.projects.filter(function (p) { return p.id !== id; }); }, "削除しました"); }
     else if (a === "cdel") { if (!t.getAttribute("data-armed")) { t.setAttribute("data-armed", "1"); t.textContent = "削除？"; return; } change(function (v) { v.costs = v.costs.filter(function (c) { return c.id !== id; }); }, "削除しました"); }

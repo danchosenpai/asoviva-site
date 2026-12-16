@@ -31,7 +31,7 @@
   }
   function goods() {
     if (!G) return null;
-    var ps = (G.projects || []).filter(function (p) { return p.status !== "頓挫"; }), billed = ps.filter(function (p) { return p.invoicedAt; });
+    var ps = (G.projects || []).filter(function (p) { return p.status !== "見送り" && p.status !== "頓挫"; }), billed = ps.filter(function (p) { return p.invoicedAt; });
     var b = sum(billed, function (p) { return +p.amount || 0; }), paid = sum(ps.filter(function (p) { return p.paidAt; }), function (p) { return +p.amount || 0; });
     var cost = sum(ps, function (p) { return sum(p.costs || [], function (c) { return +c.amount || 0; }); }) + sum(G.costs || [], function (c) { return +c.amount || 0; });
     var y = String(S.year), sales = sum(ps.filter(function (p) { return ((p.invoicedAt || p.due || "").slice(0, 4) || y) === y; }), function (p) { return +p.amount || 0; });
