@@ -10,7 +10,8 @@
     { id: "tunecore", name: "TuneCore（ちゃんみつ）", note: "ちゃんみつのアカウントで、その月に残高に入った金額（反映月）" },
     { id: "tunecore_voice", name: "TuneCore（voice軍団）", note: "voice軍団のアカウントで、その月に残高に入った金額（反映月）" },
     { id: "voice", name: "voice軍団 YouTube", note: "チャンネル全体の収益（こしゃるさんへの支払い前）" },
-    { id: "chan32", name: "ちゃんみつ YouTube", note: "チャンネルの収益" }
+    { id: "chan32", name: "ちゃんみつ YouTube", note: "チャンネルの収益" },
+    { id: "twitch", name: "ちゃんみつ Twitch", note: "クリエイターダッシュボードのその月の推定収益" }
   ];
   function init(v) { v = v && typeof v === "object" ? v : {}; v.v = 1; v.months = v.months || {}; return v; }
   var D = null, S = { year: new Date().getFullYear() };
@@ -24,7 +25,7 @@
     var ys = {}; Object.keys(D.months).forEach(function (m) { ys[m.slice(0, 4)] = 1; });
     app.innerHTML = A.bar("chan32", "ちゃんみつ 収益") + (A.status.ok === false ? "<p class='err'>" + esc(A.status.error) + "</p>" : "") + "<section class='wrap'>" +
       "<div class='ybar'><button type='button' data-a='y' data-d='-1'>‹</button><b>" + y + "年</b><button type='button' data-a='y' data-d='1'>›</button>" + (Object.keys(ys).length ? "<span class='muted'>記録がある年：" + Object.keys(ys).sort().join("・") + "</span>" : "") + "</div>" +
-      "<div class='kpi k5'><div class='hl'><p>合計</p><b>" + yen(tot) + "</b></div>" + SRC.map(function (s) { return "<div><p>" + esc(s.name) + "</p><b>" + yen(yearTotal(y, s.id)) + "</b></div>"; }).join("") + "</div>" +
+      "<div class='kpi k6'><div class='hl'><p>合計</p><b>" + yen(tot) + "</b></div>" + SRC.map(function (s) { return "<div><p>" + esc(s.name) + "</p><b>" + yen(yearTotal(y, s.id)) + "</b></div>"; }).join("") + "</div>" +
       "<div class='tbl'><table class='gl c32'><tr><th>月</th>" + SRC.map(function (s) { return "<th>" + esc(s.name) + "</th>"; }).join("") + "<th>合計</th><th>メモ</th></tr>" +
       ms.map(function (m) {
         var row = SRC.map(function (s) { return val(m, s.id) || 0; }), t = sum(row), memo = (D.months[m] || {}).memo || "";
