@@ -134,7 +134,7 @@
       "<div class='kpi'><div><p>収益</p><b>" + yen(yInc) + "</b></div><div><p>経費</p><b>" + yen(yExp) + "</b></div>" +
       "<div class='hl'><p>収支（収益−経費）</p><b class='" + (yInc - yExp < 0 ? "neg" : "") + "'>" + yen(yInc - yExp) + "</b></div></div>" +
       "<div class='ratio'>" + a.parties.map(function (p) { return "<span><b>" + esc(p.name) + "</b>" + esc(p.role) + "<i>" + Math.round(p.rate * 1000) / 10 + "%</i></span>"; }).join("") + "</div>" +
-      payBlock(a) + halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") + soldTable(a) +
+      poolBlock(a) + payBlock(a) + halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") + soldTable(a) +
       "<p class='note'>各取り分＝その月の（収益−経費）×比率。マイナスは、まだ経費を回収できていない分です。源泉ありの人は、取り分がプラスのときに" + Math.round(D.wh * 10000) / 100 + "%の源泉徴収を引いた金額（源泉後）を出しています。引いた額は右端の「源泉徴収」に出ます。</p></section>";
     app.innerHTML = html;
   }
@@ -142,6 +142,19 @@
   function periods(a) {
     if (a.settle === "monthly") { var r = []; for (var m = 1; m <= 12; m++) r.push({ key: S.year + "-" + pad(m), label: m + "月分", ms: [m] }); return r; }
     return [{ key: S.year + "-H1", label: "1–6月分", ms: [1, 2, 3, 4, 5, 6] }, { key: S.year + "-H2", label: "7–12月分", ms: [7, 8, 9, 10, 11, 12] }];
+  }
+  // プール（積み立て）の取り分は、これまでの全期間の合計を出す
+  function poolBlock(a) {
+    var pools = a.parties.filter(function (p) { return /プール/.test(p.name); });
+    if (!pools.length) return "";
+    var es = entriesOf(a), byY = {};
+    es.forEach(function (e) { var y = e.ym.slice(0, 4); byY[y] = (byY[y] || 0) + (e.kind === "inc" ? 1 : -1) * (+e.amount || 0); });
+    var ys = Object.keys(byY).sort(), all = sum(ys, function (y) { return byY[y]; });
+    return pools.map(function (p) {
+      return "<div class='half'><div class='hh'><h2>" + esc(p.name) + "の合計（これまで全部）</h2><span class='muted'>（収益−経費）×" + Math.round(p.rate * 1000) / 10 + "%</span></div>" +
+        "<div class='tbl'><table class='pay'><tr><th></th>" + ys.map(function (y) { return "<th>" + y + "年</th>"; }).join("") + "<th class='sub'>合計</th></tr>" +
+        "<tr class='pt'><th>" + esc(p.name) + "</th>" + ys.map(function (y) { return "<td>" + num(Math.round(byY[y] * p.rate)) + "</td>"; }).join("") + "<td class='sub'><b>" + num(Math.round(all * p.rate)) + "</b></td></tr></table></div></div>";
+    }).join("");
   }
   function payBlock(a) {
     var payees = a.parties.filter(function (p) { return p.pay; });
