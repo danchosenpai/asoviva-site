@@ -203,7 +203,7 @@
         gross = gross.map(function (v) { return Math.round(v); }); gt = Math.round(gt);
         var yms = h.ms.map(function (m) { return S.year + "-" + pad(m); });
         var vals = gross.map(function (v, i) { return whOn(p, yms[i]) ? afterWh(v) : v; }), t, cut;
-        if (a.settle === "monthly") { t = sum(vals, function (v) { return v; }); cut = sum(gross, function (v, i) { return whOn(p, yms[i]) ? whOf(v) : 0; }); }
+        if (a.settle === "monthly") { t = sum(vals, function (v) { return v; }); cut = gross.reduce(function (u, v, i) { return u + (whOn(p, yms[i]) ? whOf(v) : 0); }, 0); }
         else if (whOn(p, yms[yms.length - 1])) { t = afterWh(gt); cut = whOf(gt); }
         else { t = gt; cut = 0; }
         return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%・" + (p.whFrom ? (+p.whFrom.slice(0, 4)) + "年" + (+p.whFrom.slice(5)) + "月から源泉後" : "源泉後") + "</small>", vals, t, "pt", cut ? "-" + Math.round(cut).toLocaleString("ja-JP") : "—");
