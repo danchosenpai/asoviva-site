@@ -189,6 +189,7 @@
         var gross = h.cols.map(function (c) { return c.net * p.rate; }), gt = h.tot.net * p.rate;
         if (!p.wh) return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%</small>", gross, gt, "pt", "");
         // 源泉ありの人は、源泉徴収を引いたあとの金額を出す（月末締めは月ごと、半期ごとは半期の合計で引く）
+        gross = gross.map(function (v) { return Math.round(v); }); gt = Math.round(gt);
         var vals = gross.map(afterWh), t, cut;
         if (a.settle === "monthly") { t = sum(vals, function (v) { return v; }); cut = sum(gross, function (v) { return whOf(v); }); }
         else { t = afterWh(gt); cut = whOf(gt); }
