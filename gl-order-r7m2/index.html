@@ -57,7 +57,8 @@ nav a:hover{opacity:.6}
 .banner p{margin:0;font-size:14px;opacity:.75}
 .banner .art{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:24px}
 .banner .art div{aspect-ratio:1;background:#242424;border-radius:4px;display:grid;place-items:center;color:#f4f4f2}
-.banner .art svg{width:52%;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+.banner .art div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}.banner .art span{font-size:10px;color:#bbb;letter-spacing:.04em}
+.banner .art svg{width:46%;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .banner .art div:nth-child(2) svg,.banner .art div:nth-child(6) svg{stroke:#f08a32}
 .banner .art div:nth-child(4) svg{stroke:#3f8fe0}
 @media(max-width:700px){.banner{grid-template-columns:1fr}.banner .art{padding:0 22px 24px}}
@@ -69,7 +70,7 @@ nav a:hover{opacity:.6}
 @media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}}
 .tile{text-decoration:none;display:block}
 .ph{aspect-ratio:1;background:var(--tint);display:grid;place-items:center;position:relative;overflow:hidden}
-.ph svg{width:48%;fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s}
+.ph svg{width:46%;fill:none;stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s}
 .ph img{width:100%;height:100%;object-fit:cover}
 .tile:hover .ph svg{transform:scale(1.06)}
 .badge{position:absolute;top:8px;left:8px;width:42px;height:42px;border-radius:50%;background:var(--red);color:#fff;font:700 10px/42px "Noto Sans JP",sans-serif;text-align:center}
@@ -239,7 +240,7 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 
 <script src="/ledger-q7v2k9/config.js?v=24"></script>
 <script src="/lib/aiview/aiview.js?v=1"></script>
-<script src="shop-default.js?v=9"></script>
+<script src="shop-default.js?v=10"></script>
 <script>
 {
 /* 商品・価格・納期は、総合管理の「小ロット注文」で編集します（Supabase のキー asv_shop） */
@@ -255,19 +256,20 @@ const SECURE=api("ping").then(j=>!!j.ok,()=>false);
 const ss=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const tokInfo=t=>{try{const p=JSON.parse(atob((t||"").split(".")[0].replace(/-/g,"+").replace(/_/g,"/")));return p.exp>Date.now()?p:null}catch{return null}};
 const I={
- acsta:'<rect x="17" y="5" width="14" height="28" rx="3"/><path d="M9 38h30v5H9z"/><path d="M22 33v5M26 33v5"/><circle cx="24" cy="15" r="4"/>',
- ackey:'<circle cx="24" cy="8" r="4"/><rect x="13" y="15" width="22" height="26" rx="7"/><path d="M24 12v3"/><circle cx="24" cy="27" r="5"/>',
- sticker:'<path d="M9 9h22l8 8v22H9z"/><path d="M31 9v8h8"/><path d="M16 27c3 3 9 3 12 0"/>',
- tote:'<path d="M7 18h34l-4 24H11z"/><path d="M16 18c0-7 3.5-11 8-11s8 4 8 11"/><path d="M18 30c3 2 9 2 12 0"/>',
- opera:'<circle cx="15" cy="32" r="7"/><circle cx="33" cy="32" r="7"/><path d="M22 32h4M15 25V13l9-5 9 5v12"/>',
- pouch:'<rect x="5" y="15" width="38" height="24" rx="5"/><path d="M5 21h38M35 21v6"/>',
- kinchaku:'<path d="M14 15h20l5 25H9z"/><path d="M12 15c5 3 19 3 24 0M18 8l6 5 6-5"/>',
- towel:'<rect x="10" y="7" width="28" height="34" rx="2"/><path d="M10 33h28M10 36h28M18 18h12"/>',
- mirror:'<circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="11"/><path d="M18 19l4-4"/>',
- ticket:'<rect x="7" y="14" width="34" height="21" rx="2"/><path d="M14 14v21M20 22h15M20 27h10"/>',
- tapestry:'<path d="M9 8h30M9 40h30"/><rect x="12" y="8" width="24" height="32"/><path d="M17 8l7-5 7 5"/><circle cx="24" cy="21" r="5"/>',
- scarf:'<path d="M8 8h32v32H8z"/><path d="M8 8l32 32M16 8l24 24M8 16l24 24"/>',
- pcard:'<rect x="5" y="12" width="30" height="22" rx="2"/><rect x="12" y="17" width="30" height="22" rx="2"/>'
+ tapestry:'<path d="M24 3l-9 6M24 3l9 6"/><path d="M8 9h32"/><path d="M11 9v31h26V9"/><path d="M8 40h32"/><circle cx="19" cy="18" r="3"/><path d="M11 34l8-8 5 5 4-4 9 9"/>',
+ scarf:'<path d="M9 9h30v30H9z"/><path d="M13 13h22v22H13z"/><path d="M24 18l6 6-6 6-6-6z"/><path d="M9 39l-3 4M15 39l-2 4M21 39l-1 4M27 39l1 4M33 39l2 4M39 39l3 4"/>',
+ tote:'<path d="M9 19h30l-3 22H12z"/><path d="M17 19v-4a7 7 0 0 1 14 0v4"/><path d="M13 35h22"/><circle cx="24" cy="27" r="3"/>',
+ towel:'<rect x="7" y="10" width="34" height="24" rx="2"/><path d="M7 16h34M7 28h34"/><path d="M10 34v5M15 34v5M20 34v5M25 34v5M30 34v5M35 34v5M40 34v4"/>',
+ pouch:'<rect x="5" y="14" width="38" height="24" rx="6"/><path d="M5 20h38"/><path d="M33 20v5"/><rect x="31" y="25" width="4" height="5" rx="1"/>',
+ kinchaku:'<path d="M13 18c-3 7-4 14-2 22h26c2-8 1-15-2-22"/><path d="M13 18c3-3 6-4 11-4s8 1 11 4"/><path d="M13 18h22"/><path d="M24 14l-5-7M24 14l5-7"/><circle cx="18.5" cy="6" r="1.6"/><circle cx="29.5" cy="6" r="1.6"/>',
+ opera:'<path d="M11 25C9 9 39 9 37 25"/><circle cx="15" cy="32" r="7"/><circle cx="33" cy="32" r="7"/><path d="M22 31h4"/><circle cx="15" cy="32" r="3"/><circle cx="33" cy="32" r="3"/>',
+ ticket:'<rect x="9" y="6" width="30" height="36" rx="2"/><path d="M9 14h30"/><path d="M14 19h20v8H14zM14 30h20v8H14z"/><path d="M19 19v8M19 30v8"/>',
+ acsta:'<rect x="15" y="3" width="18" height="32" rx="5"/><circle cx="24" cy="13" r="4"/><path d="M18 29c0-5 3-8 6-8s6 3 6 8"/><path d="M22 35v4M26 35v4"/><ellipse cx="24" cy="41" rx="12" ry="3"/>',
+ ackey:'<circle cx="24" cy="6" r="3.5"/><path d="M24 9.5v4"/><rect x="12" y="14" width="24" height="28" rx="8"/><path d="M24 20l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/>',
+ mirror:'<path d="M10 20a14 9 0 0 1 28 0"/><path d="M10 20h28"/><ellipse cx="24" cy="31" rx="14" ry="10"/><ellipse cx="24" cy="31" rx="10" ry="6.5"/><path d="M19 29l4-3"/>',
+ sticker:'<path d="M9 9h30v20L29 39H9z"/><path d="M39 29h-8a2 2 0 0 0-2 2v8"/><path d="M24 15l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/>',
+ pcard:'<rect x="4" y="11" width="40" height="26" rx="2"/><rect x="33" y="15" width="7" height="8"/><path d="M26 15v18"/><path d="M8 18h14M8 23h14M8 28h10"/>',
+ chat:'<path d="M6 9h36v24H24l-9 8v-8H6z"/><circle cx="16" cy="21" r="1.8"/><circle cx="24" cy="21" r="1.8"/><circle cx="32" cy="21" r="1.8"/>'
 };
 function applyShop(sh,imgs){
   const st=Object.assign({},DEF.settings,(sh&&sh.settings)||{});
@@ -293,7 +295,7 @@ const hasConsult=()=>cart.some(l=>ITEMS.find(x=>x.id===l.id)?.consult);
 const svg=id=>`<svg viewBox="0 0 48 48">${I[id]||'<rect x="10" y="10" width="28" height="28" rx="4"/>'}</svg>`;
 const icOf=id=>{const it=ITEMS.find(x=>x.id===id);return it?(it.ic||it.id):id};
 const ph=it=>`<div class="ph">${it.img?`<img src="${esc(it.img)}" alt="">`:svg(it.ic||it.id)}${it.badge?`<span class="badge">${it.badge}</span>`:""}</div>`;
-const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜</small><small class="dtag">デザイン費込み</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
+const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜</small><small class="dtag">デザイン費・OPP袋込み</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
 const cart=[];
 const days=it=>it.days||LEAD_DAYS;
 const lead=it=>{const d=+days(it);return d>=28&&d<=31?"約1ヶ月":d%30===0?`約${d/30}ヶ月`:d%7===0?`約${d/7}週間`:`約${d}日`};
@@ -302,14 +304,14 @@ const addD=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);r
 
 function home(cat){
   const list=ITEMS.filter(x=>!cat||x.cat===cat);
-  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div><div class="art">${["tapestry","scarf","tote","towel","acsta","opera"].map(i=>`<div>${svg(i)}</div>`).join("")}</div></section>`}
+  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費・OPP袋（個包装）込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div><div class="art">${[["tapestry","タペストリー"],["scarf","スカーフ"],["tote","トート"],["towel","タオル"],["acsta","アクスタ"],["opera","オペラグラス"]].map(([i,n])=>`<div>${svg(i)}<span>${n}</span></div>`).join("")}</div></section>`}
   ${cat?`<p class="crumb"><a href="#top">HOME</a> ／ ${esc(cat)}</p>`:""}
-  <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・デザイン費込み・税別</span></div>
+  <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・デザイン費・OPP袋込み・税別</span></div>
   <div class="grid">${list.map(tile).join("")}</div>
   <section class="sec" id="category"><p class="sh">CATEGORY</p><ul class="cats">${cats.map(c=>`<li><a href="#cat-${encodeURIComponent(c)}">${c}</a></li>`).join("")}</ul></section>
   <section class="sec" id="guide"><p class="sh">ご注文の流れ</p><div class="steps">
     <div><b>01</b><h3>カートで注文を送る</h3><p>アイテムごとにイメージ画像・使いたいお写真・ご要望を添えてください。</p></div>
-    <div><b>02</b><h3>デザイン（費用込み）</h3><p>内容を確認してご連絡します。デザイン案をマイページにお送りし、修正を重ねて確定します。デザイン料は価格に含まれています。</p></div>
+    <div><b>02</b><h3>デザイン（費用込み）</h3><p>内容を確認してご連絡します。デザイン案をマイページにお送りし、修正を重ねて確定します。デザイン料と、1個ずつのOPP袋（透明袋）での個包装は価格に含まれています。</p></div>
     <div><b>03</b><h3>製作・お届け</h3><p>確定後に製作に入ります。納期はアイテムにより異なるため、お早めにご相談ください。</p></div></div>
     <p class="fnote" style="font-size:13px">${FACTORY}</p>
     <div class="notice"><b>各アイテム${MIN}個から</b>${STEP}個単位で追加できます${volTxt()?`<br>${volTxt()}`:""}</div></section>`;
@@ -321,7 +323,7 @@ function detail(it){
     <div class="gal">${ph(it)}<div class="thumbs"><button aria-current="true" aria-label="画像1">${it.img?`<img src="${esc(it.img)}" alt="" style="width:100%;height:100%;object-fit:cover">`:svg(it.ic||it.id)}</button></div></div>
     <div class="info">
       <h1>${it.name}</h1>
-      <p class="pr" id="dPr"></p><p class="min">${it.consult?"数量・金額・納期は、メッセージでご相談のうえ決めます":`デザイン費込み／${MIN}個から・${STEP}個単位／税別・送料別`}</p>${it.consult||!volTxt()?"":`<p class="fnote" style="margin:6px 0 0">${volTxt()}</p>`}
+      <p class="pr" id="dPr"></p><p class="min">${it.consult?"数量・金額・納期は、メッセージでご相談のうえ決めます":`デザイン費・OPP袋（個包装）込み／${MIN}個から・${STEP}個単位／税別・送料別`}</p>${it.consult||!volTxt()?"":`<p class="fnote" style="margin:6px 0 0">${volTxt()}</p>`}
       ${it.consult?`<div class="ld"><b>ご相談の流れ</b><span>カートに入れて送信 → メッセージでやりとり → 製作できる場合は金額をお伝えします → ご納得いただけたらご注文</span></div>`:`<div class="ld"><b>納期目安　デザイン確定から${lead(it)}</b><span>今日ご注文の場合のお届け目安：${md(addD(DESIGN_DAYS+days(it)))}ごろ</span></div>`}<p class="fnote">${FACTORY}</p>
       <p class="desc">${it.desc}</p>
       <table class="specs">${it.spec.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("")}${it.consult?"":`<tr><th>最小ロット</th><td>${MIN}個</td></tr><tr><th>納期目安</th><td>デザイン確定から${lead(it)}</td></tr>`}</table>
