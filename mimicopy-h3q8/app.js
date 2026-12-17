@@ -1,5 +1,6 @@
 // 耳コピMIDI ― 画面の動き（処理そのものは lib/ にある）
-import { collect, KINDS } from "./lib/stems.js";
+import { collect, decode, KINDS } from "./lib/stems.js";
+import { saveSession, loadSession, clearSession } from "./lib/store.js";
 import { analyze, refresh, detectTempo, offsetFor, exportMidi } from "./lib/pipeline.js";
 import { quantize } from "./lib/tempo.js";
 import { describeFixes } from "./lib/cleanup.js";
@@ -39,10 +40,11 @@ async function start(files) {
       setStatus(s, "解析中…");
       await analyze(s, { sens: 0, onProgress: (p) => setProgress(s, p) });
       setProgress(s, 1); setStatus(s); draw(s);
+      persist();
     }
     S.tempo = detectTempo(S.stems);
     $("bpm").value = S.tempo.bpm;
-    drawAll();
+    drawAll(); persist();
   } catch (e) {
     drop.querySelector("b").textContent = "読み込めませんでした：" + (e.message || e);
     console.error(e);
@@ -108,7 +110,7 @@ $("parts").addEventListener("change", async (e) => {
     S.tempo = detectTempo(S.stems); $("bpm").value = $("bpm").value || S.tempo.bpm;
   }
   if (e.target.matches("[data-sens]")) refresh(s, +e.target.value);
-  setStatus(s); draw(s);
+  setStatus(s); draw(s); persist();
 });
 $("parts").addEventListener("click", (e) => {
   const el = e.target.closest(".part"); if (!el) return;
@@ -125,9 +127,9 @@ $("parts").addEventListener("click", (e) => {
     S.play && !S.play.stem ? startPlay(null, S.play.mode, t) : startPlay(s, S.play ? S.play.mode : "orig", t);
   }
 });
-["bpm", "div", "str"].forEach((id) => $(id).addEventListener("change", drawAll));
-$("half").onclick = () => { $("bpm").value = Math.round(($("bpm").value / 2) * 10) / 10; drawAll(); };
-$("double").onclick = () => { $("bpm").value = Math.round($("bpm").value * 2 * 10) / 10; drawAll(); };
+["bpm", "div", "str", "align"].forEach((id) => $(id).addEventListener("change", () => { drawAll(); persist(); }));
+$("half").onclick = () => { $("bpm").value = Math.round(($("bpm").value / 2) * 10) / 10; drawAll(); persist(); };
+$("double").onclick = () => { $("bpm").value = Math.round($("bpm").value * 2 * 10) / 10; drawAll(); persist(); };
 
 /* ---------- 再生 ---------- */
 // S.play = { stem（1パートのとき）| null（全部）, mode: "orig" | "midi" }
@@ -181,3 +183,36 @@ function save(blob, name) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+/* ---------- 作業の保存と復元（ページを更新しても消えない） ---------- */
+const settings = () => ({ bpm: $("bpm").value, div: $("div").value, str: $("str").value, align: $("align").value });
+let saveTimer = 0;
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveSession(S, settings()).catch((e) => console.warn("保存できませんでした", e)), 400);
+}
+async function restore() {
+  let d;
+  try { d = await loadSession(); } catch { return; }
+  if (!d || !d.stems || !d.stems.length) return;
+  S.busy = true; setButtons();
+  drop.querySelector("b").textContent = "前回の作業を読み込んでいます…";
+  S.base = d.base; S.tempo = d.tempo;
+  S.stems = d.stems;
+  for (const k of ["bpm", "div", "str", "align"]) if (d.settings && d.settings[k] != null) $(k).value = d.settings[k];
+  renderParts();
+  $("bar").classList.remove("hide"); $("hint").classList.remove("hide");
+  for (const st of S.stems) {
+    try { st.audio = await decode(st.file); } catch { st.audio = { data: new Float32Array(0), duration: 1, silent: true }; }
+    setProgress(st, 1); setStatus(st);
+    const el = part(st); if (el) el.querySelector("[data-sens]").value = st.sens || 0;
+  }
+  drawAll();
+  drop.querySelector("b").textContent = "別のステムを入れる";
+  S.busy = false; setButtons();
+}
+$("clear").onclick = async () => {
+  if (!confirm("読み込んだステムと採譜結果を消します。よろしいですか？")) return;
+  stop(); await clearSession(); location.reload();
+};
+restore();
