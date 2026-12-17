@@ -196,7 +196,8 @@
         return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%・源泉後</small>", vals, t, "pt", cut ? "-" + Math.round(cut).toLocaleString("ja-JP") : "—");
       }).join("") +
       "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>経費を払った人（立替）</td></tr>" +
-      D.payers.map(function (p) { var vals = h.cols.map(function (c) { return c.paid[p] || 0; }); return row(esc(p), vals, sum(vals, function (v) { return v; }), "payer"); }).join("");
+      // 立替は、このアーティストで実際に経費を払った人だけ出す（いなければ1人目＝ちゃんみつだけ）
+      D.payers.filter(function (p, i) { return i === 0 || h.cols.some(function (c) { return c.paid[p]; }); }).map(function (p) { var vals = h.cols.map(function (c) { return c.paid[p] || 0; }); return row(esc(p), vals, sum(vals, function (v) { return v; }), "payer"); }).join("");
     var empty = !h.tot.inc && !h.tot.exp;
     return "<div class='half'><div class='hh'><h2>" + S.year + "年 " + label + "</h2><span class='muted'>" + payMonth + "精算</span></div>" +
       (empty ? "<p class='muted empty'>この期間の記録はありません</p>" : "<div class='tbl'><table>" + th + body + "</table></div>") + "</div>";
