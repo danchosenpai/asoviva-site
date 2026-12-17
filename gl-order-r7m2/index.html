@@ -231,7 +231,8 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.acts .btn{flex:1 1 140px}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:6px 0 0}.bar i{display:block;height:100%;width:0;background:var(--grad);transition:width .2s}
 </style>
-<style>.fg [hidden]{display:none!important}.fg .chk{display:flex}.shipH h3{font-size:14px;margin:10px 0 6px}.shipH select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:4px;padding:0 10px;background:var(--card)}.chk{display:flex;gap:8px;align-items:center;font-size:13px}.chk input{width:auto;height:auto}
+<style>.banner .dfree{display:inline-block;margin:0 0 12px;padding:4px 10px;border:1px solid #f08a32;border-radius:999px;color:#f08a32;font-size:12px;font-weight:700;opacity:1}.tile .dtag{display:block;font-size:10px;font-weight:700;color:var(--red);margin-top:2px}
+.fg [hidden]{display:none!important}.fg .chk{display:flex}.shipH h3{font-size:14px;margin:10px 0 6px}.shipH select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:4px;padding:0 10px;background:var(--card)}.chk{display:flex;gap:8px;align-items:center;font-size:13px}.chk input{width:auto;height:auto}
 .fnote{font-size:12px;line-height:1.7;color:var(--sub);border-left:3px solid var(--red);padding:2px 0 2px 10px;margin:12px 0 0}
 .member{font-size:12px;color:var(--sub);margin:10px 0 0}.member a{color:var(--ink);font-weight:700}</style>
 <dialog id="dlg"><div class="dl" id="dlBody"></div></dialog>
@@ -292,7 +293,7 @@ const hasConsult=()=>cart.some(l=>ITEMS.find(x=>x.id===l.id)?.consult);
 const svg=id=>`<svg viewBox="0 0 48 48">${I[id]||'<rect x="10" y="10" width="28" height="28" rx="4"/>'}</svg>`;
 const icOf=id=>{const it=ITEMS.find(x=>x.id===id);return it?(it.ic||it.id):id};
 const ph=it=>`<div class="ph">${it.img?`<img src="${esc(it.img)}" alt="">`:svg(it.ic||it.id)}${it.badge?`<span class="badge">${it.badge}</span>`:""}</div>`;
-const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
+const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜</small><small class="dtag">デザイン費込み</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
 const cart=[];
 const days=it=>it.days||LEAD_DAYS;
 const lead=it=>{const d=+days(it);return d>=28&&d<=31?"約1ヶ月":d%30===0?`約${d/30}ヶ月`:d%7===0?`約${d/7}週間`:`約${d}日`};
@@ -301,14 +302,14 @@ const addD=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);r
 
 function home(cat){
   const list=ITEMS.filter(x=>!cat||x.cat===cat);
-  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはこちらで仕上げます。</p></div><div class="art">${["tapestry","scarf","tote","towel","acsta","opera"].map(i=>`<div>${svg(i)}</div>`).join("")}</div></section>`}
+  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div><div class="art">${["tapestry","scarf","tote","towel","acsta","opera"].map(i=>`<div>${svg(i)}</div>`).join("")}</div></section>`}
   ${cat?`<p class="crumb"><a href="#top">HOME</a> ／ ${esc(cat)}</p>`:""}
-  <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・価格は税別</span></div>
+  <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・デザイン費込み・税別</span></div>
   <div class="grid">${list.map(tile).join("")}</div>
   <section class="sec" id="category"><p class="sh">CATEGORY</p><ul class="cats">${cats.map(c=>`<li><a href="#cat-${encodeURIComponent(c)}">${c}</a></li>`).join("")}</ul></section>
   <section class="sec" id="guide"><p class="sh">ご注文の流れ</p><div class="steps">
     <div><b>01</b><h3>カートで注文を送る</h3><p>アイテムごとにイメージ画像・使いたいお写真・ご要望を添えてください。</p></div>
-    <div><b>02</b><h3>お見積もりとデザイン</h3><p>内容を確認してご連絡します。デザイン案をお送りし、修正を重ねて確定します。</p></div>
+    <div><b>02</b><h3>デザイン（費用込み）</h3><p>内容を確認してご連絡します。デザイン案をマイページにお送りし、修正を重ねて確定します。デザイン料は価格に含まれています。</p></div>
     <div><b>03</b><h3>製作・お届け</h3><p>確定後に製作に入ります。納期はアイテムにより異なるため、お早めにご相談ください。</p></div></div>
     <p class="fnote" style="font-size:13px">${FACTORY}</p>
     <div class="notice"><b>各アイテム${MIN}個から</b>${STEP}個単位で追加できます${volTxt()?`<br>${volTxt()}`:""}</div></section>`;
@@ -320,7 +321,7 @@ function detail(it){
     <div class="gal">${ph(it)}<div class="thumbs"><button aria-current="true" aria-label="画像1">${it.img?`<img src="${esc(it.img)}" alt="" style="width:100%;height:100%;object-fit:cover">`:svg(it.ic||it.id)}</button></div></div>
     <div class="info">
       <h1>${it.name}</h1>
-      <p class="pr" id="dPr"></p><p class="min">${it.consult?"数量・金額・納期は、メッセージでご相談のうえ決めます":`${MIN}個から・${STEP}個単位／税別・送料別`}</p>${it.consult||!volTxt()?"":`<p class="fnote" style="margin:6px 0 0">${volTxt()}</p>`}
+      <p class="pr" id="dPr"></p><p class="min">${it.consult?"数量・金額・納期は、メッセージでご相談のうえ決めます":`デザイン費込み／${MIN}個から・${STEP}個単位／税別・送料別`}</p>${it.consult||!volTxt()?"":`<p class="fnote" style="margin:6px 0 0">${volTxt()}</p>`}
       ${it.consult?`<div class="ld"><b>ご相談の流れ</b><span>カートに入れて送信 → メッセージでやりとり → 製作できる場合は金額をお伝えします → ご納得いただけたらご注文</span></div>`:`<div class="ld"><b>納期目安　デザイン確定から${lead(it)}</b><span>今日ご注文の場合のお届け目安：${md(addD(DESIGN_DAYS+days(it)))}ごろ</span></div>`}<p class="fnote">${FACTORY}</p>
       <p class="desc">${it.desc}</p>
       <table class="specs">${it.spec.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("")}${it.consult?"":`<tr><th>最小ロット</th><td>${MIN}個</td></tr><tr><th>納期目安</th><td>デザイン確定から${lead(it)}</td></tr>`}</table>
