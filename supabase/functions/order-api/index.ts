@@ -1,4 +1,4 @@
-// GOODS LIST 小ロット注文 ― 注文の受付・お客様マイページ・管理画面の窓口（1つの関数でまとめて受ける）
+// GOODS LIST Atelier（小ロット注文）― 注文の受付・お客様マイページ・管理画面の窓口（1つの関数でまとめて受ける）
 // 注文データ（asv_order_* など）は、このサーバー関数からしか読み書きできないようにする（RLSで一般公開の鍵からは遮断）。
 // 画像・添付は Supabase のファイル置き場（非公開バケット goods-orders）に保存し、データベースには情報だけを残す。
 // 納品から半年たった画像は保管庫（discord-log の vault）へ移り、1年で削除される（discord-log/tools/kv_backup.py）。
@@ -9,14 +9,15 @@ const TABLE = "kv_store_c6e4d527";
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const RESEND = Deno.env.get("RESEND_API_KEY") || "";
-const FROM = Deno.env.get("MAIL_FROM") || "GOODS LIST <no-reply@mail.goodslist.jp>";
+const BRAND = "GOODS LIST Atelier"; // サービス名（メール・画面の初期値はすべてここから）
+const FROM = Deno.env.get("MAIL_FROM") || `${BRAND} <no-reply@mail.goodslist.jp>`;
 const ADMINS = (Deno.env.get("ADMIN_EMAILS") || "info@asoviva.online,chan32@asoviva.online").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 const SITE = "https://asoviva.online";
 const MYPAGE = SITE + "/gl-order-r7m2/mypage/";
 const ORIGINS = [SITE, "https://www.asoviva.online"];
 // 管理画面から読み書きしてよいキー（すべて非公開）
 const ADMIN_KEYS = ["asv_order_", "asv_ofile_", "asv_opay_", "asv_opaid_", "asv_oproof_", "asv_oappr_", "asv_ocust_", "asv_omsg_"];
-const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, brand: "GOODS LIST", volStep: 50, volDisc: 10, consultFrom: 300 };
+const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, brand: BRAND, volStep: 50, volDisc: 10, consultFrom: 300 };
 const STAGES = ["注文受付", "入金確認", "デザイン確認中", "製作中", "発送済み"];
 const DAY = 86400000;
 const BUCKET = "goods-orders";
@@ -148,11 +149,11 @@ async function sendMail(to: string, subject: string, text: string) {
   const go = (from: string) => fetch((Deno.env.get("RESEND_URL") || "https://api.resend.com") + "/emails", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], subject, text }) });
   let r = await go(FROM);
   // 独自ドメインの認証が終わる前は、Resend の送信用アドレスで送る（Resend に登録したアドレス宛てだけ届く）
-  if (!r.ok) { console.error("mail", r.status, await r.text()); r = await go("GOODS LIST <onboarding@resend.dev>"); }
+  if (!r.ok) { console.error("mail", r.status, await r.text()); r = await go(`${BRAND} <onboarding@resend.dev>`); }
   if (!r.ok) console.error("mail fallback", r.status, await r.text());
   return r.ok;
 }
-const FOOT = "\n\n――――――――\nGOODS LIST 小ロットグッズ\nデザイン・製造サポート：ASOVIVA Group.\nこのメールは送信専用です。";
+const FOOT = `\n\n――――――――\n${BRAND}（デザイン込みの小ロットグッズ）\nデザイン・製造サポート：ASOVIVA Group.\nこのメールは送信専用です。`;
 
 /* ---------- 回数制限 ---------- */
 async function limit(key: string, max: number, windowMs: number) {
@@ -325,7 +326,7 @@ async function otpSend(b: any, ip: string) {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000, code = String(n).padStart(6, "0");
   sent.push(Date.now());
   await kvPut(k, { h: await sha(code + "|" + email), exp: Date.now() + 10 * 60000, tries: 0, sent });
-  const ok = await sendMail(email, `ログインコード：${code}`, `GOODS LIST マイページのログインコードです。\n\n　${code}\n\n10分以内に、ログイン画面に入力してください。\nお心当たりがない場合は、このメールを破棄してください。${FOOT}`);
+  const ok = await sendMail(email, `ログインコード：${code}`, `${BRAND} マイページのログインコードです。\n\n　${code}\n\n10分以内に、ログイン画面に入力してください。\nお心当たりがない場合は、このメールを破棄してください。${FOOT}`);
   if (!ok) fail(502, "メールを送れませんでした。時間をおいてお試しください");
   return { ok: true };
 }
@@ -355,7 +356,7 @@ async function postMsg(order: string, from: "c" | "a", text: string, o?: any) {
   try {
     if (from === "c" && ADMINS[0]) await sendMail(ADMINS[0], `メッセージ：${o?.no}（${o?.customer?.name || ""}）`, `${o?.no} のお客様からメッセージが届きました。\n\n${t}\n\n管理画面：${SITE}/ledger-q7v2k9/order/`);
     const email = normEmail(o?.customer?.email);
-    if (from === "a" && email) await sendMail(email, `【${o?.brand || "GOODS LIST"}】メッセージが届いています（${o?.no}）`, `${o?.customer?.name || ""} 様\n\nご注文（${o?.no}）について、メッセージをお送りしました。\n\n${t}\n\nお返事はマイページのメッセージからお送りください。\n${MYPAGE}${FOOT}`);
+    if (from === "a" && email) await sendMail(email, `【${o?.brand || BRAND}】メッセージが届いています（${o?.no}）`, `${o?.customer?.name || ""} 様\n\nご注文（${o?.no}）について、メッセージをお送りしました。\n\n${t}\n\nお返事はマイページのメッセージからお送りください。\n${MYPAGE}${FOOT}`);
   } catch (e) { console.error(e); }
   return rec.m;
 }
@@ -443,7 +444,7 @@ async function notify(b: any) {
   if (view.track && view.track.no) body += `\n\n発送しました。\n配送会社：${view.track.carrier || "—"}\nお問い合わせ番号：${view.track.no}`;
   if (str(b.message, 2000)) body += "\n\n" + str(b.message, 2000);
   body += `\n\n■マイページ\n${MYPAGE}${FOOT}`;
-  const ok = await sendMail(email, `【${o.brand || "GOODS LIST"}】ご注文の状況のお知らせ（${o.no}）`, body);
+  const ok = await sendMail(email, `【${o.brand || BRAND}】ご注文の状況のお知らせ（${o.no}）`, body);
   if (!ok) fail(502, "メールを送れませんでした");
   return { ok: true, to: email };
 }

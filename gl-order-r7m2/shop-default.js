@@ -1,9 +1,9 @@
-/* GOODS LIST 小ロット注文 ― 初期データ
+/* GOODS LIST Atelier（小ロット注文） ― 初期データ
    仕様（v）は [名前, 原価の増減, 価格の増減]。価格の増減は手数料の計算のあとにそのまま足す（例：両面印刷は1個+50円）
    consult: true の商品はオーダー相談（金額はメッセージで相談してから管理画面で確定）
    管理画面（総合管理 →「小ロット注文」）で保存すると、Supabase のキー asv_shop の内容が優先される */
 window.SHOP_DEFAULT = {
-  settings: { brand: "GOODS LIST", mail: "info@goodslist.jp", margin: 800, min: 50, step: 10, designDays: 7, leadDays: 30, shipping: 1200, stripe: false, feeRate: 3.6, volStep: 50, volDisc: 10, consultFrom: 300 },
+  settings: { brand: "GOODS LIST Atelier", mail: "info@goodslist.jp", margin: 800, min: 50, step: 10, designDays: 7, leadDays: 30, shipping: 1200, stripe: false, feeRate: 3.6, volStep: 50, volDisc: 10, consultFrom: 300 },
   items: [
     { id: "tapestry", ic: "tapestry", name: "タペストリー", cost: 1100, cat: "会グッズ", badge: "人気", v: [["B2（515×728mm）", 0], ["B3（364×515mm）", -300], ["A3（297×420mm）", -400]],
       desc: "お部屋やイベント会場に飾れる、存在感のあるタペストリー。\nお写真やロゴを大きく使ったデザインに向いています。", spec: [["素材", "スエード調ポリエステル"], ["印刷", "フルカラー（片面）"], ["付属", "上下の棒・吊り紐"]] },

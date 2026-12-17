@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<title>マイページ｜GOODS LIST 小ロットグッズ</title>
+<title>マイページ｜GOODS LIST Atelier</title>
 <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +21,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .wrap{max-width:760px;margin:0 auto;padding:0 20px}
 .hd{display:flex;align-items:center;justify-content:space-between;padding:22px 0 18px;border-bottom:1.5px solid var(--ink)}
 .logo{text-decoration:none;font:900 22px/1 "Inter",sans-serif;letter-spacing:.16em}
+.logo .at{font-weight:400;color:var(--sub);letter-spacing:.2em}
 .hd nav{display:flex;gap:14px;font-size:13px;font-weight:700;white-space:nowrap}
 @media(max-width:480px){.logo{font-size:17px;letter-spacing:.12em}.hd nav{gap:12px;font-size:12px}}
 .hd nav a,.hd nav button{background:none;border:0;padding:0;text-decoration:none}
@@ -110,7 +111,7 @@ dialog button{display:block;margin:10px auto 0;background:#fff;border:0;border-r
 <body>
 <div class="wrap">
   <header class="hd">
-    <a class="logo" href="../">GOODS LIST</a>
+    <a class="logo" href="../">GOODS LIST <span class="at">Atelier</span></a>
     <nav id="nav"><a href="../">注文する</a></nav>
   </header>
   <main id="app"><p class="boot">読み込み中…</p></main>
@@ -252,7 +253,7 @@ function card(o,i){
   h+=`<div class="of"><button class="btn ghost sm" data-re="${i}">同じ内容でもう一度注文</button></div></article>`;
   return h;
 }
-const chatHtml=m=>m.length?m.map(x=>`<div class="${x.f==="a"?"a":"c"}">${esc(x.t)}<small>${x.f==="a"?"GOODS LIST":"あなた"}　${day(x.at)} ${new Date(x.at).toTimeString().slice(0,5)}</small></div>`).join(""):`<p class="note" style="margin:0">まだメッセージはありません</p>`;
+const chatHtml=m=>m.length?m.map(x=>`<div class="${x.f==="a"?"a":"c"}">${esc(x.t)}<small>${x.f==="a"?"GOODS LIST Atelier":"あなた"}　${day(x.at)} ${new Date(x.at).toTimeString().slice(0,5)}</small></div>`).join(""):`<p class="note" style="margin:0">まだメッセージはありません</p>`;
 function drawChat(el,m){el.innerHTML=chatHtml(m);el.scrollTop=el.scrollHeight}
 // デザイン案の画像は表示されたときに読み込む
 const seen=new Set();

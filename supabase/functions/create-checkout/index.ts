@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
     f.set("metadata[order]", order);
     f.set("metadata[no]", String(o.no || ""));
     f.set("payment_intent_data[metadata][order]", order);
-    f.set("payment_intent_data[description]", `${o.brand || "GOODS LIST"} 小ロットグッズ ${o.no || ""}`);
+    f.set("payment_intent_data[description]", `${o.brand || "GOODS LIST Atelier"} 小ロットグッズ ${o.no || ""}`);
     f.set("success_url", `${back}?paid=${encodeURIComponent(o.no || "")}`);
     f.set("cancel_url", `${back}?unpaid=${encodeURIComponent(order)}`);
     f.set("expires_at", String(Math.floor(Date.now() / 1000) + 23 * 3600));

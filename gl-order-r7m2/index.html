@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>小ロットグッズ注文</title>
+<title>GOODS LIST Atelier｜デザイン込みの小ロットグッズ</title>
 <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,6 +34,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .cartbtn b:empty,.cartbtn b[data-n="0"]{display:none}
 .hd{text-align:center;padding:44px 0 26px}
 .logo{display:inline-block;text-decoration:none;font:900 clamp(30px,6vw,46px)/1 "Inter",sans-serif;letter-spacing:.18em;padding-left:.18em}
+.logo .at{display:block;font:400 clamp(15px,2.6vw,20px)/1 "Inter",sans-serif;letter-spacing:.42em;padding-left:.42em;margin-top:10px;color:var(--sub)}
 .logo small{display:block;font:500 11px/1 "Inter",sans-serif;letter-spacing:.2em;color:var(--sub);margin-top:14px}.logo small b{font-weight:800;color:var(--ink)}
 nav ul{display:flex;justify-content:center;flex-wrap:wrap;list-style:none;margin:30px 0 0;padding:0}
 nav li{border-left:1px solid var(--ink);padding:0 18px;line-height:1.2;margin:6px 0}
@@ -44,7 +45,7 @@ nav a:hover{opacity:.6}
 </style>
 <button class="cartbtn" id="openCart" aria-label="カートを開く"><svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.4 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L21 8H7"/><circle cx="10" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/></svg><b id="badge" data-n="0">0</b></button>
 <header class="hd wrap">
-  <a class="logo" href="#top" id="brand">GOODS LIST</a>
+  <a class="logo" href="#top" id="brand">GOODS LIST<span class="at">Atelier</span></a>
   <nav><ul><li><a href="#top">HOME</a></li><li><a href="#all">ALL ITEM</a></li><li><a href="#category">CATEGORY</a></li><li><a href="#guide">ご注文の流れ</a></li><li><a href="mypage/" id="myLink">マイページ</a></li></ul></nav>
 </header>
 
@@ -129,7 +130,7 @@ footer{margin-top:70px;border-top:1px solid var(--line);padding:24px 0 40px;text
 footer p{margin:4px 0}
 </style>
 
-<footer><p>招待された方専用のページです　<a href="law.html">特定商取引法に基づく表記</a></p><p>© GOODS LIST　supported by ASOVIVA Group.</p></footer>
+<footer><p>招待された方専用のページです　<a href="law.html">特定商取引法に基づく表記</a></p><p>© GOODS LIST Atelier　supported by ASOVIVA Group.</p></footer>
 <div class="toast" id="toast"><span id="toastT">カートに追加しました</span><button id="toastB">カートを見る</button></div>
 
 <style>
@@ -240,7 +241,7 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 
 <script src="/ledger-q7v2k9/config.js?v=24"></script>
 <script src="/lib/aiview/aiview.js?v=1"></script>
-<script src="shop-default.js?v=10"></script>
+<script src="shop-default.js?v=11"></script>
 <script>
 {
 /* 商品・価格・納期は、総合管理の「小ロット注文」で編集します（Supabase のキー asv_shop） */
@@ -361,7 +362,7 @@ function route(){
   const it=h.startsWith("item-")&&ITEMS.find(x=>x.id===h.slice(5));
   if(it){$("view").innerHTML=detail(it);bindDetail(it);scrollTo(0,0);document.title=it.name+" | "+BRAND;return}
   const cat=h.startsWith("cat-")?h.slice(4):"";
-  $("view").innerHTML=home(cats.includes(cat)?cat:"");document.title="小ロットグッズ注文";
+  $("view").innerHTML=home(cats.includes(cat)?cat:"");document.title="GOODS LIST Atelier｜デザイン込みの小ロットグッズ";
   if(["all","category","guide"].includes(h))$(h)?.scrollIntoView();else scrollTo(0,0);
 }
 addEventListener("hashchange",route);
