@@ -206,7 +206,7 @@
         if (a.settle === "monthly") { t = sum(vals, function (v) { return v; }); cut = sum(gross, function (v, i) { return whOn(p, yms[i]) ? whOf(v) : 0; }); }
         else if (whOn(p, yms[yms.length - 1])) { t = afterWh(gt); cut = whOf(gt); }
         else { t = gt; cut = 0; }
-        return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%・源泉後</small>", vals, t, "pt", cut ? "-" + Math.round(cut).toLocaleString("ja-JP") : "—");
+        return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%・" + (p.whFrom ? (+p.whFrom.slice(0, 4)) + "年" + (+p.whFrom.slice(5)) + "月から源泉後" : "源泉後") + "</small>", vals, t, "pt", cut ? "-" + Math.round(cut).toLocaleString("ja-JP") : "—");
       }).join("") +
       "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>経費を払った人（立替）</td></tr>" +
       // 立替は、このアーティストで実際に経費を払った人だけ出す（いなければ1人目＝ちゃんみつだけ）
