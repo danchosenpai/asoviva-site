@@ -15,13 +15,15 @@ const COLOR = (k) => getComputedStyle(document.documentElement).getPropertyValue
 const drop = $("drop");
 drop.addEventListener("click", () => $("file").click());
 drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
-$("file").addEventListener("change", (e) => start([...e.target.files]));
+// 同じファイルを選び直しても反応するよう、読み取ったら選択を空にする
+$("file").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; start(f); });
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); start([...e.dataTransfer.files]); });
 
 async function start(files) {
-  if (S.busy || !files.length) return;
+  if (!files.length) return;
+  if (S.busy) { drop.querySelector("b").textContent = "いまの曲を処理中です。終わってから入れてください"; return; }
   stop();
   S.busy = true; setButtons();
   drop.querySelector("b").textContent = "読み込んでいます…";
