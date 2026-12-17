@@ -18,6 +18,8 @@
   function yen(n) { n = Math.round(n || 0); return (n < 0 ? "-¥" : "¥") + Math.abs(n).toLocaleString("ja-JP"); }
   function num(n) { n = Math.round(n || 0); return n === 0 ? "<span class='z'>0</span>" : (n < 0 ? "<span class='neg'>-" + Math.abs(n).toLocaleString("ja-JP") + "</span>" : n.toLocaleString("ja-JP")); }
   function sum(a, f) { return a.reduce(function (x, y) { return x + f(y); }, 0); }
+  function whOf(x) { return x > 0 ? Math.round(x * D.wh) : 0; }
+  function afterWh(x) { return x - whOf(x); }
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function nowYm() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
   function toast(m) { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2400); }
@@ -132,7 +134,7 @@
       "<div class='hl'><p>収支（収益−経費）</p><b class='" + (yInc - yExp < 0 ? "neg" : "") + "'>" + yen(yInc - yExp) + "</b></div></div>" +
       "<div class='ratio'>" + a.parties.map(function (p) { return "<span><b>" + esc(p.name) + "</b>" + esc(p.role) + "<i>" + Math.round(p.rate * 1000) / 10 + "%</i></span>"; }).join("") + "</div>" +
       payBlock(a) + halfTable(a, h1, "1–6月", "6月") + halfTable(a, h2, "7–12月", "12月") + soldTable(a) +
-      "<p class='note'>各取り分＝その月の（収益−経費）×比率。マイナスは、まだ経費を回収できていない分です。源泉徴収は個人（源泉ありの人）の半期の取り分がプラスのときだけ、" + Math.round(D.wh * 10000) / 100 + "%で目安を出しています。</p></section>";
+      "<p class='note'>各取り分＝その月の（収益−経費）×比率。マイナスは、まだ経費を回収できていない分です。源泉ありの人は、取り分がプラスのときに" + Math.round(D.wh * 10000) / 100 + "%の源泉徴収を引いた金額（源泉後）を出しています。引いた額は右端の「源泉徴収」に出ます。</p></section>";
     app.innerHTML = html;
   }
   /* 支払い（精算）：月ごと（月末締め）か半期ごとに、支払い先への金額と支払い済みかを出す */
@@ -146,7 +148,7 @@
     var paid = (D.paid || {})[a.id] || {}, nowKey = nowYm();
     var rows = periods(a).map(function (pd) {
       var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; });
-      var amts = payees.map(function (p) { return Math.round(net * p.rate); });
+      var amts = payees.map(function (p) { var x = Math.round(net * p.rate); return p.wh ? afterWh(x) : x; });
       if (!amts.some(function (x) { return x; })) return "";
       var lastYm = S.year + "-" + pad(pd.ms[pd.ms.length - 1]), open = lastYm >= nowKey, st = paid[pd.key];
       var status = st ? "<span class='paid'>支払い済み " + esc(st.at || "") + "</span><button type='button' class='ghost sm' data-a='unpay' data-k='" + pd.key + "'>取り消す</button>"
@@ -154,7 +156,7 @@
       return "<tr class='" + (st ? "done" : "") + "'><th>" + pd.label + "</th>" + amts.map(function (x) { return "<td>" + num(x) + "</td>"; }).join("") + "<td class='st'>" + status + "</td></tr>";
     }).join("");
     if (!rows) return "";
-    var unpaid = periods(a).filter(function (pd) { return !paid[pd.key]; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + payees.reduce(function (u, p) { return u + Math.max(0, Math.round(net * p.rate)); }, 0); }, 0);
+    var unpaid = periods(a).filter(function (pd) { return !paid[pd.key]; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + payees.reduce(function (u, p) { var x = Math.max(0, Math.round(net * p.rate)); return u + (p.wh ? afterWh(x) : x); }, 0); }, 0);
     return "<div class='half'><div class='hh'><h2>" + S.year + "年の支払い（" + (a.settle === "monthly" ? "月末締め" : "半期ごと") + "）</h2><span class='muted'>未払いの合計 " + yen(unpaid) + "</span></div>" +
       "<div class='tbl'><table class='pay'><tr><th></th>" + payees.map(function (p) { return "<th>" + esc(p.name) + "</th>"; }).join("") + "<th></th></tr>" + rows + "</table></div></div>";
   }
@@ -184,9 +186,13 @@
       crow("経費", "exp", h.cols.map(function (c) { return -c.exp; }), -h.tot.exp) +
       "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>取り分</td></tr>" +
       a.parties.map(function (p) {
-        var vals = h.cols.map(function (c) { return c.net * p.rate; }), t = h.tot.net * p.rate;
-        var wh = p.wh ? (t > 0 ? "-" + Math.round(t * D.wh).toLocaleString("ja-JP") : "—") : "";
-        return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%</small>", vals, t, "pt", wh);
+        var gross = h.cols.map(function (c) { return c.net * p.rate; }), gt = h.tot.net * p.rate;
+        if (!p.wh) return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%</small>", gross, gt, "pt", "");
+        // 源泉ありの人は、源泉徴収を引いたあとの金額を出す（月末締めは月ごと、半期ごとは半期の合計で引く）
+        var vals = gross.map(afterWh), t, cut;
+        if (a.settle === "monthly") { t = sum(vals, function (v) { return v; }); cut = sum(gross, function (v) { return whOf(v); }); }
+        else { t = afterWh(gt); cut = whOf(gt); }
+        return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%・源泉後</small>", vals, t, "pt", cut ? "-" + Math.round(cut).toLocaleString("ja-JP") : "—");
       }).join("") +
       "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>経費を払った人（立替）</td></tr>" +
       D.payers.map(function (p) { var vals = h.cols.map(function (c) { return c.paid[p] || 0; }); return row(esc(p), vals, sum(vals, function (v) { return v; }), "payer"); }).join("");
