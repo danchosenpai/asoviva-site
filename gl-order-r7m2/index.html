@@ -202,12 +202,12 @@ footer p{margin:4px 0}
         <label class="full sn chk" id="saveRow" hidden><input type="checkbox" id="saveShip" checked> このお届け先を会員情報に保存する（次回から選ぶだけになります）</label>
         <div><label for="due">お受け取り希望日</label><input type="date" id="due"></div>
         <p class="dm full" id="dueMsg"></p>
-        <div class="full"><label for="use">用途</label><input type="text" id="use" placeholder="例：お茶会のお土産、会のスカーフ"></div>
+        <div class="full"><label for="use">用途</label><input type="text" id="use" placeholder="例：お茶会・イベントのお土産、ファンクラブの記念品"></div>
         <div class="full"><label for="memo">全体のご要望</label><textarea id="memo" placeholder="イメージカラー、雰囲気、入れたい文字など"></textarea></div>
       </form>
       <p class="fnote" id="factoryNote"></p>
       <p class="member" id="member"></p>
-      <p class="warn">お写真をお使いになる場合は、劇団の規定で使用できるものかを事前にご確認ください。</p>
+      <p class="warn">お写真やロゴをお使いになる場合は、所属先の規定で使用できるものかを事前にご確認ください。</p>
     </div>
   </div>
   <div class="df">
@@ -238,7 +238,7 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 
 <script src="/ledger-q7v2k9/config.js?v=24"></script>
 <script src="/lib/aiview/aiview.js?v=1"></script>
-<script src="shop-default.js?v=8"></script>
+<script src="shop-default.js?v=9"></script>
 <script>
 {
 /* 商品・価格・納期は、総合管理の「小ロット注文」で編集します（Supabase のキー asv_shop） */
@@ -301,7 +301,7 @@ const addD=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);r
 
 function home(cat){
   const list=ITEMS.filter(x=>!cat||x.cat===cat);
-  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>お茶会・会グッズを、<br><span>50個から。</span></h2><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはこちらで仕上げます。</p></div><div class="art">${["tapestry","scarf","tote","towel","acsta","opera"].map(i=>`<div>${svg(i)}</div>`).join("")}</div></section>`}
+  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはこちらで仕上げます。</p></div><div class="art">${["tapestry","scarf","tote","towel","acsta","opera"].map(i=>`<div>${svg(i)}</div>`).join("")}</div></section>`}
   ${cat?`<p class="crumb"><a href="#top">HOME</a> ／ ${esc(cat)}</p>`:""}
   <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・価格は税別</span></div>
   <div class="grid">${list.map(tile).join("")}</div>
