@@ -1,5 +1,7 @@
 // GOODS LIST 小ロット注文 ― 注文の受付・お客様マイページ・管理画面の窓口（1つの関数でまとめて受ける）
 // 注文データ（asv_order_* など）は、このサーバー関数からしか読み書きできないようにする（RLSで一般公開の鍵からは遮断）。
+// 画像・添付は Supabase のファイル置き場（非公開バケット goods-orders）に保存し、データベースには情報だけを残す。
+// 納品から半年たった画像は保管庫（discord-log の vault）へ移り、1年で削除される（discord-log/tools/kv_backup.py）。
 // 必要な秘密の値：RESEND_API_KEY（メール送信）。任意：MAIL_FROM、ADMIN_EMAILS（カンマ区切り）
 // SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY は自動で入る。
 
@@ -13,10 +15,13 @@ const SITE = "https://asoviva.online";
 const MYPAGE = SITE + "/gl-order-r7m2/mypage/";
 const ORIGINS = [SITE, "https://www.asoviva.online"];
 // 管理画面から読み書きしてよいキー（すべて非公開）
-const ADMIN_KEYS = ["asv_order_", "asv_ofile_", "asv_opay_", "asv_opaid_", "asv_oproof_", "asv_oappr_", "asv_ocust_"];
+const ADMIN_KEYS = ["asv_order_", "asv_ofile_", "asv_opay_", "asv_opaid_", "asv_oproof_", "asv_oappr_", "asv_ocust_", "asv_omsg_"];
 const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, brand: "GOODS LIST" };
 const STAGES = ["注文受付", "入金確認", "デザイン確認中", "製作中", "発送済み"];
 const DAY = 86400000;
+const BUCKET = "goods-orders";
+const MB = 1024 * 1024;
+const IMG_MAX = 25 * MB, FILE_MAX = 10 * MB; // 写真は注文ページで縮小される。写真以外（AI・PDFなど）は10MBまで
 
 /* ---------- 小道具 ---------- */
 function cors(origin: string | null) {
@@ -46,6 +51,60 @@ async function kvDel(key: string) {
   if (!r.ok) throw new Error("db delete " + r.status);
 }
 
+/* ---------- ファイル置き場（非公開） ---------- */
+const ST = `${SB}/storage/v1`;
+let bucketP: Promise<void> | null = null;
+const ensureBucket = () => (bucketP ||= fetch(`${ST}/bucket`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false, file_size_limit: 50 * MB }) }).then(() => {}).catch(() => { bucketP = null; }));
+const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+const safeName = (n: string) => (n.normalize("NFKC").replace(/[^\w.\-]+/g, "_").replace(/_+/g, "_").slice(-60) || "file");
+async function signUpload(path: string) {
+  await ensureBucket();
+  const r = await fetch(`${ST}/object/upload/sign/${BUCKET}/${enc(path)}`, { method: "POST", headers: H });
+  if (!r.ok) throw new Error("sign upload " + r.status + " " + (await r.text()));
+  const j = await r.json();
+  return ST + j.url;
+}
+async function signGet(path: string, sec = 600) {
+  const r = await fetch(`${ST}/object/sign/${BUCKET}/${enc(path)}`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: sec }) });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return ST + (j.signedURL || j.signedUrl);
+}
+async function putObject(path: string, bytes: Uint8Array, type: string) {
+  await ensureBucket();
+  const r = await fetch(`${ST}/object/${BUCKET}/${enc(path)}`, { method: "POST", headers: { ...H, "Content-Type": type || "application/octet-stream", "x-upsert": "true" }, body: bytes as unknown as BodyInit });
+  if (!r.ok) throw new Error("put object " + r.status + " " + (await r.text()));
+}
+async function objectSize(path: string) {
+  const i = path.lastIndexOf("/");
+  const r = await fetch(`${ST}/object/list/${BUCKET}`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ prefix: path.slice(0, i + 1), search: path.slice(i + 1), limit: 5 }) });
+  if (!r.ok) return -1;
+  const a = await r.json();
+  const o = (a || []).find((x: any) => x.name === path.slice(i + 1));
+  return o ? +(o.metadata?.size ?? 0) : -1;
+}
+function fromDataUrl(d: string) {
+  const m = d.match(/^data:([\w.+\-\/]*);base64,(.*)$/s);
+  if (!m) return null;
+  return { type: m[1] || "application/octet-stream", bytes: Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)) };
+}
+// 画像のデータを含む値は、中身をファイル置き場へ入れて、データベースには情報（と縮小版）だけを残す
+async function storeHeavy(key: string, v: any) {
+  if (!v || typeof v.data !== "string") return v;
+  const d = fromDataUrl(v.data);
+  if (!d) return v;
+  const sfx = (key.match(/^asv_o(?:file|proof)_([0-9]{12}_[A-Z0-9]{4})/) || [])[1] || "misc";
+  const path = `${sfx}/${key}`;
+  await putObject(path, d.bytes, v.type || d.type);
+  const { data: _drop, ...rest } = v;
+  return { ...rest, type: v.type || d.type, path, size: d.bytes.length };
+}
+// 読むとき：ファイル置き場にあるものは期限付きリンクを付ける
+async function withUrl(v: any) {
+  if (v && v.path && !v.archived && !v.data) return { ...v, url: await signGet(v.path) };
+  return v;
+}
+
 const te = new TextEncoder();
 const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const fromB64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -67,6 +126,21 @@ const normEmail = (e: unknown) => {
 };
 const str = (v: unknown, n: number) => String(v == null ? "" : v).trim().slice(0, n);
 const yen = (n: number) => "¥" + Math.round(n || 0).toLocaleString("ja-JP");
+
+// 商品データ：管理画面で保存したもの（asv_shop）。まだ保存していなければ、注文ページと同じ初期データ（shop-default.js）を使う
+let defShop: any = null;
+async function loadShop() {
+  const v = await kvGet("asv_shop");
+  if (v && Array.isArray(v.items) && v.items.length) return v;
+  if (!defShop) {
+    const url = Deno.env.get("SHOP_DEFAULT_URL") || "https://asoviva.online/gl-order-r7m2/shop-default.js";
+    const code = await (await fetch(url + "?t=" + Math.floor(Date.now() / 600000))).text();
+    const w: any = {};
+    new Function("window", code)(w);
+    defShop = w.SHOP_DEFAULT || null;
+  }
+  return defShop;
+}
 
 /* ---------- メール ---------- */
 async function sendMail(to: string, subject: string, text: string) {
@@ -105,7 +179,8 @@ const NOTICE = "※製造は日本の自社工場と中国の提携工場で行�
 function priceOf(it: any, vi: number, st: any) {
   const base = (+it.cost || 0) + (vi >= 0 ? +it.v[vi][1] || 0 : 0) + (+st.margin || 0);
   const fee = Math.min(20, Math.max(0, +st.feeRate || 0));
-  return fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base;
+  const add = vi >= 0 ? Math.round(+it.v[vi][2] || 0) : 0; // 価格にそのまま足す分（例：両面印刷 +50円）
+  return (fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base) + add;
 }
 function leadOf(it: any, st: any) {
   const d = +(it.days || st.leadDays || 30);
@@ -124,7 +199,7 @@ function stageOf(status: string, paid: boolean) {
 }
 async function customerView(rows: { key: string; value: any }[]) {
   if (!rows.length) return [];
-  const [meta, shop, paid, pay, appr] = await Promise.all([kvGet("asv_order_meta"), kvGet("asv_shop"), kvList("asv_opaid_"), kvList("asv_opay_"), kvList("asv_oappr_")]);
+  const [meta, shop, paid, pay, appr] = await Promise.all([kvGet("asv_order_meta"), loadShop(), kvList("asv_opaid_"), kvList("asv_opay_"), kvList("asv_oappr_")]);
   const m = meta || {}, stripe = !!(shop?.settings?.stripe);
   const by = (a: { key: string; value: any }[], n: number) => Object.fromEntries(a.map((x) => [x.key.slice(n), x.value]));
   const PD = by(paid, 10), PY = by(pay, 9), AP = by(appr, 10);
@@ -135,12 +210,13 @@ async function customerView(rows: { key: string; value: any }[]) {
     return {
       id: k, no: v.no, at: v.at, brand: v.brand, total: v.total, ship: v.ship || 0, tax: v.tax || 0,
       name: v.customer?.name || "", due: v.customer?.due || "", dest: v.customer?.ship || null,
-      items: (v.items || []).map((i: any) => ({ id: i.id, name: i.name, variant: i.variant, qty: i.qty, unit: i.unit, lead: i.lead, note: i.note, nfiles: (i.files || []).length })),
+      items: (v.items || []).map((i: any) => ({ id: i.id, name: i.name, variant: i.variant, qty: i.qty, unit: i.unit, lead: i.lead, note: i.note, nfiles: (i.files || []).length, consult: !!i.consult })),
       stage: stageOf(status, isPaid), canceled: status === "キャンセル", done: status === "完了",
       pay: isPaid ? { state: "paid", amount: PD[sfx].amount } : py.waiting ? { state: "waiting" } : py.failed ? { state: "failed" } : { state: stripe ? "due" : "none" },
       track: (m.track || {})[k] || null,
       proof: proof && proof.files && proof.files.length ? { v: proof.v, note: proof.note || "", at: proof.at, files: proof.files.map((f: any) => ({ key: f.key, name: f.name, type: f.type })) } : null,
       approval: AP[sfx] && proof && AP[sfx].v === proof.v ? AP[sfx] : null,
+      consult: v.consult ? { state: v.consult.state } : null,
     };
   });
 }
@@ -158,7 +234,7 @@ async function submit(b: any, ip: string) {
   if (!str(c.name, 200)) fail(400, "お名前を入力してください");
   if (!email) fail(400, "メールアドレスを正しく入力してください");
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 30) fail(400, "アイテムを選んでください");
-  const shop = await kvGet("asv_shop"), st = { ...DEF, ...(shop?.settings || {}) }, all: any[] = shop?.items || [];
+  const shop = await loadShop(), st = { ...DEF, ...(shop?.settings || {}) }, all: any[] = shop?.items || [];
   if (!all.length) fail(503, "ただいま注文を受け付けできません");
   const now = new Date(Date.now() + 9 * 3600000); // 日本時間で番号を作る
   const p2 = (n: number) => String(n).padStart(2, "0");
@@ -172,40 +248,64 @@ async function submit(b: any, ip: string) {
     const vi = it.v ? it.v.findIndex((v: any) => v[0] === li.variant) : -1;
     if (it.v && vi < 0) fail(409, `「${it.name}」の仕様が変更されています。ページを読み込み直してください`);
     const qty = Math.floor(+li.qty);
-    if (!(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) fail(400, "数量が正しくありません");
-    const unit = priceOf(it, vi, st);
+    if (it.consult ? !(qty >= 1 && qty <= 100000) : !(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) fail(400, "数量が正しくありません");
+    const unit = it.consult ? 0 : priceOf(it, vi, st);
     total += unit * qty;
-    const files = (Array.isArray(li.files) ? li.files : []).slice(0, 20).map((f: any) => ({ key: `asv_ofile_${sfx}_${++nf}`, name: str(f.name, 120) || "file", type: str(f.type, 100) }));
+    const files = (Array.isArray(li.files) ? li.files : []).slice(0, 20).map((f: any) => {
+      const type = str(f.type, 100), size = Math.floor(+f.size || 0), img = /^image\/(jpeg|png|webp|gif)$/.test(type);
+      if (size > (img ? IMG_MAX : FILE_MAX)) fail(413, `「${str(f.name, 60)}」は大きすぎます（写真以外のデータは10MBまで）`);
+      const n = ++nf, name = str(f.name, 120) || "file";
+      return { key: `asv_ofile_${sfx}_${n}`, name, type, path: `${sfx}/f${n}_${safeName(name)}` };
+    });
     if (nf > 40) fail(400, "添付が多すぎます（40点まで）");
-    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: leadOf(it, st), qty, unit, note: str(li.note, 2000), files };
+    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: it.consult ? "ご相談" : leadOf(it, st), qty, unit, note: str(li.note, 2000), files, ...(it.consult ? { consult: true } : {}) };
   });
+  const consult = items.some((i: any) => i.consult);
   const fee = Math.max(0, Math.floor(+st.shipping || 0)), tax = Math.floor((total + fee) * 0.1);
   const ship = shipOf(b.ship);
   const cust = { name: str(c.name, 200), email, ship, kumi: str(c.kumi, 50), contact: str(c.contact, 300), due: str(c.due, 20), use: str(c.use, 500), memo: str(c.memo, 4000) };
-  const lines = items.map((i: any) => `・${i.name}${i.variant ? "（" + i.variant + "）" : ""}　${i.qty}個 × ${yen(i.unit)} = ${yen(i.unit * i.qty)}\n　納期目安：${i.lead}\n　添付：${i.files.length}点${i.note ? "\n　ご要望：" + i.note : ""}`);
-  const summary = [`【${st.brand} 小ロットグッズ ご注文】`, "", `受付番号：${no}`, `お名前：${cust.name}`, `組：${cust.kumi || "—"}`, `メール：${email}`, `そのほかのご連絡先：${cust.contact || "—"}`, `お受け取り希望日：${cust.due || "未定"}`, "", "■お届け先", shipText(ship), `用途：${cust.use || "—"}`, "", "■ご注文アイテム", ...lines, "", `小計：${yen(total)}`, ...(fee ? [`送料：${yen(fee)}`] : []), `消費税：${yen(tax)}`, `合計：${yen(total + fee + tax)}（税込）`, "", "■全体のご要望", cust.memo || "—"].join("\n");
-  await kvPut(oid, { no, at: new Date().toISOString(), brand: st.brand, customer: cust, items, total, ship: fee, tax, summary, v: 2 });
+  const lines = items.map((i: any) => `・${i.name}${i.variant ? "（" + i.variant + "）" : ""}　${i.qty}個 × ${i.consult ? "お見積もり" : yen(i.unit) + " = " + yen(i.unit * i.qty)}\n　納期目安：${i.lead}\n　添付：${i.files.length}点${i.note ? "\n　ご要望：" + i.note : ""}`);
+  const summary = [`【${st.brand} 小ロットグッズ ご注文】`, "", `受付番号：${no}`, `お名前：${cust.name}`, `組：${cust.kumi || "—"}`, `メール：${email}`, `そのほかのご連絡先：${cust.contact || "—"}`, `お受け取り希望日：${cust.due || "未定"}`, "", "■お届け先", shipText(ship), `用途：${cust.use || "—"}`, "", "■ご注文アイテム", ...lines, "", ...(consult ? ["※オーダー相談を含むため、金額はお見積もりのあとに確定します"] : []), `小計：${yen(total)}`, ...(fee ? [`送料：${yen(fee)}`] : []), `消費税：${yen(tax)}`, `合計：${yen(total + fee + tax)}（税込）`, "", "■全体のご要望", cust.memo || "—"].join("\n");
+  await kvPut(oid, { no, at: new Date().toISOString(), brand: st.brand, customer: cust, items, total, ship: fee, tax, summary, v: 2, ...(consult ? { consult: { state: "asking" } } : {}) });
   // 会員なら発送先を保存（チェックがあるとき）
   if (b.saveShip) { const t = await unsign(b.token); if (t && t.k === "s" && t.e === email) await addAddress(email, ship).catch((e) => console.error(e)); }
   const ticket = await sign({ k: "up", o: oid, exp: Date.now() + 3 * 3600000 });
+  const uploads = [];
+  for (const f of items.flatMap((i: any) => i.files)) uploads.push({ key: f.key, url: await signUpload(f.path) });
   // 受付メール（失敗しても注文は受け付け済み）
   try {
-    await sendMail(email, `【${st.brand}】ご注文を受け付けました（${no}）`, `${cust.name} 様\n\nご注文ありがとうございます。以下の内容で受け付けました。\n内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。\n\n${summary}\n\n${NOTICE}\n\n■ご注文の状況はマイページで確認できます\n${MYPAGE}\n（このメールアドレスでログインできます）${FOOT}`);
-    if (ADMINS[0]) await sendMail(ADMINS[0], `新しい小ロット注文 ${no}（${cust.name}）`, summary + `\n\n管理画面：${SITE}/ledger-q7v2k9/order/`);
+    await sendMail(email, `【${st.brand}】${consult ? "ご相談" : "ご注文"}を受け付けました（${no}）`, `${cust.name} 様\n\n${consult ? "オーダー相談をありがとうございます。以下の内容で受け付けました。\n製作できるかどうかと金額を確認して、マイページのメッセージでご連絡します。お支払いは、お見積もりにご納得いただいてからです。" : "ご注文ありがとうございます。以下の内容で受け付けました。\n内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。"}\n\n${summary}\n\n${NOTICE}\n\n■ご注文の状況はマイページで確認できます\n${MYPAGE}\n（このメールアドレスでログインできます）${FOOT}`);
+    if (ADMINS[0]) await sendMail(ADMINS[0], `新しい小ロット${consult ? "のオーダー相談" : "注文"} ${no}（${cust.name}）`, summary + `\n\n管理画面：${SITE}/ledger-q7v2k9/order/`);
   } catch (e) { console.error(e); }
-  return { order: oid, no, ticket, files: items.flatMap((i: any) => i.files.map((f: any) => f.key)), total: total + fee + tax };
+  return { order: oid, no, ticket, files: items.flatMap((i: any) => i.files.map((f: any) => f.key)), uploads, total: total + fee + tax, consult };
 }
-async function upload(b: any) {
+async function upFile(b: any) {
   const t = await unsign(b.ticket);
   if (!t || t.k !== "up") fail(403, "添付の受付時間が過ぎました。お手数ですが、ご連絡ください");
   const o = await kvGet(t.o), key = String(b.key || "");
   const f = o && (o.items || []).flatMap((i: any) => i.files || []).find((x: any) => x.key === key);
   if (!f) fail(400, "添付の送り先が見つかりません");
-  const data = String(b.data || "");
-  if (!/^data:[\w.+\-\/]*;base64,/.test(data) || data.length > 36 * 1024 * 1024) fail(413, "ファイルが大きすぎます（25MBまで）");
   const old = await kvGet(key);
-  if (old && old.data) fail(409, "この添付はすでに受け取っています");
-  await kvPut(key, { order: t.o, name: f.name, type: f.type || "application/octet-stream", data });
+  if (old && (old.data || old.path)) fail(409, "この添付はすでに受け取っています");
+  return { o: t.o, f };
+}
+// 注文ページがファイル置き場へ直接送ったあとに呼ぶ
+async function fileDone(b: any) {
+  const { o, f } = await upFile(b);
+  if (!f.path) fail(400, "添付の送り先が見つかりません");
+  const size = await objectSize(f.path);
+  if (size < 0) fail(400, "添付が届いていません。もう一度お試しください");
+  await kvPut(f.key, { order: o, name: f.name, type: f.type || "application/octet-stream", path: f.path, size });
+  return { ok: true };
+}
+// 古い受け口（データを直接送る）。届いた中身はファイル置き場へ入れる
+async function upload(b: any) {
+  const { o, f } = await upFile(b);
+  const data = String(b.data || ""), d = fromDataUrl(data);
+  if (!d || d.bytes.length > IMG_MAX) fail(413, "ファイルが大きすぎます");
+  const path = f.path || `${o.slice(10)}/${f.key}`;
+  await putObject(path, d!.bytes, f.type || d!.type);
+  await kvPut(f.key, { order: o, name: f.name, type: f.type || d!.type, path, size: d!.bytes.length });
   return { ok: true };
 }
 
@@ -237,6 +337,62 @@ async function otpVerify(b: any) {
   const admin = ADMINS.includes(email);
   const token = await sign({ k: "s", e: email, r: admin ? "admin" : "c", exp: Date.now() + (admin ? 30 : 60) * DAY });
   return { token, email, admin };
+}
+
+/* ---------- メッセージ（注文ごと。お客様と管理者のやりとり） ---------- */
+const msgKey = (order: string) => "asv_omsg_" + order.slice(10);
+async function msgs(order: string) { return ((await kvGet(msgKey(order))) || { m: [] }).m || []; }
+async function postMsg(order: string, from: "c" | "a", text: string, o?: any) {
+  const t = str(text, 4000);
+  if (!t) fail(400, "メッセージを入力してください");
+  const k = msgKey(order), rec = (await kvGet(k)) || { m: [] };
+  rec.m = [...(rec.m || []), { f: from, t, at: new Date().toISOString() }].slice(-500);
+  await kvPut(k, rec);
+  o = o || (await kvGet(order));
+  try {
+    if (from === "c" && ADMINS[0]) await sendMail(ADMINS[0], `メッセージ：${o?.no}（${o?.customer?.name || ""}）`, `${o?.no} のお客様からメッセージが届きました。\n\n${t}\n\n管理画面：${SITE}/ledger-q7v2k9/order/`);
+    const email = normEmail(o?.customer?.email);
+    if (from === "a" && email) await sendMail(email, `【${o?.brand || "GOODS LIST"}】メッセージが届いています（${o?.no}）`, `${o?.customer?.name || ""} 様\n\nご注文（${o?.no}）について、メッセージをお送りしました。\n\n${t}\n\nお返事はマイページのメッセージからお送りください。\n${MYPAGE}${FOOT}`);
+  } catch (e) { console.error(e); }
+  return rec.m;
+}
+// お見積もり（オーダー相談）：管理者が金額を決める／お断りする
+async function quote(b: any) {
+  const order = String(b.order || ""), o = await kvGet(order);
+  if (!o || !o.items || !o.consult) fail(400, "オーダー相談の注文ではありません");
+  if (o.consult.state === "accepted") fail(409, "お客様がすでに注文を確定しています");
+  if (!b.ok) {
+    o.consult = { ...o.consult, state: "declined", at: new Date().toISOString() };
+    await kvPut(order, o);
+    await postMsg(order, "a", str(b.message, 4000) || "ご相談の内容を確認しましたが、今回は製作が難しいため、お見積もりをお出しできませんでした。申し訳ありません。", o);
+    return { ok: true };
+  }
+  const shop = await loadShop(), st = { ...DEF, ...(shop?.settings || {}) };
+  for (const l of b.lines || []) {
+    const it = o.items[+l.i];
+    if (!it || !it.consult) continue;
+    const unit = Math.round(+l.unit), qty = Math.floor(+l.qty);
+    if (!(unit > 0 && unit < 10000000) || !(qty > 0 && qty <= 100000)) fail(400, "単価と数量を正しく入力してください");
+    it.unit = unit; it.qty = qty; it.quoted = true;
+    if (l.lead) it.lead = str(l.lead, 40);
+  }
+  if (o.items.some((i: any) => i.consult && !i.quoted)) fail(400, "すべての相談アイテムに金額を入れてください");
+  o.total = o.items.reduce((a: number, i: any) => a + i.unit * i.qty, 0);
+  o.ship = Math.max(0, Math.floor(+st.shipping || 0));
+  o.tax = Math.floor((o.total + o.ship) * 0.1);
+  o.consult = { ...o.consult, state: "quoted", at: new Date().toISOString() };
+  await kvPut(order, o);
+  const detail = o.items.map((i: any) => `・${i.name}　${i.qty}個 × ${yen(i.unit)} = ${yen(i.unit * i.qty)}`).join("\n");
+  await postMsg(order, "a", `お見積もりをお送りします。\n\n${detail}${o.ship ? `\n送料：${yen(o.ship)}` : ""}\n消費税：${yen(o.tax)}\n合計：${yen(o.total + o.ship + o.tax)}（税込）${str(b.message, 2000) ? "\n\n" + str(b.message, 2000) : ""}\n\nこの内容でよろしければ、マイページの「この内容で注文する」を押してください。`, o);
+  return { ok: true };
+}
+async function accept(email: string, order: string, mine: (o: unknown) => Promise<any>) {
+  const o = await mine(order);
+  if (!o.consult || o.consult.state !== "quoted") fail(409, "お見積もりがまだ届いていないか、すでに確定しています");
+  o.consult = { ...o.consult, state: "accepted", acceptedAt: new Date().toISOString() };
+  await kvPut(order, o);
+  try { if (ADMINS[0]) await sendMail(ADMINS[0], `オーダー相談が注文になりました：${o.no}（${o.customer?.name || ""}）`, `${o.no} のお客様が、お見積もり（${yen(o.total + o.ship + o.tax)}）で注文を確定しました。\n\n管理画面：${SITE}/ledger-q7v2k9/order/`); } catch (e) { console.error(e); }
+  return { ok: true };
 }
 
 /* ---------- 会員情報（お名前など。次の注文で自動入力する） ---------- */
@@ -302,6 +458,7 @@ Deno.serve(async (req) => {
     if (a === "ping") return out({ ok: true, mail: !!RESEND });
     if (a === "submit") return out(await submit(b, ip));
     if (a === "file") return out(await upload(b));
+    if (a === "file_done") return out(await fileDone(b));
     if (a === "otp_send") return out(await otpSend(b, ip));
     if (a === "otp_verify") { const v = await otpVerify(b); return out({ ...v, profile: await profileGet(v.email) }); }
     if (a === "guest") return out(await guest(b, ip));
@@ -324,9 +481,20 @@ Deno.serve(async (req) => {
       if (!mt) fail(400, "ファイルが見つかりません");
       if (s.r !== "admin") await mine("asv_order_" + mt![1]);
       const f = await kvGet(key);
-      if (!f || !f.data) fail(404, "ファイルが見つかりません");
-      return out({ name: f.name, type: f.type, data: f.data });
+      if (!f) fail(404, "ファイルが見つかりません");
+      if (f.data) return out({ name: f.name, type: f.type, url: f.data });
+      if (f.path && !f.archived) return out({ name: f.name, type: f.type, url: await signGet(f.path, 3600), thumb: f.thumb || "" });
+      if (f.thumb) return out({ name: f.name, type: "image/jpeg", url: f.thumb, archived: true });
+      fail(410, "保管済みです");
     }
+    if (a === "msgs") { await (s.r === "admin" && !isGuest ? Promise.resolve() : mine(b.order)); return out({ m: await msgs(String(b.order)) }); }
+    if (a === "msg_send") {
+      if (s.r === "admin" && !isGuest) return out({ m: await postMsg(String(b.order), "a", b.text) });
+      const o = await mine(b.order);
+      await limit("asv_otp_rl_msg_" + String(b.order).slice(10), 30, 3600000);
+      return out({ m: await postMsg(String(b.order), "c", b.text, o) });
+    }
+    if (a === "accept") return out(await accept(email, String(b.order), mine));
     if (a === "approve") {
       const o = await mine(b.order), sfx = String(b.order).slice(10);
       const meta = (await kvGet("asv_order_meta")) || {}, pr = (meta.proof || {})[b.order];
@@ -340,11 +508,17 @@ Deno.serve(async (req) => {
 
     // 管理者
     if (isGuest || s.r !== "admin") fail(403, "この操作はできません");
-    if (a === "kv_get") { if (!adminKey(b.key)) fail(400, "key"); return out({ value: await kvGet(b.key) }); }
+    if (a === "kv_get") { if (!adminKey(b.key)) fail(400, "key"); return out({ value: await withUrl(await kvGet(b.key)) }); }
     if (a === "kv_list") { if (!adminKey(b.prefix)) fail(400, "prefix"); return out({ rows: await kvList(b.prefix) }); }
-    if (a === "kv_put") { if (!adminKey(b.key)) fail(400, "key"); await kvPut(b.key, b.value); return out({ ok: true }); }
+    if (a === "kv_put") {
+      if (!adminKey(b.key)) fail(400, "key");
+      const heavy = /^asv_o(file|proof)_/.test(b.key);
+      await kvPut(b.key, heavy ? await storeHeavy(b.key, b.value) : b.value);
+      return out({ ok: true });
+    }
     if (a === "kv_del") { if (!adminKey(b.key)) fail(400, "key"); await kvDel(b.key); return out({ ok: true }); }
     if (a === "notify") return out(await notify(b));
+    if (a === "quote") return out(await quote(b));
     return out({ error: "unknown action" }, 400);
   } catch (e) {
     if (e instanceof Fail) return out({ error: e.message }, e.status);

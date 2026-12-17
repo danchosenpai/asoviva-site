@@ -5,6 +5,7 @@
    支払い（Stripe）：請求 asv_opay_*／入金 asv_opaid_*（supabase/functions が書く）
    デザイン案：asv_oproof_*（版は asv_order_meta.proof）／お客様の返事：asv_oappr_*
    ※ 注文まわりのキーはサーバー関数 order-api 経由でしか読み書きできない（core.js が自動で切り替える）
+   ※ 添付・デザイン案の中身はファイル置き場（非公開）。納品日（asv_order_meta.shipped）から半年で保管庫へ、1年で削除
    商品・価格・納期・設定：キー asv_shop　／　商品写真：キー asv_shopimg_<商品ID>
    ========================================================= */
 (function () {
@@ -14,11 +15,11 @@
   var DEF = window.SHOP_DEFAULT;
   var STATUS = ["新規", "見積もり済み", "入金確認", "デザイン中", "製作中", "発送済み", "完了", "キャンセル"];
   var ICONS = [["tapestry", "タペストリー"], ["scarf", "スカーフ"], ["tote", "トート"], ["towel", "タオル"], ["pouch", "ポーチ"], ["kinchaku", "巾着"], ["opera", "ストラップ"], ["ticket", "チケットファイル"], ["acsta", "アクスタ"], ["ackey", "アクキー"], ["mirror", "ミラー"], ["sticker", "ステッカー"], ["pcard", "ポストカード"], ["box", "その他"]];
-  var S = { tab: "orders", show: "open" }, O = [], M = null, SH = null, IMG = {}, PAY = {}, PAID = {}, APPR = {};
+  var S = { tab: "orders", show: "open" }, O = [], M = null, SH = null, IMG = {}, PAY = {}, PAID = {}, APPR = {}, MSG = {};
   var CARRIERS = ["ヤマト運輸", "日本郵便", "佐川急便", "その他"];
   // お客様マイページでの見え方：注文受付 → 入金確認 → デザイン確認中 → 製作中 → 発送済み
 
-  function initM(v) { v = v && typeof v === "object" ? v : {}; v.status = v.status || {}; v.memo = v.memo || {}; v.track = v.track || {}; v.proof = v.proof || {}; return v; }
+  function initM(v) { v = v && typeof v === "object" ? v : {}; v.status = v.status || {}; v.memo = v.memo || {}; v.track = v.track || {}; v.proof = v.proof || {}; v.shipped = v.shipped || {}; return v; }
   function initShop(v) {
     v = v && typeof v === "object" && v.items ? v : JSON.parse(JSON.stringify(DEF));
     v.settings = Object.assign({}, DEF.settings, v.settings || {});
@@ -36,7 +37,8 @@
   function st(k) { return (M && M.status[k]) || "新規"; }
   function isOpen(k) { var s = st(k); return s !== "完了" && s !== "キャンセル"; }
   function dt(s) { var d = new Date(s); return isNaN(d) ? "" : d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + A.pad(d.getHours()) + ":" + A.pad(d.getMinutes()); }
-  function price(it, delta) { var b = (+it.cost || 0) + (+delta || 0) + (+SH.settings.margin || 0), f = Math.min(20, Math.max(0, +SH.settings.feeRate || 0)); return f > 0 ? Math.ceil(b / (1 - f / 100) / 10) * 10 : b; }
+  function price(it, delta, add) { if (it.consult) return 0; var b = (+it.cost || 0) + (+delta || 0) + (+SH.settings.margin || 0), f = Math.min(20, Math.max(0, +SH.settings.feeRate || 0)); return (f > 0 ? Math.ceil(b / (1 - f / 100) / 10) * 10 : b) + (Math.round(+add || 0)); }
+  function vtxt(x) { return x[2] ? "価格+" + x[2] : (x[1] ? (x[1] > 0 ? "+" : "") + x[1] : ""); }
   function leadTxt(it) { var d = +(it.days || SH.settings.leadDays); return d >= 28 && d <= 31 ? "約1ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日"; }
   function save(msg) { return A.mutate(SHOP, initShop, function (v) { v.settings = SH.settings; v.items = SH.items; }).then(function (v) { SH = v; view(); A.toast(msg || "保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
 
@@ -61,6 +63,7 @@
     if (S.tab === "items") h += items();
     if (S.tab === "settings") h += settings();
     app.innerHTML = h + "</section>";
+    [].forEach.call(app.querySelectorAll("[data-chatbox]"), function (b) { b.scrollTop = b.scrollHeight; });
   }
 
   function orders() {
@@ -71,14 +74,14 @@
       var v = r.value, c = v.customer || {}, s = st(r.key), nf = sum(v.items || [], function (i) { return (i.files || []).length; });
       return "<details class='hcard' style='margin-bottom:12px'" + (s === "新規" ? " open" : "") + " data-k='" + r.key + "'><summary style='cursor:pointer;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap'>" +
         "<b style='font-size:16px'>" + esc(c.name || "（名前なし）") + "</b><span class='muted small'>" + esc(v.no || "") + "　" + dt(v.at) + "</span><b>" + yen(v.total) + "</b>" +
-        "<span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" + payTag(r.key) + "</summary>" +
+        "<span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" + payTag(r.key) + consultTag(v) + (MSG[sfx(r.key)] && MSG[sfx(r.key)].length && MSG[sfx(r.key)][MSG[sfx(r.key)].length - 1].f === "c" ? "<span class='tag inc'>お客様からメッセージ</span>" : "") + "</summary>" +
         "<table class='mini' style='margin-top:12px;width:100%'>" +
         [["組", c.kumi], ["お届け先", c.ship ? "〒" + c.ship.zip + " " + c.ship.addr + "\n" + c.ship.name + " 様　TEL " + c.ship.tel : ""], ["ご連絡先", c.contact], ["お受け取り希望日", c.due ? c.due.replace(/-/g, "/") : "未定"], ["用途", c.use], ["全体のご要望", c.memo]].map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>" +
         "<table class='mini' style='margin-top:12px;width:100%'><tr><th style='text-align:left'>アイテム</th><th>数量</th><th>単価</th><th>小計</th></tr>" +
         (v.items || []).map(function (i) {
           return "<tr><td style='text-align:left;white-space:normal'><b>" + esc(i.name) + "</b>" + (i.variant ? "（" + esc(i.variant) + "）" : "") + "<br><span class='muted small'>納期目安 " + esc(i.lead || "") + "</span>" + (i.note ? "<br><span class='small'>ご要望：" + esc(i.note).replace(/\n/g, "<br>") + "</span>" : "") +
             ((i.files || []).length ? "<div class='ofiles' style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'>" + i.files.map(function (f) { return "<a href='#' data-a='file' data-f='" + esc(f.key) + "' data-n='" + esc(f.name) + "' style='display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--line);border-radius:6px;font-size:10px;overflow:hidden;text-align:center;text-decoration:none' id='f_" + esc(f.key) + "'>" + esc(f.name.slice(-14)) + "</a>"; }).join("") + "</div>" : "") +
-            "</td><td>" + i.qty + "</td><td>" + yen(i.unit) + "</td><td>" + yen(i.unit * i.qty) + "</td></tr>";
+            "</td><td>" + i.qty + "</td><td>" + (i.consult && !i.quoted ? "相談中" : yen(i.unit)) + "</td><td>" + (i.consult && !i.quoted ? "—" : yen(i.unit * i.qty)) + "</td></tr>";
         }).join("") + "<tr><th style='text-align:left'>合計（税別）</th><td></td><td></td><td><b>" + yen(v.total) + "</b></td></tr></table>" +
         (nf ? "<p class='muted small' style='margin-top:6px'>添付 " + nf + "点。画像を押すと保存できます。</p>" : "") +
         extra(r) +
@@ -88,19 +91,43 @@
     }).join("");
   }
 
+  function consultTag(v) {
+    if (!v.consult) return "";
+    var t = { asking: "オーダー相談：見積もり前", quoted: "見積もり送付済み（お客様の確定待ち）", accepted: "見積もり確定（注文）", declined: "お断り済み" }[v.consult.state] || "オーダー相談";
+    return "<span class='tag" + (v.consult.state === "asking" ? " inc" : "") + "'>" + t + "</span>";
+  }
+  // オーダー相談：金額を決めてお見積もりを送る／お断りする
+  function quoteBox(r) {
+    var v = r.value, k = r.key, B = "padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit";
+    if (!v.consult || v.consult.state === "accepted" || v.consult.state === "declined") return "";
+    return "<div style='margin-top:14px;padding:12px;border:1.5px solid #111;border-radius:8px'><p class='small' style='margin:0 0 8px'><b>オーダー相談のお見積もり</b>" + (v.consult.state === "quoted" ? "（送付済み。送り直すこともできます）" : "　メッセージで内容を確認してから、金額を決めてください") + "</p>" +
+      (v.items || []).map(function (i, n) { return i.consult ? "<p style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px'><span style='min-width:160px'>" + esc(i.name) + "</span><label class='small'>単価（税別）<input data-q='unit' data-n='" + n + "' type='number' min='1' value='" + (i.quoted ? i.unit : "") + "' style='" + B + ";width:110px'></label><label class='small'>数量<input data-q='qty' data-n='" + n + "' type='number' min='1' value='" + i.qty + "' style='" + B + ";width:90px'></label><label class='small'>納期<input data-q='lead' data-n='" + n + "' value='" + esc(i.quoted ? i.lead : "") + "' placeholder='約1ヶ月' style='" + B + ";width:110px'></label></p>" : ""; }).join("") +
+      "<textarea data-qmsg='" + k + "' placeholder='お見積もりに添えるメッセージ（任意）' style='" + B + ";width:100%;min-height:50px'></textarea>" +
+      "<p style='margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap'><button type='button' class='btn' data-a='quote' data-k='" + k + "'>この金額でお見積もりを送る</button><button type='button' class='ghost' data-a='decline' data-k='" + k + "'>製作できないのでお断りする</button></p></div>";
+  }
+  // メッセージ（お客様とのやりとり）
+  function chatBox(r) {
+    var k = r.key, m = MSG[sfx(k)] || [];
+    return "<div style='margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px'><p class='small' style='margin:0 0 8px'><b>メッセージ</b>（お客様のマイページに表示され、メールでもお知らせします）</p>" +
+      "<div data-chatbox style='max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px'>" + (m.length ? m.map(function (x) { return "<div style='align-self:" + (x.f === "a" ? "flex-end" : "flex-start") + ";max-width:80%;padding:8px 10px;border-radius:8px;background:" + (x.f === "a" ? "#111;color:#fff" : "#f1f1ef") + ";white-space:pre-wrap;font-size:13px'>" + esc(x.t) + "<div style='font-size:10px;opacity:.6;margin-top:2px'>" + (x.f === "a" ? "こちら" : "お客様") + "　" + dt(x.at) + "</div></div>"; }).join("") : "<p class='muted small' style='margin:0'>まだメッセージはありません</p>") + "</div>" +
+      "<p style='display:flex;gap:8px;margin:0'><textarea data-msg='" + k + "' placeholder='お客様へのメッセージ' style='flex:1;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'></textarea><button type='button' class='btn' data-a='msg' data-k='" + k + "'>送る</button></p></div>";
+  }
+
   /* お客様とのやり取り（メール・デザイン案・配送） */
   function extra(r) {
     var k = r.key, v = r.value, c = v.customer || {}, tr = M.track[k] || {}, pr = M.proof[k], ap = APPR[sfx(k)], B = "padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit";
     if (ap && pr && ap.v !== pr.v) ap = null;
-    var h = "<div style='margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px'>" +
+    var h = quoteBox(r) + chatBox(r) + "<div style='margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px'>" +
       "<p class='small' style='margin:0 0 8px'><b>お客様のメール</b>（マイページのログインに使います）<br><input data-a='email' data-k='" + k + "' type='email' value='" + esc(c.email || "") + "' placeholder='未登録' style='" + B + ";width:100%;max-width:360px;margin-top:4px'></p>" +
       "<p class='small' style='margin:12px 0 6px'><b>デザイン案</b>" + (pr ? "　第" + pr.v + "版（" + dt(pr.at) + "）" : "　まだ送っていません") + "</p>";
     if (pr) {
       h += "<div style='display:flex;gap:8px;flex-wrap:wrap'>" + pr.files.map(function (f) { return "<a href='#' data-a='file' data-f='" + esc(f.key) + "' data-n='" + esc(f.name) + "' style='display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--line);border-radius:6px;font-size:10px;overflow:hidden;text-align:center;text-decoration:none'>" + esc(f.name.slice(-14)) + "</a>"; }).join("") + "</div>";
       h += ap ? "<p class='small' style='margin:8px 0 0'>" + (ap.ok ? "<span class='tag inc'>お客様OK</span>" : "<span class='tag' style='color:#b3261e'>修正のお願い</span>") + "　" + dt(ap.at) + (ap.comment ? "<br>" + esc(ap.comment).replace(/\n/g, "<br>") : "") + "</p>" : "<p class='muted small' style='margin:8px 0 0'>お客様の返事待ち</p>";
     }
-    h += "<p class='small' style='margin:8px 0 0'><label style='display:inline-block;width:auto;margin:0;cursor:pointer;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:#fff'>" + (pr ? "新しい版を送る" : "デザイン案を送る") + "<input type='file' accept='image/*' multiple data-a='proof' data-k='" + k + "' style='display:none'></label>" +
-      "　<input data-a='pnote' data-k='" + k + "' placeholder='デザイン案に添える一言（任意・送る前に入力）' style='" + B + ";width:60%;max-width:360px'></p>";
+    if (pr && pr.note) h += "<p class='small' style='margin:8px 0 0;white-space:pre-wrap'>添えたメッセージ：" + esc(pr.note) + "</p>";
+    h += "<div style='margin:10px 0 0;padding:10px;background:#f7f7f5;border-radius:6px'><p class='small' style='margin:0 0 6px'><b>" + (pr ? "新しい版を送る" : "デザイン案を送る") + "</b>（画像とメッセージがお客様のマイページに届き、メールでもお知らせします）</p>" +
+      "<textarea data-pnote='" + k + "' placeholder='デザインについてのメッセージ（例：文字を金色にしました。背景は2案あります）' style='" + B + ";width:100%;min-height:60px'></textarea>" +
+      "<p style='margin:6px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><input type='file' accept='image/*' multiple data-pfiles='" + k + "' style='width:auto;border:0;padding:0'><button type='button' class='btn' data-a='proof' data-k='" + k + "'>デザイン案を送る</button></p></div>";
     h += "<p class='small' style='margin:14px 0 6px'><b>配送</b>（「発送済み」にするときに入れてください）</p><p style='display:flex;gap:8px;flex-wrap:wrap;margin:0'><select data-a='carrier' data-k='" + k + "' style='" + B + ";width:auto'>" + CARRIERS.map(function (x) { return "<option" + (x === (tr.carrier || "ヤマト運輸") ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
       "<input data-a='trackno' data-k='" + k + "' value='" + esc(tr.no || "") + "' placeholder='お問い合わせ番号' inputmode='numeric' style='" + B + ";width:200px'></p>";
     h += "<p style='margin:14px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap'><button type='button' class='btn' data-a='notify' data-k='" + k + "'" + (c.email ? "" : " disabled title='メールが未登録です'") + ">お客様に状況をメールで知らせる</button><span class='muted small'>今の状況・デザイン案・配送番号をまとめて送ります</span></p></div>";
@@ -113,8 +140,8 @@
     return "<p class='muted small' style='margin:0 0 10px'>卸値＝（原価＋" + yen(s.margin) + "）に決済手数料" + (+s.feeRate || 0) + "%を含めた金額（10円単位で切り上げ。設定で変更）。ここで保存すると、注文ページにすぐ反映されます。</p>" +
       "<div style='overflow-x:auto'><table class='tbl' style='width:100%'><thead><tr><th style='text-align:left'>商品</th><th>カテゴリ</th><th>原価</th><th>卸値</th><th>納期</th><th>表示</th><th></th></tr></thead><tbody>" +
       SH.items.map(function (it, i) {
-        return "<tr" + (it.hidden ? " style='opacity:.45'" : "") + "><td style='text-align:left'>" + (IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:36px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px'>" : "") + "<b>" + esc(it.name) + "</b>" + (it.badge ? " <span class='tag inc'>" + esc(it.badge) + "</span>" : "") + (it.v && it.v.length ? "<br><span class='muted small'>" + it.v.map(function (x) { return esc(x[0]) + (x[1] ? "（" + (x[1] > 0 ? "+" : "") + x[1] + "）" : ""); }).join("／") + "</span>" : "") + "</td>" +
-          "<td>" + esc(it.cat) + "</td><td>" + yen(it.cost) + "</td><td><b>" + yen(price(it, 0)) + "</b></td><td>" + leadTxt(it) + "</td><td>" + (it.hidden ? "非表示" : "表示中") + "</td>" +
+        return "<tr" + (it.hidden ? " style='opacity:.45'" : "") + "><td style='text-align:left'>" + (IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:36px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px'>" : "") + "<b>" + esc(it.name) + "</b>" + (it.badge ? " <span class='tag inc'>" + esc(it.badge) + "</span>" : "") + (it.consult ? " <span class='tag'>オーダー相談</span>" : "") + (it.v && it.v.length ? "<br><span class='muted small'>" + it.v.map(function (x) { return esc(x[0]) + (vtxt(x) ? "（" + vtxt(x) + "）" : ""); }).join("／") + "</span>" : "") + "</td>" +
+          "<td>" + esc(it.cat) + "</td><td>" + (it.consult ? "—" : yen(it.cost)) + "</td><td><b>" + (it.consult ? "お見積もり" : yen(price(it, 0))) + "</b></td><td>" + (it.consult ? "ご相談" : leadTxt(it)) + "</td><td>" + (it.hidden ? "非表示" : "表示中") + "</td>" +
           "<td style='white-space:nowrap'><button type='button' class='ghost' data-a='up' data-i='" + i + "' aria-label='上へ'>↑</button> <button type='button' class='ghost' data-a='down' data-i='" + i + "' aria-label='下へ'>↓</button> <button type='button' class='btn' data-a='edit' data-i='" + i + "'>編集</button></td></tr>";
       }).join("") + "</tbody></table></div>" +
       "<p style='margin-top:14px'><button type='button' class='btn' data-a='new'>＋ 商品を追加</button></p>";
@@ -144,18 +171,19 @@
       "<datalist id='catlist'>" + cats.map(function (c) { return "<option value='" + esc(c) + "'>"; }).join("") + "</datalist>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>説明文</span><textarea name='desc' style='" + IN + ";min-height:80px'>" + esc(it.desc || "") + "</textarea></label>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>仕様の表（1行に「項目：内容」）</span><textarea name='spec' style='" + IN + ";min-height:80px' placeholder='サイズ：約25cm角'>" + esc((it.spec || []).map(function (r) { return r[0] + "：" + r[1]; }).join("\n")) + "</textarea></label>" +
-      "<label style='display:block;margin:0 0 10px'><span class='muted small'>選べる仕様（1行に「名前：原価の増減」。例：両面プリント：150）。なければ空</span><textarea name='v' style='" + IN + ";min-height:70px' placeholder='片面プリント：0&#10;両面プリント：150'>" + esc((it.v || []).map(function (r) { return r[0] + "：" + r[1]; }).join("\n")) + "</textarea></label>" +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>選べる仕様（1行に「名前：原価の増減」。卸値にそのまま足すときは「名前：価格+50」）。なければ空</span><textarea name='v' style='" + IN + ";min-height:70px' placeholder='片面印刷：0&#10;両面印刷：価格+50'>" + esc((it.v || []).map(function (r) { return r[0] + "：" + (r[2] ? "価格+" + r[2] : r[1]); }).join("\n")) + "</textarea></label>" +
+      "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:0 0 10px'><input type='checkbox' name='consult'" + (it.consult ? " checked" : "") + "> オーダー相談の商品にする（金額は「お見積もり」と表示し、メッセージで相談してから確定）</label>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>写真がないときのアイコン</span><select name='ic' style='" + IN + "'>" + ICONS.map(function (x) { return "<option value='" + x[0] + "'" + ((it.ic || it.id) === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" +
       "<div style='margin:0 0 10px'><span class='muted small'>商品写真（正方形で表示されます）</span><div style='display:flex;gap:10px;align-items:center;margin-top:4px'>" + (it.id && IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:72px;height:72px;object-fit:cover;border-radius:6px'><button type='button' class='ghost' data-a='rmimg' data-id='" + esc(it.id) + "'>写真を外す</button>" : "") + "<input type='file' name='img' accept='image/*'></div></div>" +
       "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:0 0 14px'><input type='checkbox' name='hidden'" + (it.hidden ? " checked" : "") + "> 注文ページに表示しない</label>" +
       "<div class='mfoot' style='display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap'>" + (i >= 0 ? "<button type='button' class='ghost danger' data-a='del' data-i='" + i + "'>削除</button>" : "<span></span>") + "<span><button type='button' class='ghost' data-a='close'>やめる</button> <button type='submit' class='btn'>保存する</button></span></div></form>", true);
   }
   function lines(t) { return String(t || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split(/[：:]/); return [p[0].trim(), p.slice(1).join("：").trim()]; }); }
-  function proofImg(file) {
+  function proofImg(file, max, q) {
     return createImageBitmap(file).then(function (bm) {
-      var s = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
+      var s = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
       c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height);
-      return c.toDataURL("image/jpeg", 0.88);
+      return c.toDataURL("image/jpeg", q);
     });
   }
   function shrinkImg(file) {
@@ -169,12 +197,13 @@
   /* ---------- 読み込み ---------- */
   function load() {
     app.innerHTML = "<p class='boot'>読み込み中…</p>";
-    Promise.all([A.loadPrefix("asv_order_"), A.load(META), A.load(SHOP), A.loadPrefix("asv_shopimg_"), A.loadPrefix("asv_opay_"), A.loadPrefix("asv_opaid_"), A.loadPrefix("asv_oappr_")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
+    Promise.all([A.loadPrefix("asv_order_"), A.load(META), A.load(SHOP), A.loadPrefix("asv_shopimg_"), A.loadPrefix("asv_opay_"), A.loadPrefix("asv_opaid_"), A.loadPrefix("asv_oappr_"), A.loadPrefix("asv_omsg_")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
       O = (r[0] || []).filter(function (x) { return x.key !== META && x.value && typeof x.value === "object" && x.value.items; }).sort(function (a, b) { return String(b.value.at).localeCompare(String(a.value.at)); });
       M = initM(r[1]); SH = initShop(r[2]); IMG = {};
       (r[3] || []).forEach(function (x) { if (x.value && x.value.data) IMG[x.key.slice(12)] = x.value.data; });
       PAY = {}; PAID = {}; (r[4] || []).forEach(function (x) { PAY[x.key.slice(9)] = x.value; }); (r[5] || []).forEach(function (x) { PAID[x.key.slice(10)] = x.value; });
       APPR = {}; (r[6] || []).forEach(function (x) { APPR[x.key.slice(10)] = x.value; });
+      MSG = {}; (r[7] || []).forEach(function (x) { MSG[x.key.slice(9)] = (x.value && x.value.m) || []; });
       if (A.status.ok === false && /ログイン/.test(A.status.error)) return A.codeLogin(app, "小ロット注文", load);
       view();
     });
@@ -195,7 +224,13 @@
       e.preventDefault(); var fk = t.getAttribute("data-f");
       if (t.dataset.url) { var dl = document.createElement("a"); dl.href = t.dataset.url; dl.download = t.getAttribute("data-n"); document.body.appendChild(dl); dl.click(); dl.remove(); return; }
       t.textContent = "読み込み中…";
-      A.load(fk).then(function (v) { if (!v) throw 0; t.dataset.url = v.data; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)) + "<br>保存"; A.toast("もう一度押すと保存できます");
+      A.load(fk).then(function (v) {
+        if (!v) throw 0;
+        if (v.data) return v;
+        if (v.url) return fetch(v.url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { v.data = fr.result; res(v); }; fr.readAsDataURL(b); }); });
+        if (v.archived) { A.toast("原本は保管庫にあります（納品から半年たったため）。必要ならClaudeに「保管庫から戻して」と頼んでください"); if (v.thumb) { v.data = v.thumb; v.type = "image/jpeg"; return v; } }
+        throw 0;
+      }).then(function (v) { t.dataset.url = v.data; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)) + "<br>保存"; A.toast("もう一度押すと保存できます");
         if (!/^image\//.test(v.type) && window.AIView && AIView.isVector(v.name)) AIView.render(v.data, { max: 300, name: v.name }).then(function (r) { t.innerHTML = "<img src='" + r.canvas.toDataURL("image/png") + "' alt='' style='width:100%;height:100%;object-fit:contain;background:#fff'>"; }).catch(function () {}); }).catch(function () { t.textContent = "読み込めません"; });
     }
     if (a === "up" || a === "down") { var j = a === "up" ? i - 1 : i + 1; if (j < 0 || j >= SH.items.length) return; var x = SH.items[i]; SH.items[i] = SH.items[j]; SH.items[j] = x; save("並び順を保存しました"); }
@@ -203,6 +238,30 @@
     if (a === "new") editItem(-1);
     if (a === "close") A.closeModal();
     if (a === "del") { if (!window.confirm("「" + SH.items[i].name + "」を削除しますか？")) return; SH.items.splice(i, 1); A.closeModal(); save("削除しました"); }
+    if (a === "proof") {
+      var inp = app.querySelector("[data-pfiles='" + k + "']"), files = inp ? [].slice.call(inp.files, 0, 10) : [];
+      if (!files.length) return A.toast("デザイン案の画像を選んでください");
+      var cur = M.proof[k], ver = cur ? cur.v + 1 : 1, base = "asv_oproof_" + sfx(k) + "_" + ver + "_", note = ((app.querySelector("[data-pnote='" + k + "']") || {}).value || "").trim();
+      t.disabled = true; A.toast("デザイン案を送っています…");
+      Promise.all(files.map(function (f, n) { return Promise.all([proofImg(f, 2000, 0.88), proofImg(f, 600, 0.8)]).then(function (u) { var key = base + (n + 1); return A.save(key, { name: f.name, type: "image/jpeg", data: u[0], thumb: u[1] }).then(function () { return { key: key, name: f.name, type: "image/jpeg" }; }); }); }))
+        .then(function (list) { return A.mutate(META, initM, function (m) { m.proof[k] = { v: ver, files: list, note: note, at: new Date().toISOString() }; }); })
+        .then(function (m) { M = m; return A.api("msg_send", { order: k, text: "デザイン案（第" + ver + "版）をお送りしました。マイページでご確認のうえ、「この内容で進める」か「修正をお願いする」を選んでください。" + (note ? "\n\n" + note : "") }).catch(function () { return null; }); })
+        .then(function (j) { if (j && j.m) MSG[sfx(k)] = j.m; view(); A.toast("第" + ver + "版を送り、お客様にお知らせしました"); }).catch(function () { t.disabled = false; A.toast("デザイン案を送れませんでした"); });
+    }
+    if (a === "msg") {
+      var ta = app.querySelector("[data-msg='" + k + "']"), txt = ta ? ta.value.trim() : "";
+      if (!txt) return A.toast("メッセージを入力してください");
+      t.disabled = true; A.api("msg_send", { order: k, text: txt }).then(function (j) { MSG[sfx(k)] = j.m; view(); A.toast("送りました"); }).catch(function (x) { t.disabled = false; A.toast(x.nofn ? "サーバーの準備ができていません" : x.message); });
+    }
+    if (a === "quote" || a === "decline") {
+      var box = t.closest("div"), msg = ((app.querySelector("[data-qmsg='" + k + "']") || {}).value || "").trim(), ls = {};
+      [].forEach.call(box.querySelectorAll("[data-q]"), function (x) { var n = x.getAttribute("data-n"); ls[n] = ls[n] || { i: +n }; ls[n][x.getAttribute("data-q")] = x.value; });
+      var lst = Object.keys(ls).map(function (n) { return ls[n]; });
+      if (a === "quote" && lst.some(function (l) { return !(+l.unit > 0); })) return A.toast("単価を入れてください");
+      if (!window.confirm(a === "quote" ? "このお見積もりをお客様に送りますか？" : "お断りのメッセージを送りますか？")) return;
+      t.disabled = true;
+      A.api("quote", { order: k, ok: a === "quote", lines: lst, message: msg }).then(function () { load(); A.toast(a === "quote" ? "お見積もりを送りました" : "お断りしました"); }).catch(function (x) { t.disabled = false; A.toast(x.message); });
+    }
     if (a === "notify") {
       if (!window.confirm("お客様に、今の状況をメールで送りますか？")) return;
       t.disabled = true; A.api("notify", { order: k }).then(function (j) { A.toast(j.to + " に送りました"); }).catch(function (x) { A.toast(x.nofn ? "サーバーの準備ができていません" : x.message); }).then(function () { t.disabled = false; });
@@ -222,7 +281,8 @@
       var i = +f.getAttribute("data-i"), it = i < 0 ? {} : SH.items[i];
       it.name = f.name.value.trim(); it.cat = f.cat.value.trim(); it.badge = f.badge.value.trim(); it.cost = A.toInt(f.cost.value);
       var d = A.toInt(f.days.value); if (d) it.days = d; else delete it.days;
-      it.desc = f.desc.value.trim(); it.spec = lines(f.spec.value); it.v = lines(f.v.value).map(function (r) { return [r[0], A.toInt(r[1])]; }); if (!it.v.length) delete it.v;
+      it.desc = f.desc.value.trim(); it.spec = lines(f.spec.value); it.v = lines(f.v.value).map(function (r) { return /価格/.test(r[1]) ? [r[0], 0, A.toInt(r[1])] : [r[0], A.toInt(r[1])]; }); if (!it.v.length) delete it.v;
+      if (f.consult.checked) it.consult = true; else delete it.consult;
       it.ic = f.ic.value; it.hidden = f.hidden.checked; if (!it.badge) delete it.badge; if (!it.hidden) delete it.hidden;
       if (i < 0) { it.id = "i" + A.newId(); SH.items.push(it); }
       var file = f.img.files[0];
@@ -238,14 +298,7 @@
     }
     if (a === "carrier") track(k, { carrier: t.value });
     if (a === "trackno") track(k, { no: t.value.replace(/[^\dA-Za-z\-]/g, "") });
-    if (a === "proof" && t.files.length) {
-      var files = [].slice.call(t.files, 0, 10), cur = M.proof[k], ver = cur ? cur.v + 1 : 1, base = "asv_oproof_" + sfx(k) + "_" + ver + "_", note = (app.querySelector("[data-a=pnote][data-k='" + k + "']") || {}).value || "";
-      A.toast("デザイン案を送っています…");
-      Promise.all(files.map(function (f, n) { return proofImg(f).then(function (url) { var key = base + (n + 1); return A.save(key, { name: f.name, type: "image/jpeg", data: url }).then(function () { return { key: key, name: f.name, type: "image/jpeg" }; }); }); }))
-        .then(function (list) { return A.mutate(META, initM, function (m) { m.proof[k] = { v: ver, files: list, note: note.trim(), at: new Date().toISOString() }; }); })
-        .then(function (m) { M = m; view(); A.toast("第" + ver + "版を保存しました。「お客様に状況をメールで知らせる」で通知できます"); }).catch(function () { A.toast("デザイン案を送れませんでした"); });
-    }
-    if (a === "status") A.mutate(META, initM, function (m) { m.status[k] = t.value; }).then(function (m) { M = m; view(); A.toast("「" + t.value + "」にしました"); }).catch(function () { A.toast("保存できませんでした"); });
+    if (a === "status") A.mutate(META, initM, function (m) { m.status[k] = t.value; if ((t.value === "発送済み" || t.value === "完了") && !m.shipped[k]) m.shipped[k] = new Date().toISOString(); }).then(function (m) { M = m; view(); A.toast("「" + t.value + "」にしました"); }).catch(function () { A.toast("保存できませんでした"); });
     if (a === "memo") { var v = t.value.trim(); A.mutate(META, initM, function (m) { if (v) m.memo[k] = v; else delete m.memo[k]; }).then(function (m) { M = m; A.toast("メモを保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
   });
   document.addEventListener("DOMContentLoaded", route);

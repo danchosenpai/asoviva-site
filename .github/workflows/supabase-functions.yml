@@ -86,7 +86,7 @@ jobs:
           q <<SQL
           create or replace function public.asv_is_private(k text) returns boolean language sql immutable as \$f\$
             select starts_with(k,'asv_order_') or starts_with(k,'asv_ofile_') or starts_with(k,'asv_opay') or starts_with(k,'asv_oproof_')
-                or starts_with(k,'asv_oappr_') or starts_with(k,'asv_ocust_') or starts_with(k,'asv_otp_')
+                or starts_with(k,'asv_oappr_') or starts_with(k,'asv_ocust_') or starts_with(k,'asv_otp_') or starts_with(k,'asv_omsg_')
           \$f\$;
           do \$d\$ begin
             if not (select relrowsecurity from pg_class where oid='public.$TABLE'::regclass) then

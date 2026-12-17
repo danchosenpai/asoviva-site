@@ -28,6 +28,21 @@ async function kvPut(key: string, value: unknown) {
   if (!r.ok) throw new Error("db write " + r.status);
 }
 
+// 商品データ：管理画面で保存したもの（asv_shop）。まだ保存していなければ、注文ページと同じ初期データ（shop-default.js）を使う
+let defShop: any = null;
+async function loadShop() {
+  const v = await kvGet("asv_shop");
+  if (v && Array.isArray(v.items) && v.items.length) return v;
+  if (!defShop) {
+    const url = Deno.env.get("SHOP_DEFAULT_URL") || "https://asoviva.online/gl-order-r7m2/shop-default.js";
+    const code = await (await fetch(url + "?t=" + Math.floor(Date.now() / 600000))).text();
+    const w: any = {};
+    new Function("window", code)(w);
+    defShop = w.SHOP_DEFAULT || null;
+  }
+  return defShop;
+}
+
 Deno.serve(async (req) => {
   const h = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
@@ -37,21 +52,24 @@ Deno.serve(async (req) => {
     const { order } = await req.json();
     if (typeof order !== "string" || !/^asv_order_[0-9]{12}_[A-Z0-9]{4}$/.test(order)) return json({ error: "注文が見つかりません" }, 400, h);
     const sfx = order.slice(10);
-    const [o, shop, paidRec] = await Promise.all([kvGet(order), kvGet("asv_shop"), kvGet("asv_opaid_" + sfx)]);
+    const [o, shop, paidRec] = await Promise.all([kvGet(order), loadShop(), kvGet("asv_opaid_" + sfx)]);
     if (!o || !Array.isArray(o.items)) return json({ error: "注文が見つかりません" }, 404, h);
     if (paidRec?.at) return json({ error: "この注文はお支払い済みです" }, 409, h);
 
     const st = { ...DEF, ...(shop?.settings || {}) };
+    // オーダー相談：お見積もりにお客様が同意したあとだけ。金額は管理者が確定した値を使う
+    if (o.consult && o.consult.state !== "accepted") return json({ error: "お見積もりの確定後にお支払いいただけます" }, 409, h);
     const items: any[] = shop?.items || [];
     const lines: { name: string; unit: number; qty: number }[] = [];
     for (const li of o.items) {
+      if (o.consult && o.v === 2) { lines.push({ name: li.name + (li.variant ? `（${li.variant}）` : ""), unit: Math.round(+li.unit), qty: Math.floor(+li.qty) }); continue; }
       const it = items.find((x) => x.id === li.id);
       if (!it || it.hidden) return json({ error: `「${li.name}」は現在ご注文いただけません` }, 409, h);
       const vi = it.v ? it.v.findIndex((v: any) => v[0] === li.variant) : -1;
       if (it.v && vi < 0) return json({ error: `「${li.name}」の仕様が変更されています。お手数ですが、もう一度ご注文ください` }, 409, h);
       const base = (+it.cost || 0) + (vi >= 0 ? +it.v[vi][1] || 0 : 0) + (+st.margin || 0);
       const fee = Math.min(20, Math.max(0, +st.feeRate || 0)); // 決済手数料は価格に含める（注文ページと同じ計算）
-      const unit = fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base;
+      const unit = (fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base) + (vi >= 0 ? Math.round(+it.v[vi][2] || 0) : 0);
       const qty = Math.floor(+li.qty);
       if (!(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) return json({ error: "数量が正しくありません" }, 400, h);
       lines.push({ name: it.name + (vi >= 0 ? `（${it.v[vi][0]}）` : ""), unit, qty });

@@ -215,6 +215,7 @@ footer p{margin:4px 0}
     <div class="tr"><span id="cnt">0点</span><span id="shipT">送料別</span></div>
     <div class="tr" id="taxRow" hidden><span>お支払い合計（税込）</span><span id="grand"></span></div>
     <div class="tr big"><span>小計（税別）</span><span id="total">¥0</span></div>
+    <p class="fnote" id="consultNote" hidden style="margin:0 0 10px">オーダー相談を含むため、金額はメッセージでご相談のあとに確定します。お支払いは、お見積もりにご納得いただいてからです。</p>
     <button class="btn" id="send" disabled>注文を送る</button>
     <p style="margin:8px 0 0;font-size:11px;color:var(--sub);text-align:center"><a href="law.html" target="_blank" rel="noopener">特定商取引法に基づく表記・キャンセルについて</a></p>
   </div>
@@ -237,14 +238,14 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 
 <script src="/ledger-q7v2k9/config.js?v=24"></script>
 <script src="/lib/aiview/aiview.js?v=1"></script>
-<script src="shop-default.js?v=6"></script>
+<script src="shop-default.js?v=7"></script>
 <script>
 {
 /* 商品・価格・納期は、総合管理の「小ロット注文」で編集します（Supabase のキー asv_shop） */
 const C=window.LEDGER_CONFIG, DEF=window.SHOP_DEFAULT;
 const REST=C.supabaseUrl+"/rest/v1/"+C.table, HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
 let BRAND,MAIL,MARGIN,MIN,STEP,DESIGN_DAYS,LEAD_DAYS,STRIPE=false,SHIP=0,FEE=0,ITEMS=[],cats=[];
-const MAX_FILE_MB=25;
+const MAX_FILE_MB=25,MAX_DOC_MB=10; // 写真は自動で縮小。写真以外（AI・PDFなど）は10MBまで
 const FACTORY="製造は日本の自社工場と中国の提携工場で行っています。中国の工場で製造するアイテムは、税関・輸入の手続きによりお届けが遅れる場合があります。日程には余裕をもってご注文ください。";
 /* 注文の送信はサーバー関数 order-api 経由（反映前は従来どおり直接保存） */
 const FN=C.supabaseUrl+"/functions/v1/order-api";
@@ -280,11 +281,13 @@ const yen=n=>"¥"+n.toLocaleString("ja-JP");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fit=n=>{n=Math.max(MIN,n||MIN);return MIN+Math.ceil((n-MIN)/STEP)*STEP};
 // 決済手数料（FEE%）は価格に含める：（原価＋上乗せ）÷（1−手数料率）を10円単位で切り上げ
-const unit=(it,vi)=>{const b=it.cost+(it.v?it.v[vi][1]:0)+MARGIN;return FEE>0?Math.ceil(b/(1-FEE/100)/10)*10:b};
+const unit=(it,vi)=>{if(it.consult)return 0;const b=it.cost+(it.v?it.v[vi][1]:0)+MARGIN;return(FEE>0?Math.ceil(b/(1-FEE/100)/10)*10:b)+(it.v?Math.round(+it.v[vi][2]||0):0)};
+const pr=(it,vi)=>it.consult?"お見積もり":yen(unit(it,vi));
+const hasConsult=()=>cart.some(l=>ITEMS.find(x=>x.id===l.id)?.consult);
 const svg=id=>`<svg viewBox="0 0 48 48">${I[id]||'<rect x="10" y="10" width="28" height="28" rx="4"/>'}</svg>`;
 const icOf=id=>{const it=ITEMS.find(x=>x.id===id);return it?(it.ic||it.id):id};
 const ph=it=>`<div class="ph">${it.img?`<img src="${esc(it.img)}" alt="">`:svg(it.ic||it.id)}${it.badge?`<span class="badge">${it.badge}</span>`:""}</div>`;
-const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${yen(unit(it,0))}<small>/個〜</small></p><p class="lt2">納期目安 ${lead(it)}</p></a>`;
+const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
 const cart=[];
 const days=it=>it.days||LEAD_DAYS;
 const lead=it=>{const d=+days(it);return d>=28&&d<=31?"約1ヶ月":d%30===0?`約${d/30}ヶ月`:d%7===0?`約${d/7}週間`:`約${d}日`};
@@ -312,14 +315,14 @@ function detail(it){
     <div class="gal">${ph(it)}<div class="thumbs"><button aria-current="true" aria-label="画像1">${it.img?`<img src="${esc(it.img)}" alt="" style="width:100%;height:100%;object-fit:cover">`:svg(it.ic||it.id)}</button></div></div>
     <div class="info">
       <h1>${it.name}</h1>
-      <p class="pr" id="dPr"></p><p class="min">${MIN}個から・${STEP}個単位／税別・送料別</p>
-      <div class="ld"><b>納期目安　デザイン確定から${lead(it)}</b><span>今日ご注文の場合のお届け目安：${md(addD(DESIGN_DAYS+days(it)))}ごろ</span></div><p class="fnote">${FACTORY}</p>
+      <p class="pr" id="dPr"></p><p class="min">${it.consult?"数量・金額・納期は、メッセージでご相談のうえ決めます":`${MIN}個から・${STEP}個単位／税別・送料別`}</p>
+      ${it.consult?`<div class="ld"><b>ご相談の流れ</b><span>カートに入れて送信 → メッセージでやりとり → 製作できる場合は金額をお伝えします → ご納得いただけたらご注文</span></div>`:`<div class="ld"><b>納期目安　デザイン確定から${lead(it)}</b><span>今日ご注文の場合のお届け目安：${md(addD(DESIGN_DAYS+days(it)))}ごろ</span></div>`}<p class="fnote">${FACTORY}</p>
       <p class="desc">${it.desc}</p>
-      <table class="specs">${it.spec.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("")}<tr><th>最小ロット</th><td>${MIN}個</td></tr><tr><th>納期目安</th><td>デザイン確定から${lead(it)}</td></tr></table>
+      <table class="specs">${it.spec.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("")}${it.consult?"":`<tr><th>最小ロット</th><td>${MIN}個</td></tr><tr><th>納期目安</th><td>デザイン確定から${lead(it)}</td></tr>`}</table>
       <div class="opt">${it.v?`<label for="dV">仕様</label><select id="dV">${it.v.map((v,i)=>`<option value="${i}">${v[0]}</option>`).join("")}</select>`:""}
-        <label for="dQ">数量</label><div class="qrow"><button id="dM" aria-label="減らす">−</button><input id="dQ" inputmode="numeric" value="${MIN}"><button id="dP" aria-label="増やす">＋</button></div></div>
-      <p class="sub">小計 <b id="dSub"></b>（税別）</p>
-      <button class="btn" id="dAdd">カートに入れる</button>
+        <label for="dQ">${it.consult?"ご希望の数量":"数量"}</label><div class="qrow"><button id="dM" aria-label="減らす">−</button><input id="dQ" inputmode="numeric" value="${it.consult?MIN:MIN}"><button id="dP" aria-label="増やす">＋</button></div></div>
+      <p class="sub">${it.consult?"金額はお見積もりのあとに確定します":`小計 <b id="dSub"></b>（税別）`}</p>
+      <button class="btn" id="dAdd">${it.consult?"相談内容をカートに入れる":"カートに入れる"}</button>
       <p class="note">イメージ画像・使いたいお写真・ご要望は、カートの中でアイテムごとに添付できます。<br>デザイン・製造サポート：ASOVIVA Group.</p>
     </div>
   </div>
@@ -329,12 +332,12 @@ function detail(it){
   <a class="btn more" href="#top" style="display:grid;place-items:center;text-decoration:none">商品一覧に戻る</a>`;
 }
 function bindDetail(it){
-  const q=()=>fit(parseInt(($("dQ").value||"").replace(/[^\d]/g,""),10)),vi=()=>$("dV")?+$("dV").value:0;
-  const upd=()=>{$("dPr").innerHTML=`${yen(unit(it,vi()))}<small>/ 個</small>`;$("dSub").textContent=yen(unit(it,vi())*q())};
+  const q=()=>{const n=parseInt(($("dQ").value||"").replace(/[^\d]/g,""),10);return it.consult?Math.max(1,n||1):fit(n)},vi=()=>$("dV")?+$("dV").value:0,stp=it.consult?1:STEP;
+  const upd=()=>{if(it.consult){$("dPr").textContent="お見積もり";return}$("dPr").innerHTML=`${yen(unit(it,vi()))}<small>/ 個</small>`;$("dSub").textContent=yen(unit(it,vi())*q())};
   $("dV")?.addEventListener("change",upd);
   $("dQ").addEventListener("change",()=>{$("dQ").value=q();upd()});
-  $("dM").onclick=()=>{$("dQ").value=Math.max(MIN,q()-STEP);upd()};
-  $("dP").onclick=()=>{$("dQ").value=q()+STEP;upd()};
+  $("dM").onclick=()=>{$("dQ").value=Math.max(it.consult?1:MIN,q()-stp);upd()};
+  $("dP").onclick=()=>{$("dQ").value=q()+stp;upd()};
   $("dAdd").onclick=()=>{
     const v=vi(),key=it.id+"_"+v,ln=cart.find(l=>l.key===key);
     if(ln)ln.qty+=q();else cart.push({key,id:it.id,vi:v,qty:q(),files:[],note:""});
@@ -404,16 +407,16 @@ function drawCart(){
   $("lines").innerHTML=cart.length?cart.map((l,i)=>{const it=ITEMS.find(x=>x.id===l.id);return `
   <div class="line" data-i="${i}">
     <div class="lt"><div class="ico">${svg(icOf(l.id))}</div>
-      <div><h3>${it.name}</h3><div class="v">${it.v?it.v[l.vi][0]+"・":""}${yen(unit(it,l.vi))} / 個<br>納期目安 ${lead(it)}</div></div>
+      <div><h3>${it.name}</h3><div class="v">${it.v?it.v[l.vi][0]+"・":""}${it.consult?"オーダー相談（お見積もり）":yen(unit(it,l.vi))+" / 個<br>納期目安 "+lead(it)}</div></div>
       <button class="rm" data-rm="${i}">削除</button></div>
     <div class="lq"><div class="qty"><button data-d="-1" data-i="${i}" aria-label="減らす">−</button><input id="q${i}" data-q="${i}" inputmode="numeric" value="${l.qty}" aria-label="数量"><button data-d="1" data-i="${i}" aria-label="増やす">＋</button></div>
-      <span class="ls">${yen(unit(it,l.vi)*l.qty)}</span></div>
+      <span class="ls">${it.consult?"お見積もり":yen(unit(it,l.vi)*l.qty)}</span></div>
     <div class="drop" data-drop="${i}">
       ${l.files.map((f,j)=>`<div class="th">${f.url?`<img src="${f.url}" alt="">`:esc(f.file.name.slice(-12))}<button data-fx="${i}_${j}" aria-label="添付を外す">×</button></div>`).join("")}
       <label><input type="file" multiple accept="image/*,.pdf,.ai,.eps,.svg,.psd,.zip" data-file="${i}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>画像・写真を添付</label>
-      <p class="hint">イメージ画像、使いたいお写真、ロゴ（AI・EPSも可）など（1点${MAX_FILE_MB}MBまで）</p>
+      <p class="hint">イメージ画像、使いたいお写真、ロゴ（AI・EPSも可）など（写真は${MAX_FILE_MB}MB、そのほかのデータは${MAX_DOC_MB}MBまで）</p>
     </div>
-    <textarea class="ln" data-note="${i}" placeholder="このアイテムへのご要望（入れたい文字、色など）">${esc(l.note)}</textarea>
+    <textarea class="ln" data-note="${i}" placeholder="${it.consult?"作りたいもの・サイズ・素材・ご予算・時期など、わかる範囲で教えてください":"このアイテムへのご要望（入れたい文字、色など）"}">${esc(l.note)}</textarea>
   </div>`}).join(""):`<div class="empty">カートは空です<br><button class="btn ghost" style="margin-top:16px" id="toItems">アイテムを選ぶ</button></div>`;
   $("toItems")?.addEventListener("click",()=>{closeCart();$("items").scrollIntoView({behavior:"smooth"})});
   $("who").hidden=!cart.length;
@@ -423,13 +426,15 @@ function drawCart(){
   $("taxRow").hidden=!(STRIPE&&cart.length);$("grand").textContent=yen(t+SHIP+Math.floor((t+SHIP)*.1));$("cnt").textContent=cart.length?`${cart.length}アイテム・計${p}個`:"0点";
   dueCheck();
   $("badge").textContent=cart.length;$("send").disabled=!cart.length;
+  const hc=hasConsult();$("send").textContent=hc?"相談・注文を送る（お支払いはお見積もりのあと）":STRIPE?"お支払いへ進む":"注文を送る";
+  $("consultNote").hidden=!hc;
   $("badge").dataset.n=cart.length;
 }
 drawCart();
 
 function dueCheck(){
   const m=$("dueMsg");if(!cart.length){m.textContent="";return}
-  const mx=Math.max(...cart.map(l=>days(ITEMS.find(x=>x.id===l.id))));
+  const mx=Math.max(...cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id);return it.consult?0:days(it)}));
   const a=addD(DESIGN_DAYS+mx),b=addD(DESIGN_DAYS+mx+7);
   let t=`このご注文のお届け目安：${md(a)}ごろ（デザイン確定までの期間を含む目安です）`,ng=false;
   const v=$("due").value;
@@ -442,11 +447,11 @@ L.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.rm){const l=cart[+b.dataset.rm];l.files.forEach(f=>f.url&&URL.revokeObjectURL(f.url));cart.splice(+b.dataset.rm,1);return drawCart()}
   if(b.dataset.fx){const[i,j]=b.dataset.fx.split("_").map(Number),f=cart[i].files[j];f.url&&URL.revokeObjectURL(f.url);cart[i].files.splice(j,1);return drawCart()}
-  if(b.dataset.d){const l=cart[+b.dataset.i];l.qty=Math.max(MIN,l.qty+STEP*+b.dataset.d);drawCart()}
+  if(b.dataset.d){const l=cart[+b.dataset.i],c=ITEMS.find(x=>x.id===l.id)?.consult;l.qty=Math.max(c?1:MIN,l.qty+(c?1:STEP)*+b.dataset.d);drawCart()}
 });
 L.addEventListener("change",e=>{
   const t=e.target;
-  if(t.dataset.q){let n=parseInt(t.value.replace(/[^\d]/g,""),10)||MIN;cart[+t.dataset.q].qty=fit(n);drawCart()}
+  if(t.dataset.q){const l=cart[+t.dataset.q],c=ITEMS.find(x=>x.id===l.id)?.consult;let n=parseInt(t.value.replace(/[^\d]/g,""),10)||(c?1:MIN);l.qty=c?Math.max(1,n):fit(n);drawCart()}
   if(t.dataset.file){addFiles(+t.dataset.file,t.files)}
 });
 L.addEventListener("input",e=>{if(e.target.dataset.note)cart[+e.target.dataset.note].note=e.target.value});
@@ -457,7 +462,8 @@ L.addEventListener("drop",e=>{const d=e.target.closest(".drop");if(!d)return;e.p
 function addFiles(i,list){
   const err=$("err");err.hidden=true;
   for(const file of list){
-    if(file.size>MAX_FILE_MB*1048576){err.textContent=`${file.name} は${MAX_FILE_MB}MBを超えています`;err.hidden=false;continue}
+    const isImg=/^image\/(jpeg|png|webp|gif)$/.test(file.type);
+    if(file.size>(isImg?MAX_FILE_MB:MAX_DOC_MB)*1048576){err.textContent=`${file.name} は${isImg?MAX_FILE_MB:MAX_DOC_MB}MBを超えています${isImg?"":"（写真以外のデータは10MBまで）"}`;err.hidden=false;continue}
     const fo={file,url:/^image\/(png|jpe?g|webp|gif|svg\+xml)$/.test(file.type)?URL.createObjectURL(file):""};cart[i].files.push(fo);
     // AI・EPS・PDFは中身を絵にしてサムネイルを出す
     if(!fo.url&&window.AIView&&AIView.isVector(file.name))AIView.render(file,{max:200}).then(r=>{fo.url=r.canvas.toDataURL("image/png");drawCart()}).catch(()=>{});
@@ -507,7 +513,7 @@ const b64=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.re
 
 function summary(){
   let t=0;const rows=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id),u=unit(it,l.vi),s=u*l.qty;t+=s;
-    return `・${it.name}${it.v?"（"+it.v[l.vi][0]+"）":""}　${l.qty}個 × ${yen(u)} = ${yen(s)}\n　納期目安：${lead(it)}\n　添付：${l.files.length}点${l.note?"\n　ご要望："+l.note:""}`});
+    return `・${it.name}${it.v?"（"+it.v[l.vi][0]+"）":""}　${l.qty}個 × ${it.consult?"お見積もり":yen(u)+" = "+yen(s)}\n　納期目安：${it.consult?"ご相談":lead(it)}\n　添付：${l.files.length}点${l.note?"\n　ご要望："+l.note:""}`});
   const tax=Math.floor((t+SHIP)*.1);
   return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`組：${$("kumi").value||"—"}`,`メール：${$("email").value.trim()}`,`そのほかのご連絡先：${$("contact").value.trim()||"—"}`,`お受け取り希望日：${$("due").value||"未定"}`,(a=>`お届け先：〒${a.zip} ${a.addr}　${a.name} 様　TEL ${a.tel}`)(getShip()),`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,...(SHIP?[`送料：${yen(SHIP)}`]:[]),`消費税：${yen(tax)}`,`合計：${yen(t+SHIP+tax)}（税込${SHIP||STRIPE?"":"・送料別"}）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
 }
@@ -515,21 +521,25 @@ function summary(){
 const doneMsg=no=>{const p=tokInfo(ss("gl_token"));return `<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>確認のメールをお送りしました。内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><p>ご注文の状況は<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>で確認できます${p&&p.k==="s"?"":"（受付番号とメールアドレスでも確認できます）"}。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`};
 async function sendSecure(text,D){
   try{
-    const items=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id);return{id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",qty:l.qty,note:l.note,files:l.files.map(f=>({name:f.file.name,type:f.file.type}))}});
+    $("st").textContent="添付を準備しています";
+    for(const l of cart)for(const f of l.files)if(!f.ready)f.ready=await shrink(f.file);
+    const items=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id);return{id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",qty:l.qty,note:l.note,files:l.files.map(f=>({name:f.ready.name,type:f.ready.type||"application/octet-stream",size:f.ready.size}))}});
     $("st").textContent="注文を送信しています";
     const sel=$("shipSel"),isNew=sel.hidden||sel.value==="new";
     const r=await api("submit",{token:ss("gl_token")||"",ship:getShip(),saveShip:isNew&&!$("saveRow").hidden&&$("saveShip").checked,customer:{name:$("name").value.trim(),email:$("email").value.trim(),kumi:$("kumi").value,contact:$("contact").value.trim(),due:$("due").value,use:$("use").value.trim(),memo:$("memo").value.trim()},items});
     const all=cart.flatMap(l=>l.files);let done=0;
     for(let i=0;i<all.length;i++){
       $("st").textContent=`添付を送信しています（${i+1}/${all.length}）`;
-      const sm=await shrink(all[i].file),type=sm.type||"application/octet-stream";
-      await api("file",{ticket:r.ticket,key:r.files[i],data:"data:"+type+";base64,"+await b64(sm)});
+      const sm=all[i].ready,type=sm.type||"application/octet-stream",up=(r.uploads||[])[i];
+      if(up){const pr=await fetch(up.url,{method:"PUT",headers:{"Content-Type":type,"x-upsert":"false"},body:sm});if(!pr.ok)throw new Error("添付を送れませんでした（"+pr.status+"）");await api("file_done",{ticket:r.ticket,key:up.key})}
+      else await api("file",{ticket:r.ticket,key:r.files[i],data:"data:"+type+";base64,"+await b64(sm)});
       done++;$("pg").style.width=(done/all.length*100)+"%";
     }
     $("pg").style.width="100%";
     D.innerHTML=doneMsg(r.no);$("no").textContent=r.no;
     cart.splice(0);drawCart();$("f").reset();fillShip([]);member();closeCart();$("cl").onclick=()=>$("dlg").close();
-    if(STRIPE){D.querySelector("h2").textContent="お支払いページへ移動します";await pay(r.order)}
+    if(r.consult){D.querySelector("h2").textContent="ご相談を受け付けました";D.querySelectorAll("p").forEach((p,i)=>{if(i)p.remove()});D.querySelector("p").innerHTML=`受付番号：<b>${esc(r.no)}</b><br>確認のメールをお送りしました。製作できるかどうかと金額は、<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>のメッセージでお知らせします。お支払いは、お見積もりにご納得いただいてからです。`}
+    else if(STRIPE){D.querySelector("h2").textContent="お支払いページへ移動します";await pay(r.order)}
   }catch(x){
     D.innerHTML=`<h2>送信できませんでした</h2><p id="em"></p><p>時間をおいてもう一度お試しいただくか、${esc(MAIL)} までご連絡ください。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`;
     $("em").textContent=x.message;$("cl").onclick=()=>$("dlg").close();
