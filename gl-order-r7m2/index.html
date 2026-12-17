@@ -193,7 +193,7 @@ footer p{margin:4px 0}
         <div><label for="name">お名前（芸名）<em>必須</em></label><input type="text" id="name" autocomplete="off"></div>
         <div><label for="kumi">組</label><select id="kumi"><option value="">選択</option><option>花組</option><option>月組</option><option>雪組</option><option>星組</option><option>宙組</option><option>専科</option><option>その他</option></select></div>
         <div><label for="email">メールアドレス<em>必須</em></label><input type="email" id="email" autocomplete="email" inputmode="email" placeholder="ご注文の確認・マイページに使います"></div>
-        <div><label for="contact">そのほかのご連絡先</label><input type="text" id="contact" autocomplete="off" placeholder="LINE IDなど（任意）"></div>
+        <p class="full fnote" style="margin:0">ご連絡はすべて、このメールアドレスとマイページのメッセージで行います。</p>
         <div class="full shipH"><h3>お届け先</h3><select id="shipSel" hidden aria-label="お届け先を選ぶ"></select></div>
         <div class="sn"><label for="sName">宛名<em>必須</em></label><input type="text" id="sName" autocomplete="shipping name"></div>
         <div class="sn"><label for="sTel">電話番号<em>必須</em></label><input type="tel" id="sTel" autocomplete="shipping tel" inputmode="tel" placeholder="配送会社からの連絡用"></div>
@@ -372,7 +372,7 @@ function member(){
   $("email").value=p.e;$("email").readOnly=true;
   m.innerHTML=`${esc(p.e)} でログイン中（<a href="mypage/">マイページ</a>）`;
   shipMode();
-  api("profile",{token:t}).then(j=>{const f=j.profile;if(!f)return;fillShip(f.addresses);if(!$("name").value)$("name").value=f.name||"";if(!$("kumi").value)$("kumi").value=f.kumi||"";if(!$("contact").value)$("contact").value=f.contact||""}).catch(()=>{});
+  api("profile",{token:t}).then(j=>{const f=j.profile;if(!f)return;fillShip(f.addresses);if(!$("name").value)$("name").value=f.name||"";if(!$("kumi").value)$("kumi").value=f.kumi||""}).catch(()=>{});
 }
 let ADDR=[];
 function shipMode(){const sel=$("shipSel"),neu=sel.hidden||sel.value==="new";document.querySelectorAll(".sn").forEach(e=>e.hidden=!neu);$("saveRow").hidden=!(neu&&tokInfo(ss("gl_token"))?.k==="s")}
@@ -515,7 +515,7 @@ function summary(){
   let t=0;const rows=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id),u=unit(it,l.vi),s=u*l.qty;t+=s;
     return `・${it.name}${it.v?"（"+it.v[l.vi][0]+"）":""}　${l.qty}個 × ${it.consult?"お見積もり":yen(u)+" = "+yen(s)}\n　納期目安：${it.consult?"ご相談":lead(it)}\n　添付：${l.files.length}点${l.note?"\n　ご要望："+l.note:""}`});
   const tax=Math.floor((t+SHIP)*.1);
-  return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`組：${$("kumi").value||"—"}`,`メール：${$("email").value.trim()}`,`そのほかのご連絡先：${$("contact").value.trim()||"—"}`,`お受け取り希望日：${$("due").value||"未定"}`,(a=>`お届け先：〒${a.zip} ${a.addr}　${a.name} 様　TEL ${a.tel}`)(getShip()),`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,...(SHIP?[`送料：${yen(SHIP)}`]:[]),`消費税：${yen(tax)}`,`合計：${yen(t+SHIP+tax)}（税込${SHIP||STRIPE?"":"・送料別"}）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
+  return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`組：${$("kumi").value||"—"}`,`メール：${$("email").value.trim()}`,`お受け取り希望日：${$("due").value||"未定"}`,(a=>`お届け先：〒${a.zip} ${a.addr}　${a.name} 様　TEL ${a.tel}`)(getShip()),`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,...(SHIP?[`送料：${yen(SHIP)}`]:[]),`消費税：${yen(tax)}`,`合計：${yen(t+SHIP+tax)}（税込${SHIP||STRIPE?"":"・送料別"}）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
 }
 
 const doneMsg=no=>{const p=tokInfo(ss("gl_token"));return `<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>確認のメールをお送りしました。内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><p>ご注文の状況は<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>で確認できます${p&&p.k==="s"?"":"（受付番号とメールアドレスでも確認できます）"}。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`};
@@ -526,7 +526,7 @@ async function sendSecure(text,D){
     const items=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id);return{id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",qty:l.qty,note:l.note,files:l.files.map(f=>({name:f.ready.name,type:f.ready.type||"application/octet-stream",size:f.ready.size}))}});
     $("st").textContent="注文を送信しています";
     const sel=$("shipSel"),isNew=sel.hidden||sel.value==="new";
-    const r=await api("submit",{token:ss("gl_token")||"",ship:getShip(),saveShip:isNew&&!$("saveRow").hidden&&$("saveShip").checked,customer:{name:$("name").value.trim(),email:$("email").value.trim(),kumi:$("kumi").value,contact:$("contact").value.trim(),due:$("due").value,use:$("use").value.trim(),memo:$("memo").value.trim()},items});
+    const r=await api("submit",{token:ss("gl_token")||"",ship:getShip(),saveShip:isNew&&!$("saveRow").hidden&&$("saveShip").checked,customer:{name:$("name").value.trim(),email:$("email").value.trim(),kumi:$("kumi").value,due:$("due").value,use:$("use").value.trim(),memo:$("memo").value.trim()},items});
     const all=cart.flatMap(l=>l.files);let done=0;
     for(let i=0;i<all.length;i++){
       $("st").textContent=`添付を送信しています（${i+1}/${all.length}）`;
@@ -567,7 +567,7 @@ $("send").addEventListener("click",async()=>{
       const u=unit(it,l.vi);t+=u*l.qty;
       items.push({id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",lead:lead(it),qty:l.qty,unit:u,note:l.note,files})}
     $("st").textContent="注文を送信しています";
-    await put(oid,{no,at:now.toISOString(),brand:BRAND,customer:{ship:getShip(),name:$("name").value.trim().slice(0,200),email:$("email").value.trim().toLowerCase().slice(0,254),kumi:$("kumi").value,contact:$("contact").value.trim().slice(0,300),due:$("due").value,use:$("use").value.trim().slice(0,500),memo:$("memo").value.trim().slice(0,4000)},items,total:t,summary:text});
+    await put(oid,{no,at:now.toISOString(),brand:BRAND,customer:{ship:getShip(),name:$("name").value.trim().slice(0,200),email:$("email").value.trim().toLowerCase().slice(0,254),kumi:$("kumi").value,due:$("due").value,use:$("use").value.trim().slice(0,500),memo:$("memo").value.trim().slice(0,4000)},items,total:t,summary:text});
     $("pg").style.width="100%";
     D.innerHTML=`<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`;
     $("no").textContent=no;cart.splice(0);drawCart();$("f").reset();closeCart();$("cl").onclick=()=>$("dlg").close();
