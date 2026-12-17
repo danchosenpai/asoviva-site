@@ -147,11 +147,12 @@
   function poolBlock(a) {
     var pools = a.parties.filter(function (p) { return /プール/.test(p.name); });
     if (!pools.length) return "";
-    var es = entriesOf(a), byY = {};
+    // calcFrom（例 2026-01）があれば、それより前（清算済み）は合計に入れない
+    var from = a.calcFrom || "", es = entriesOf(a).filter(function (e) { return e.ym >= from; }), byY = {};
     es.forEach(function (e) { var y = e.ym.slice(0, 4); byY[y] = (byY[y] || 0) + (e.kind === "inc" ? 1 : -1) * (+e.amount || 0); });
     var ys = Object.keys(byY).sort(), all = sum(ys, function (y) { return byY[y]; });
     return pools.map(function (p) {
-      return "<div class='half'><div class='hh'><h2>" + esc(p.name) + "の合計（これまで全部）</h2><span class='muted'>（収益−経費）×" + Math.round(p.rate * 1000) / 10 + "%</span></div>" +
+      return "<div class='half'><div class='hh'><h2>" + esc(p.name) + "の合計（" + (from ? (+from.slice(0, 4)) + "年" + (+from.slice(5)) + "月から" : "これまで全部") + "）</h2><span class='muted'>（収益−経費）×" + Math.round(p.rate * 1000) / 10 + "%</span></div>" +
         "<div class='tbl'><table class='pay'><tr><th></th>" + ys.map(function (y) { return "<th>" + y + "年</th>"; }).join("") + "<th class='sub'>合計</th></tr>" +
         "<tr class='pt'><th>" + esc(p.name) + "</th>" + ys.map(function (y) { return "<td>" + num(Math.round(byY[y] * p.rate)) + "</td>"; }).join("") + "<td class='sub'><b>" + num(Math.round(all * p.rate)) + "</b></td></tr></table></div></div>";
     }).join("");
