@@ -8,7 +8,7 @@ const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SK = Deno.env.get("STRIPE_SECRET_KEY") || "";
 const ORIGINS = ["https://asoviva.online", "https://www.asoviva.online"];
 
-const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6 };
+const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, volStep: 50, volDisc: 10, consultFrom: 300 };
 
 function cors(origin: string | null) {
   const o = origin && (ORIGINS.includes(origin) || origin.startsWith("http://localhost")) ? origin : ORIGINS[0];
@@ -69,9 +69,11 @@ Deno.serve(async (req) => {
       if (it.v && vi < 0) return json({ error: `「${li.name}」の仕様が変更されています。お手数ですが、もう一度ご注文ください` }, 409, h);
       const base = (+it.cost || 0) + (vi >= 0 ? +it.v[vi][1] || 0 : 0) + (+st.margin || 0);
       const fee = Math.min(20, Math.max(0, +st.feeRate || 0)); // 決済手数料は価格に含める（注文ページと同じ計算）
-      const unit = (fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base) + (vi >= 0 ? Math.round(+it.v[vi][2] || 0) : 0);
+      const vd = Math.max(0, +st.volDisc || 0) * Math.floor(Math.max(0, Math.floor(+li.qty) - (+st.min || 50)) / Math.max(1, +st.volStep || 50));
+      const unit = -vd + (fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base) + (vi >= 0 ? Math.round(+it.v[vi][2] || 0) : 0);
       const qty = Math.floor(+li.qty);
       if (!(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) return json({ error: "数量が正しくありません" }, 400, h);
+      if (+st.consultFrom > 0 && qty >= +st.consultFrom) return json({ error: "数量が正しくありません" }, 400, h);
       lines.push({ name: it.name + (vi >= 0 ? `（${it.v[vi][0]}）` : ""), unit, qty });
     }
     const sub = lines.reduce((a, l) => a + l.unit * l.qty, 0);

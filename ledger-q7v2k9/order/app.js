@@ -154,6 +154,8 @@
       field("原価に乗せる金額（1個あたり・円）", "margin", s.margin, "number") + field("最小ロット（個）", "min", s.min, "number") + field("追加の単位（個）", "step", s.step, "number") +
       field("製作の納期（日）※商品ごとに指定がないとき", "leadDays", s.leadDays, "number") + field("デザイン確定までの目安（日）", "designDays", s.designDays, "number") +
       field("送料（1注文あたり・税別・円）0なら送料なし", "shipping", s.shipping || 0, "number") +
+      field("まとめ割：何個ごとに安くするか（個）", "volStep", s.volStep == null ? 50 : s.volStep, "number") + field("まとめ割：1回ごとに1個あたり何円引くか（0ならなし）", "volDisc", s.volDisc == null ? 10 : s.volDisc, "number") +
+      field("この個数以上はオーダー相談にする（個）0なら上限なし", "consultFrom", s.consultFrom == null ? 300 : s.consultFrom, "number") +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>価格に含める決済手数料（%）Stripeは3.6%。0なら含めない</span><input name='feeRate' type='number' step='0.1' min='0' max='20' value='" + esc(s.feeRate == null ? 3.6 : s.feeRate) + "' style='" + IN + "'></label>" +
       "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:4px 0 16px'><input type='checkbox' name='stripe'" + (s.stripe ? " checked" : "") + "> 注文時にStripeで支払ってもらう（Stripeの設定が終わってからオンにする）</label>" +
       "<button type='submit' class='btn'>保存する</button></form>" +
@@ -273,8 +275,8 @@
     if (kind === "settings") {
       var s = SH.settings; s.brand = f.brand.value.trim(); s.mail = f.mail.value.trim();
       s.stripe = f.stripe.checked; s.feeRate = Math.min(20, Math.max(0, parseFloat(f.feeRate.value) || 0));
-      ["margin", "min", "step", "leadDays", "designDays", "shipping"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
-      if (!s.min) s.min = 1; if (!s.step) s.step = 1;
+      ["margin", "min", "step", "leadDays", "designDays", "shipping", "volStep", "volDisc", "consultFrom"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
+      if (!s.min) s.min = 1; if (!s.step) s.step = 1; if (!s.volStep) s.volStep = 50;
       save("設定を保存しました");
     }
     if (kind === "item") {

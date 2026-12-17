@@ -16,7 +16,7 @@ const MYPAGE = SITE + "/gl-order-r7m2/mypage/";
 const ORIGINS = [SITE, "https://www.asoviva.online"];
 // 管理画面から読み書きしてよいキー（すべて非公開）
 const ADMIN_KEYS = ["asv_order_", "asv_ofile_", "asv_opay_", "asv_opaid_", "asv_oproof_", "asv_oappr_", "asv_ocust_", "asv_omsg_"];
-const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, brand: "GOODS LIST" };
+const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, brand: "GOODS LIST", volStep: 50, volDisc: 10, consultFrom: 300 };
 const STAGES = ["注文受付", "入金確認", "デザイン確認中", "製作中", "発送済み"];
 const DAY = 86400000;
 const BUCKET = "goods-orders";
@@ -176,6 +176,8 @@ const shipText = (a: any) => `〒${a.zip.slice(0, 3)}-${a.zip.slice(3)} ${a.addr
 const NOTICE = "※製造は日本の自社工場と中国の提携工場で行っています。中国の工場で製造するアイテムは、税関・輸入の手続きによりお届けが遅れる場合があります。日程には余裕をもってご注文ください。";
 
 /* ---------- 価格（注文ページ・create-checkout と同じ計算） ---------- */
+// まとめ割：最小ロットから volStep 個ごとに1個 volDisc 円引き
+function volDisc(qty: number, st: any) { return Math.max(0, +st.volDisc || 0) * Math.floor(Math.max(0, qty - (+st.min || 50)) / Math.max(1, +st.volStep || 50)); }
 function priceOf(it: any, vi: number, st: any) {
   const base = (+it.cost || 0) + (vi >= 0 ? +it.v[vi][1] || 0 : 0) + (+st.margin || 0);
   const fee = Math.min(20, Math.max(0, +st.feeRate || 0));
@@ -249,7 +251,8 @@ async function submit(b: any, ip: string) {
     if (it.v && vi < 0) fail(409, `「${it.name}」の仕様が変更されています。ページを読み込み直してください`);
     const qty = Math.floor(+li.qty);
     if (it.consult ? !(qty >= 1 && qty <= 100000) : !(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) fail(400, "数量が正しくありません");
-    const unit = it.consult ? 0 : priceOf(it, vi, st);
+    if (!it.consult && +st.consultFrom > 0 && qty >= +st.consultFrom) fail(400, `${st.consultFrom}個以上は「その他のアイテム（オーダー相談）」からご相談ください`);
+    const unit = it.consult ? 0 : priceOf(it, vi, st) - volDisc(qty, st);
     total += unit * qty;
     const files = (Array.isArray(li.files) ? li.files : []).slice(0, 20).map((f: any) => {
       const type = str(f.type, 100), size = Math.floor(+f.size || 0), img = /^image\/(jpeg|png|webp|gif)$/.test(type);
