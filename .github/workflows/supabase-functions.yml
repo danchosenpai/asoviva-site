@@ -1,14 +1,23 @@
-# Stripe 決済用のサーバー関数（supabase/functions）を Supabase に自動で反映する
+# 小ロット注文のサーバー関数（supabase/functions）を Supabase に自動で反映し、注文データを非公開にする
 # 必要なリポジトリのシークレット：
-#   SUPABASE_ACCESS_TOKEN … Supabase の Account → Access Tokens で作るトークン
+#   SUPABASE_ACCESS_TOKEN … Supabase の Account → Access Tokens で作るトークン（これがないと何もしない）
+#   RESEND_API_KEY        … Resend の API キー（ログインコード・お知らせメールの送信）
 #   STRIPE_SECRET_KEY     … Stripe の秘密鍵（sk_live_… / テスト中は sk_test_…）
 #   STRIPE_WEBHOOK_SECRET … Stripe の Webhook 画面の署名シークレット（whsec_…）
+# 任意：MAIL_FROM（送信元。初期値 GOODS LIST <no-reply@mail.goodslist.jp>）、ADMIN_EMAILS（管理者のメール。カンマ区切り）
+#
+# 注文データの非公開化（RLS）は、RESEND_API_KEY があり（＝管理者がコードでログインできる）、
+# 新しい注文ページが公開されているのを確かめてから行う。元に戻すときは手動実行で「rls」を off にする。
 name: Supabase 関数の反映
 on:
   push:
     branches: [main]
     paths: ["supabase/functions/**", ".github/workflows/supabase-functions.yml"]
   workflow_dispatch:
+    inputs:
+      rls:
+        description: "注文データの非公開化（on / off）"
+        default: "on"
 permissions:
   contents: read
 concurrency: supabase-functions
@@ -18,6 +27,7 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT: vduuhohrloyouzelbmxa
+      TABLE: kv_store_c6e4d527
     steps:
       - uses: actions/checkout@v4
       - name: 準備ができているか確認
@@ -28,18 +38,68 @@ jobs:
         if: steps.ready.outputs.go == '1'
         with:
           version: latest
-      - name: Stripe の鍵を登録
+      - name: 秘密の値を登録
         if: steps.ready.outputs.go == '1'
         env:
           SK: ${{ secrets.STRIPE_SECRET_KEY }}
           WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          RS: ${{ secrets.RESEND_API_KEY }}
+          MF: ${{ secrets.MAIL_FROM }}
+          AE: ${{ secrets.ADMIN_EMAILS }}
         run: |
-          args=""
-          [ -n "$SK" ] && args="$args STRIPE_SECRET_KEY=$SK"
-          [ -n "$WH" ] && args="$args STRIPE_WEBHOOK_SECRET=$WH"
-          if [ -n "$args" ]; then supabase secrets set --project-ref "$PROJECT" $args; fi
+          args=()
+          [ -n "$SK" ] && args+=("STRIPE_SECRET_KEY=$SK")
+          [ -n "$WH" ] && args+=("STRIPE_WEBHOOK_SECRET=$WH")
+          [ -n "$RS" ] && args+=("RESEND_API_KEY=$RS")
+          [ -n "$MF" ] && args+=("MAIL_FROM=$MF")
+          [ -n "$AE" ] && args+=("ADMIN_EMAILS=$AE")
+          if [ ${#args[@]} -gt 0 ]; then supabase secrets set --project-ref "$PROJECT" "${args[@]}"; fi
       - name: 関数を反映
         if: steps.ready.outputs.go == '1'
         run: |
+          supabase functions deploy order-api --project-ref "$PROJECT" --no-verify-jwt
           supabase functions deploy create-checkout --project-ref "$PROJECT" --no-verify-jwt
           supabase functions deploy stripe-webhook --project-ref "$PROJECT" --no-verify-jwt
+      - name: 注文データを非公開にする（RLS）
+        if: steps.ready.outputs.go == '1'
+        env:
+          RS: ${{ secrets.RESEND_API_KEY }}
+          MODE: ${{ github.event.inputs.rls || 'on' }}
+        run: |
+          set -euo pipefail
+          q() { python3 -c 'import json,sys;print(json.dumps({"query":sys.stdin.read()}))' | curl -sf -X POST "https://api.supabase.com/v1/projects/$PROJECT/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d @-; echo; }
+          echo "今の設定："; echo "select policyname, permissive, cmd, roles::text from pg_policies where tablename='$TABLE'; select relrowsecurity from pg_class where oid='public.$TABLE'::regclass;" | q
+          if [ "$MODE" = "off" ]; then
+            echo "drop policy if exists asv_private_block on public.$TABLE;" | q
+            echo "非公開化を解除しました"; exit 0
+          fi
+          if [ -z "$RS" ]; then echo "RESEND_API_KEY が未設定のため、非公開化は保留します（管理画面にログインできなくなるため）"; exit 0; fi
+          # 関数が動いているか
+          ANON=$(grep -o 'anonKey: "[^"]*"' ledger-q7v2k9/config.js | cut -d'"' -f2)
+          curl -sf -X POST "https://$PROJECT.supabase.co/functions/v1/order-api" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" -H "Content-Type: application/json" -d '{"action":"ping"}' | grep -q '"ok":true'
+          # 新しい注文ページ・管理画面が公開されるまで待つ（古いページは直接保存するため）
+          for i in $(seq 1 40); do
+            if curl -sf "https://asoviva.online/gl-order-r7m2/?t=$i" | grep -q 'order-api' && curl -sf "https://asoviva.online/ledger-q7v2k9/core.js?t=$i" | grep -q 'order-api'; then ok=1; break; fi
+            sleep 15
+          done
+          [ "${ok:-0}" = 1 ] || { echo "新しいページの公開を確認できないため、非公開化は保留します"; exit 0; }
+          q <<SQL
+          create or replace function public.asv_is_private(k text) returns boolean language sql immutable as \$f\$
+            select starts_with(k,'asv_order_') or starts_with(k,'asv_ofile_') or starts_with(k,'asv_opay') or starts_with(k,'asv_oproof_')
+                or starts_with(k,'asv_oappr_') or starts_with(k,'asv_ocust_') or starts_with(k,'asv_otp_')
+          \$f\$;
+          do \$d\$ begin
+            if not (select relrowsecurity from pg_class where oid='public.$TABLE'::regclass) then
+              create policy asv_open on public.$TABLE for all to anon, authenticated using (true) with check (true);
+              alter table public.$TABLE enable row level security;
+            end if;
+          end \$d\$;
+          drop policy if exists asv_private_block on public.$TABLE;
+          create policy asv_private_block on public.$TABLE as restrictive for all to anon, authenticated
+            using (not public.asv_is_private(key)) with check (not public.asv_is_private(key));
+          SQL
+          # 確認：公開の鍵では注文を読めず、商品データは読める
+          n=$(curl -sf "https://$PROJECT.supabase.co/rest/v1/$TABLE?key=like.asv_order_*&select=key&limit=5" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')
+          s=$(curl -sf "https://$PROJECT.supabase.co/rest/v1/$TABLE?key=eq.asv_shop&select=key" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')
+          echo "公開の鍵で読める注文：$n 件（0 が正しい）／商品データ：$s 件（1 が正しい）"
+          [ "$n" = 0 ] && [ "$s" = 1 ]

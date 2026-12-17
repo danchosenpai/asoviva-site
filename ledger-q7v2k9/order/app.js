@@ -3,6 +3,8 @@
    注文：キー asv_order_*（注文ページ https://asoviva.online/gl-order-r7m2/ から送信）
    添付：キー asv_ofile_*　／　対応状況・メモ：キー asv_order_meta
    支払い（Stripe）：請求 asv_opay_*／入金 asv_opaid_*（supabase/functions が書く）
+   デザイン案：asv_oproof_*（版は asv_order_meta.proof）／お客様の返事：asv_oappr_*
+   ※ 注文まわりのキーはサーバー関数 order-api 経由でしか読み書きできない（core.js が自動で切り替える）
    商品・価格・納期・設定：キー asv_shop　／　商品写真：キー asv_shopimg_<商品ID>
    ========================================================= */
 (function () {
@@ -10,11 +12,13 @@
   var A = window.ASV, esc = A.esc, yen = A.yen, sum = A.sum, app = document.getElementById("app");
   var SHOP = "asv_shop", META = "asv_order_meta", FORM = location.origin + "/gl-order-r7m2/";
   var DEF = window.SHOP_DEFAULT;
-  var STATUS = ["新規", "見積もり済み", "デザイン中", "製作中", "発送済み", "完了", "キャンセル"];
+  var STATUS = ["新規", "見積もり済み", "入金確認", "デザイン中", "製作中", "発送済み", "完了", "キャンセル"];
   var ICONS = [["tapestry", "タペストリー"], ["scarf", "スカーフ"], ["tote", "トート"], ["towel", "タオル"], ["pouch", "ポーチ"], ["kinchaku", "巾着"], ["opera", "ストラップ"], ["ticket", "チケットファイル"], ["acsta", "アクスタ"], ["ackey", "アクキー"], ["mirror", "ミラー"], ["sticker", "ステッカー"], ["pcard", "ポストカード"], ["box", "その他"]];
-  var S = { tab: "orders", show: "open" }, O = [], M = null, SH = null, IMG = {}, PAY = {}, PAID = {};
+  var S = { tab: "orders", show: "open" }, O = [], M = null, SH = null, IMG = {}, PAY = {}, PAID = {}, APPR = {};
+  var CARRIERS = ["ヤマト運輸", "日本郵便", "佐川急便", "その他"];
+  // お客様マイページでの見え方：注文受付 → 入金確認 → デザイン確認中 → 製作中 → 発送済み
 
-  function initM(v) { v = v && typeof v === "object" ? v : {}; v.status = v.status || {}; v.memo = v.memo || {}; return v; }
+  function initM(v) { v = v && typeof v === "object" ? v : {}; v.status = v.status || {}; v.memo = v.memo || {}; v.track = v.track || {}; v.proof = v.proof || {}; return v; }
   function initShop(v) {
     v = v && typeof v === "object" && v.items ? v : JSON.parse(JSON.stringify(DEF));
     v.settings = Object.assign({}, DEF.settings, v.settings || {});
@@ -69,7 +73,7 @@
         "<b style='font-size:16px'>" + esc(c.name || "（名前なし）") + "</b><span class='muted small'>" + esc(v.no || "") + "　" + dt(v.at) + "</span><b>" + yen(v.total) + "</b>" +
         "<span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" + payTag(r.key) + "</summary>" +
         "<table class='mini' style='margin-top:12px;width:100%'>" +
-        [["組", c.kumi], ["ご連絡先", c.contact], ["お受け取り希望日", c.due ? c.due.replace(/-/g, "/") : "未定"], ["用途", c.use], ["全体のご要望", c.memo]].map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>" +
+        [["組", c.kumi], ["お届け先", c.ship ? "〒" + c.ship.zip + " " + c.ship.addr + "\n" + c.ship.name + " 様　TEL " + c.ship.tel : ""], ["ご連絡先", c.contact], ["お受け取り希望日", c.due ? c.due.replace(/-/g, "/") : "未定"], ["用途", c.use], ["全体のご要望", c.memo]].map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>" +
         "<table class='mini' style='margin-top:12px;width:100%'><tr><th style='text-align:left'>アイテム</th><th>数量</th><th>単価</th><th>小計</th></tr>" +
         (v.items || []).map(function (i) {
           return "<tr><td style='text-align:left;white-space:normal'><b>" + esc(i.name) + "</b>" + (i.variant ? "（" + esc(i.variant) + "）" : "") + "<br><span class='muted small'>納期目安 " + esc(i.lead || "") + "</span>" + (i.note ? "<br><span class='small'>ご要望：" + esc(i.note).replace(/\n/g, "<br>") + "</span>" : "") +
@@ -77,11 +81,32 @@
             "</td><td>" + i.qty + "</td><td>" + yen(i.unit) + "</td><td>" + yen(i.unit * i.qty) + "</td></tr>";
         }).join("") + "<tr><th style='text-align:left'>合計（税別）</th><td></td><td></td><td><b>" + yen(v.total) + "</b></td></tr></table>" +
         (nf ? "<p class='muted small' style='margin-top:6px'>添付 " + nf + "点。画像を押すと保存できます。</p>" : "") +
+        extra(r) +
         "<p style='margin-top:12px'><textarea data-a='memo' data-k='" + r.key + "' placeholder='社内メモ（お客さんには見えません）' style='width:100%;min-height:60px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + esc((M.memo || {})[r.key] || "") + "</textarea></p>" +
         "<p style='margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><select data-a='status' data-k='" + r.key + "' style='padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + STATUS.map(function (x) { return "<option" + (x === s ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
         "<button type='button' class='ghost' data-a='sum' data-k='" + r.key + "'>注文内容をコピー</button></p></details>";
     }).join("");
   }
+
+  /* お客様とのやり取り（メール・デザイン案・配送） */
+  function extra(r) {
+    var k = r.key, v = r.value, c = v.customer || {}, tr = M.track[k] || {}, pr = M.proof[k], ap = APPR[sfx(k)], B = "padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit";
+    if (ap && pr && ap.v !== pr.v) ap = null;
+    var h = "<div style='margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px'>" +
+      "<p class='small' style='margin:0 0 8px'><b>お客様のメール</b>（マイページのログインに使います）<br><input data-a='email' data-k='" + k + "' type='email' value='" + esc(c.email || "") + "' placeholder='未登録' style='" + B + ";width:100%;max-width:360px;margin-top:4px'></p>" +
+      "<p class='small' style='margin:12px 0 6px'><b>デザイン案</b>" + (pr ? "　第" + pr.v + "版（" + dt(pr.at) + "）" : "　まだ送っていません") + "</p>";
+    if (pr) {
+      h += "<div style='display:flex;gap:8px;flex-wrap:wrap'>" + pr.files.map(function (f) { return "<a href='#' data-a='file' data-f='" + esc(f.key) + "' data-n='" + esc(f.name) + "' style='display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--line);border-radius:6px;font-size:10px;overflow:hidden;text-align:center;text-decoration:none'>" + esc(f.name.slice(-14)) + "</a>"; }).join("") + "</div>";
+      h += ap ? "<p class='small' style='margin:8px 0 0'>" + (ap.ok ? "<span class='tag inc'>お客様OK</span>" : "<span class='tag' style='color:#b3261e'>修正のお願い</span>") + "　" + dt(ap.at) + (ap.comment ? "<br>" + esc(ap.comment).replace(/\n/g, "<br>") : "") + "</p>" : "<p class='muted small' style='margin:8px 0 0'>お客様の返事待ち</p>";
+    }
+    h += "<p class='small' style='margin:8px 0 0'><label style='display:inline-block;width:auto;margin:0;cursor:pointer;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:#fff'>" + (pr ? "新しい版を送る" : "デザイン案を送る") + "<input type='file' accept='image/*' multiple data-a='proof' data-k='" + k + "' style='display:none'></label>" +
+      "　<input data-a='pnote' data-k='" + k + "' placeholder='デザイン案に添える一言（任意・送る前に入力）' style='" + B + ";width:60%;max-width:360px'></p>";
+    h += "<p class='small' style='margin:14px 0 6px'><b>配送</b>（「発送済み」にするときに入れてください）</p><p style='display:flex;gap:8px;flex-wrap:wrap;margin:0'><select data-a='carrier' data-k='" + k + "' style='" + B + ";width:auto'>" + CARRIERS.map(function (x) { return "<option" + (x === (tr.carrier || "ヤマト運輸") ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
+      "<input data-a='trackno' data-k='" + k + "' value='" + esc(tr.no || "") + "' placeholder='お問い合わせ番号' inputmode='numeric' style='" + B + ";width:200px'></p>";
+    h += "<p style='margin:14px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap'><button type='button' class='btn' data-a='notify' data-k='" + k + "'" + (c.email ? "" : " disabled title='メールが未登録です'") + ">お客様に状況をメールで知らせる</button><span class='muted small'>今の状況・デザイン案・配送番号をまとめて送ります</span></p></div>";
+    return h;
+  }
+  function track(k, f) { return A.mutate(META, initM, function (m) { m.track[k] = Object.assign({}, m.track[k] || {}, f); }).then(function (m) { M = m; A.toast("配送を保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
 
   function items() {
     var s = SH.settings;
@@ -126,6 +151,13 @@
       "<div class='mfoot' style='display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap'>" + (i >= 0 ? "<button type='button' class='ghost danger' data-a='del' data-i='" + i + "'>削除</button>" : "<span></span>") + "<span><button type='button' class='ghost' data-a='close'>やめる</button> <button type='submit' class='btn'>保存する</button></span></div></form>", true);
   }
   function lines(t) { return String(t || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split(/[：:]/); return [p[0].trim(), p.slice(1).join("：").trim()]; }); }
+  function proofImg(file) {
+    return createImageBitmap(file).then(function (bm) {
+      var s = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
+      c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.88);
+    });
+  }
   function shrinkImg(file) {
     return createImageBitmap(file).then(function (bm) {
       var s = Math.min(1, 1200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
@@ -137,15 +169,20 @@
   /* ---------- 読み込み ---------- */
   function load() {
     app.innerHTML = "<p class='boot'>読み込み中…</p>";
-    Promise.all([A.loadPrefix("asv_order_"), A.load(META), A.load(SHOP), A.loadPrefix("asv_shopimg_"), A.loadPrefix("asv_opay_"), A.loadPrefix("asv_opaid_")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
+    Promise.all([A.loadPrefix("asv_order_"), A.load(META), A.load(SHOP), A.loadPrefix("asv_shopimg_"), A.loadPrefix("asv_opay_"), A.loadPrefix("asv_opaid_"), A.loadPrefix("asv_oappr_")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
       O = (r[0] || []).filter(function (x) { return x.key !== META && x.value && typeof x.value === "object" && x.value.items; }).sort(function (a, b) { return String(b.value.at).localeCompare(String(a.value.at)); });
       M = initM(r[1]); SH = initShop(r[2]); IMG = {};
       (r[3] || []).forEach(function (x) { if (x.value && x.value.data) IMG[x.key.slice(12)] = x.value.data; });
       PAY = {}; PAID = {}; (r[4] || []).forEach(function (x) { PAY[x.key.slice(9)] = x.value; }); (r[5] || []).forEach(function (x) { PAID[x.key.slice(10)] = x.value; });
+      APPR = {}; (r[6] || []).forEach(function (x) { APPR[x.key.slice(10)] = x.value; });
+      if (A.status.ok === false && /ログイン/.test(A.status.error)) return A.codeLogin(app, "小ロット注文", load);
       view();
     });
   }
-  function route() { if (!A.loggedIn()) return A.loginView(app, "小ロット注文", route); load(); }
+  function route() {
+    if (!A.loggedIn()) return A.loginView(app, "小ロット注文", route);
+    A.secure.then(function (on) { if (on && !A.token()) return A.codeLogin(app, "小ロット注文", route); load(); });
+  }
 
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-a]"); if (!t) return;
@@ -166,6 +203,10 @@
     if (a === "new") editItem(-1);
     if (a === "close") A.closeModal();
     if (a === "del") { if (!window.confirm("「" + SH.items[i].name + "」を削除しますか？")) return; SH.items.splice(i, 1); A.closeModal(); save("削除しました"); }
+    if (a === "notify") {
+      if (!window.confirm("お客様に、今の状況をメールで送りますか？")) return;
+      t.disabled = true; A.api("notify", { order: k }).then(function (j) { A.toast(j.to + " に送りました"); }).catch(function (x) { A.toast(x.nofn ? "サーバーの準備ができていません" : x.message); }).then(function () { t.disabled = false; });
+    }
     if (a === "rmimg") { var id = t.getAttribute("data-id"); A.save("asv_shopimg_" + id, {}).then(function () { delete IMG[id]; A.closeModal(); view(); A.toast("写真を外しました"); }); }
   });
   document.addEventListener("submit", function (e) {
@@ -190,6 +231,20 @@
   });
   document.addEventListener("change", function (e) {
     var t = e.target, a = t.getAttribute && t.getAttribute("data-a"), k = t.getAttribute && t.getAttribute("data-k"); if (!a || !k) return;
+    if (a === "email") {
+      var em = t.value.trim().toLowerCase();
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return A.toast("メールアドレスの形が正しくありません");
+      A.mutate(k, function (v) { return v; }, function (v) { v.customer = v.customer || {}; v.customer.email = em; }).then(function (v) { O.forEach(function (x) { if (x.key === k) x.value = v; }); view(); A.toast("メールを保存しました"); }).catch(function () { A.toast("保存できませんでした"); });
+    }
+    if (a === "carrier") track(k, { carrier: t.value });
+    if (a === "trackno") track(k, { no: t.value.replace(/[^\dA-Za-z\-]/g, "") });
+    if (a === "proof" && t.files.length) {
+      var files = [].slice.call(t.files, 0, 10), cur = M.proof[k], ver = cur ? cur.v + 1 : 1, base = "asv_oproof_" + sfx(k) + "_" + ver + "_", note = (app.querySelector("[data-a=pnote][data-k='" + k + "']") || {}).value || "";
+      A.toast("デザイン案を送っています…");
+      Promise.all(files.map(function (f, n) { return proofImg(f).then(function (url) { var key = base + (n + 1); return A.save(key, { name: f.name, type: "image/jpeg", data: url }).then(function () { return { key: key, name: f.name, type: "image/jpeg" }; }); }); }))
+        .then(function (list) { return A.mutate(META, initM, function (m) { m.proof[k] = { v: ver, files: list, note: note.trim(), at: new Date().toISOString() }; }); })
+        .then(function (m) { M = m; view(); A.toast("第" + ver + "版を保存しました。「お客様に状況をメールで知らせる」で通知できます"); }).catch(function () { A.toast("デザイン案を送れませんでした"); });
+    }
     if (a === "status") A.mutate(META, initM, function (m) { m.status[k] = t.value; }).then(function (m) { M = m; view(); A.toast("「" + t.value + "」にしました"); }).catch(function () { A.toast("保存できませんでした"); });
     if (a === "memo") { var v = t.value.trim(); A.mutate(META, initM, function (m) { if (v) m.memo[k] = v; else delete m.memo[k]; }).then(function (m) { M = m; A.toast("メモを保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
   });
