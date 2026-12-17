@@ -4,7 +4,7 @@ import { analyze, refresh, detectTempo, offsetFor, exportMidi } from "./lib/pipe
 import { quantize } from "./lib/tempo.js";
 import { describeFixes } from "./lib/cleanup.js";
 import { drawRoll, timeAt } from "./lib/roll.js";
-import { playNotes, stopPreview } from "./lib/preview.js";
+import { play, stop as stopAudio, position } from "./lib/player.js";
 import { JSZip } from "./vendor/engine.js";
 
 const $ = (id) => document.getElementById(id);
@@ -61,8 +61,8 @@ function renderParts() {
       <label class="sens">感度<input type="range" data-sens min="-1" max="1" step="0.25" value="0" aria-label="感度（右ほど細かい音も拾う）"></label>
       <span class="st" data-st>待機中</span>
       <span class="acts">
-        <button type="button" data-play="orig">原音</button>
-        <button type="button" data-play="midi">MIDI</button>
+        <button type="button" data-play="orig" aria-pressed="false">▶ 原音</button>
+        <button type="button" data-play="midi" aria-pressed="false">▶ MIDI</button>
         <button type="button" data-before aria-pressed="false">修正前</button>
       </span>
     </div>
@@ -114,44 +114,59 @@ $("parts").addEventListener("click", (e) => {
   const el = e.target.closest(".part"); if (!el) return;
   const s = S.stems[+el.dataset.i];
   const b = e.target.closest("button");
-  if (b && b.dataset.play) return toggle(s, b.dataset.play, 0);
+  if (b && b.dataset.play) { const same = S.play && S.play.stem === s && S.play.mode === b.dataset.play; return same ? stop() : startPlay(s, b.dataset.play, 0); }
   if (b && b.hasAttribute("data-before")) {
     S.showBefore.has(s) ? S.showBefore.delete(s) : S.showBefore.add(s);
     b.setAttribute("aria-pressed", S.showBefore.has(s)); return draw(s);
   }
-  if (e.target.tagName === "CANVAS" && s.audio) toggle(s, S.play && S.play.s === s ? S.play.mode : "orig", timeAt(e.target, e, s.audio.duration), true);
+  // ロールを押すと、その位置から再生（全部再生中なら全部のまま、その位置へ）
+  if (e.target.tagName === "CANVAS" && usable(s)) {
+    const t = timeAt(e.target, e, s.audio.duration);
+    S.play && !S.play.stem ? startPlay(null, S.play.mode, t) : startPlay(s, S.play ? S.play.mode : "orig", t);
+  }
 });
 ["bpm", "div", "str"].forEach((id) => $(id).addEventListener("change", drawAll));
 $("half").onclick = () => { $("bpm").value = Math.round(($("bpm").value / 2) * 10) / 10; drawAll(); };
 $("double").onclick = () => { $("bpm").value = Math.round($("bpm").value * 2 * 10) / 10; drawAll(); };
 
-/* ---------- 試聴 ---------- */
-function toggle(s, mode, from, seek = false) {
-  const same = S.play && S.play.s === s && S.play.mode === mode;
+/* ---------- 再生 ---------- */
+// S.play = { stem（1パートのとき）| null（全部）, mode: "orig" | "midi" }
+const usable = (s) => s.audio && !s.audio.silent && s.kind !== "skip";
+async function startPlay(stem, mode, from = 0) {
+  const list = (stem ? [stem] : S.stems.filter(usable)).map((s) => ({ stem: s, mode, notes: mode === "midi" ? shown(s) : null }));
+  if (!list.length) return;
   stop();
-  if (same && !seek) return;
-  if (mode === "orig") {
-    const a = new Audio(URL.createObjectURL(s.file));
-    a.currentTime = from; a.play();
-    S.play = { s, mode, now: () => a.currentTime, end: () => a.ended, stop: () => { a.pause(); URL.revokeObjectURL(a.src); } };
-  } else {
-    const p = playNotes(shown(s), s.kind, from);
-    S.play = { s, mode, now: () => p.from + p.ctx.currentTime - p.t0, end: () => p.from + p.ctx.currentTime - p.t0 > s.audio.duration, stop: stopPreview };
-  }
-  part(s).querySelector(`[data-play="${mode}"]`).setAttribute("aria-pressed", "true");
+  S.play = { stem, mode };
+  markButtons();
+  await play(list, from);
   const tick = () => {
-    if (!S.play || S.play.s !== s) return;
-    if (S.play.end()) return stop();
-    draw(s, S.play.now()); requestAnimationFrame(tick);
+    if (!S.play) return;
+    const t = position();
+    if (t === null) return stop();
+    (stem ? [stem] : S.stems).forEach((s) => draw(s, t));
+    requestAnimationFrame(tick);
   };
   tick();
 }
 function stop() {
-  if (!S.play) return;
-  const { s } = S.play; S.play.stop(); S.play = null;
-  const el = part(s); if (el) el.querySelectorAll("[data-play]").forEach((b) => b.setAttribute("aria-pressed", "false"));
-  draw(s);
+  stopAudio();
+  const was = S.play; S.play = null; markButtons();
+  if (was) (was.stem ? [was.stem] : S.stems).forEach((s) => draw(s));
 }
+function markButtons() {
+  document.querySelectorAll("[data-play],[data-all]").forEach((b) => {
+    const el = b.closest(".part"), s = el ? S.stems[+el.dataset.i] : null;
+    const on = !!S.play && S.play.mode === (b.dataset.play || b.dataset.all) && (el ? S.play.stem === s : S.play.stem === null);
+    b.setAttribute("aria-pressed", on);
+  });
+}
+$("bar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-all],[data-stop]"); if (!b) return;
+  if (b.hasAttribute("data-stop")) return stop();
+  const same = S.play && !S.play.stem && S.play.mode === b.dataset.all;
+  same ? stop() : startPlay(null, b.dataset.all, 0);
+});
+addEventListener("keydown", (e) => { if (e.code === "Space" && !e.target.closest("input,select,textarea,button")) { e.preventDefault(); S.play ? stop() : startPlay(null, "orig", 0); } });
 
 /* ---------- 保存 ---------- */
 function setButtons() { const ok = !S.busy && S.stems.some((s) => s.notes && s.notes.length); $("dlAll").disabled = $("dlEach").disabled = !ok; }
