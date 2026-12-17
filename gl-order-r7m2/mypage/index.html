@@ -122,6 +122,7 @@ dialog button{display:block;margin:10px auto 0;background:#fff;border:0;border-r
 <script>
 {
 const C=window.LEDGER_CONFIG,FN=C.supabaseUrl+"/functions/v1/order-api",HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
+const KUMI=["花組","月組","雪組","星組","宙組","専科"];
 const STAGES=["注文受付","入金確認","デザイン確認中","製作中","発送済み"];
 const NOW_T=["ご注文を受け付けました。内容を確認して、お見積もりとデザインのご相談をご連絡します。","お支払いを確認しました。デザインの準備を進めています。","デザイン案をご確認ください。","デザインが確定し、製作しています。","発送しました。到着までもうしばらくお待ちください。"];
 const TRACK={"ヤマト運輸":n=>"https://jizen.kuronekoyamato.co.jp/jizen/servlet/crjz.b.NQ0010?id="+n,"日本郵便":n=>"https://trackings.post.japanpost.jp/services/srv/search/direct?reqCodeNo1="+n+"&locale=ja","佐川急便":n=>"https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo="+n};
@@ -181,7 +182,7 @@ function profile(first){
     app.innerHTML=`<div class="ttl"><h1>${first?"会員登録":"会員情報"}</h1><p>${esc(j.email)}${first?"　次のご注文でお名前などが自動で入ります":""}</p></div>
     <form class="box" id="fp"><div class="g2">
       <div class="f"><label for="pn">お名前（芸名）</label><input id="pn" value="${esc(f.name||"")}" required></div>
-      <div class="f"><label for="pk">組</label><select id="pk">${["","花組","月組","雪組","星組","宙組","専科","その他"].map(x=>`<option value="${x}"${x===(f.kumi||"")?" selected":""}>${x||"選択"}</option>`).join("")}</select></div></div>
+      <div class="f"><label for="pk">所属</label><select id="pk"><option value="">選択</option><optgroup label="宝塚歌劇団">${KUMI.map(x=>`<option${x===f.kumi?" selected":""}>${x}</option>`).join("")}</optgroup><option value="__other"${f.kumi&&!KUMI.includes(f.kumi)?" selected":""}>その他（入力する）</option></select><input id="pko" ${f.kumi&&!KUMI.includes(f.kumi)?"":"hidden "}value="${esc(f.kumi&&!KUMI.includes(f.kumi)&&f.kumi!=="その他"?f.kumi:"")}" placeholder="劇団・グループ名など" style="margin-top:6px"></div></div>
       <h2 style="margin-top:24px">お届け先</h2><p class="note" style="margin:-8px 0 12px">5件まで保存できます。注文のときに選ぶだけになります。</p>
       <div id="addrs"></div>
       <div id="addNew" hidden><div class="g2"><div class="f"><label for="an">宛名</label><input id="an" autocomplete="shipping name"></div><div class="f"><label for="at">電話番号</label><input id="at" type="tel" inputmode="tel" autocomplete="shipping tel"></div></div>
@@ -189,6 +190,7 @@ function profile(first){
         <div class="f"><label for="aa">住所</label><input id="aa" autocomplete="shipping street-address" placeholder="都道府県から建物名・部屋番号まで"></div></div>
       <p style="margin:0 0 20px"><button class="btn ghost sm" type="button" id="addBtn">＋ お届け先を追加</button></p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">${first?"登録する":"保存する"}</button>${first?`<button class="btn ghost" type="button" id="skip">あとで</button>`:`<button class="btn ghost" type="button" id="back">戻る</button>`}</div><p class="err" id="pe" hidden></p></form>`;
+    $("pk").onchange=()=>{$("pko").hidden=$("pk").value!=="__other"};
     let A=(f.addresses||[]).slice();
     const draw=()=>{$("addrs").innerHTML=A.length?A.map((a,i)=>`<div class="done" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin:0 0 8px"><span>${esc(a.name)} 様<br><small>〒${esc(a.zip)} ${esc(a.addr)}　TEL ${esc(a.tel)}</small></span><button type="button" class="btn ghost sm" data-rm="${i}" style="height:32px;padding:0 10px;white-space:nowrap;flex-shrink:0">削除</button></div>`).join(""):`<p class="note" style="margin:0 0 12px">まだありません</p>`;$("addBtn").hidden=A.length>=5||!$("addNew").hidden};
     draw();
@@ -197,7 +199,7 @@ function profile(first){
     $("fp").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button[type=submit]");
       if(!$("addNew").hidden&&($("an").value||$("aa").value)){A.push({name:$("an").value.trim(),tel:$("at").value.replace(/\D/g,""),zip:$("az").value.replace(/\D/g,""),addr:$("aa").value.trim()})}
       busy(b,true);
-      api("profile_save",{profile:{name:$("pn").value,kumi:$("pk").value,addresses:A}}).then(()=>{toast(first?"登録しました":"保存しました");home()}).catch(x=>{if(!$("addNew").hidden)A.pop();$("pe").textContent=x.message;$("pe").hidden=false}).finally(()=>busy(b,false))};
+      api("profile_save",{profile:{name:$("pn").value,kumi:$("pk").value==="__other"?$("pko").value.trim():$("pk").value,addresses:A}}).then(()=>{toast(first?"登録しました":"保存しました");home()}).catch(x=>{if(!$("addNew").hidden)A.pop();$("pe").textContent=x.message;$("pe").hidden=false}).finally(()=>busy(b,false))};
     ($("skip")||$("back")).onclick=home;
   }).catch(x=>{toast(x.message);start()});
 }
