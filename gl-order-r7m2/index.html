@@ -180,6 +180,7 @@ footer p{margin:4px 0}
 .tr{display:flex;justify-content:space-between;font-size:14px;color:var(--sub)}
 .tr[hidden]{display:none}
 .tr.big{font:900 22px/1.3 "Inter","Noto Sans JP",sans-serif;color:var(--ink);font-weight:700;margin:4px 0 12px}
+.tr.big span:first-child{font-size:14px;align-self:center}
 .df .btn{width:100%;height:52px;font-size:16px}
 .df .btn:disabled{opacity:.35}
 .err{color:#c0392b;font-size:13px;margin:0 0 8px}
@@ -215,8 +216,11 @@ footer p{margin:4px 0}
   <div class="df">
     <p class="err" id="err" hidden></p>
     <div class="tr"><span id="cnt">0点</span><span id="shipT">送料別</span></div>
-    <div class="tr" id="taxRow" hidden><span>お支払い合計（税込）</span><span id="grand"></span></div>
-    <div class="tr big"><span>小計（税別）</span><span id="total">¥0</span></div>
+    <div class="cpn"><input id="cpn" placeholder="クーポン・紹介コード" aria-label="クーポン・紹介コード" autocomplete="off"><button type="button" id="cpnBtn">使う</button></div>
+    <p class="cpnMsg" id="cpnMsg" hidden></p>
+    <div class="tr"><span>小計（税別）</span><span id="total">¥0</span></div>
+    <div class="tr" id="discRow" hidden><span id="discLbl">値引き</span><span id="disc"></span></div>
+    <div class="tr big" id="taxRow" hidden><span>お支払い合計（税込・送料込み）</span><span id="grand"></span></div>
     <p class="fnote" id="consultNote" hidden style="margin:0 0 10px">オーダー相談を含むため、金額はメッセージでご相談のあとに確定します。お支払いは、お見積もりにご納得いただいてからです。</p>
     <button class="btn" id="send" disabled>注文を送る</button>
     <p style="margin:8px 0 0;font-size:11px;color:var(--sub);text-align:center"><a href="law.html" target="_blank" rel="noopener">特定商取引法に基づく表記・キャンセルについて</a></p>
@@ -237,24 +241,50 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 .fg [hidden]{display:none!important}.fg .chk{display:flex}.shipH h3{font-size:14px;margin:10px 0 6px}.shipH select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:4px;padding:0 10px;background:var(--card)}.chk{display:flex;gap:8px;align-items:center;font-size:13px}.chk input{width:auto;height:auto}
 .fnote{font-size:12px;line-height:1.7;color:var(--sub);border-left:3px solid var(--red);padding:2px 0 2px 10px;margin:12px 0 0}
 .member{font-size:12px;color:var(--sub);margin:10px 0 0}.member a{color:var(--ink);font-weight:700}</style>
+<div id="gate" class="gate"><div class="gbox"><p class="glogo">GOODS LIST<span>Atelier</span></p><div id="gateBody"><p class="gmsg">読み込み中…</p></div></div></div>
+<style>
+.gate{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px}
+.gate[hidden]{display:none}
+.gbox{width:100%;max-width:360px;text-align:center}
+.glogo{font:900 30px/1 "Inter",sans-serif;letter-spacing:.18em;padding-left:.18em;margin:0 0 28px}.glogo span{display:block;font-weight:400;font-size:15px;letter-spacing:.42em;padding-left:.42em;margin-top:10px;color:var(--sub)}
+.gmsg{font-size:14px;color:var(--sub);margin:0 0 18px;line-height:1.8}
+.gate input{width:100%;height:50px;border:1.5px solid var(--line);border-radius:4px;padding:0 14px;font-size:16px;text-align:center;background:var(--card);color:var(--ink)}
+.gate .btn{width:100%;margin-top:12px}
+.gate .gerr{color:var(--red);font-size:13px;margin:10px 0 0}
+.cpn{display:flex;gap:8px;margin:0 0 10px}.cpn input{flex:1;height:42px;border:1.5px solid var(--line);border-radius:4px;padding:0 12px;background:var(--card);color:var(--ink);text-transform:uppercase}
+.cpn button{height:42px;padding:0 14px;border-radius:4px;border:1.5px solid var(--ink);background:transparent;font-weight:700;font-size:13px}
+.cpnMsg{font-size:12px;margin:-4px 0 10px;color:var(--sub)}.cpnMsg.ok{color:#1f7a4d;font-weight:700}.cpnMsg.ng{color:var(--red)}
+</style>
 <dialog id="dlg"><div class="dl" id="dlBody"></div></dialog>
 
 <script src="/ledger-q7v2k9/config.js?v=24"></script>
 <script src="/lib/aiview/aiview.js?v=1"></script>
 <script src="shop-default.js?v=11"></script>
+<script src="pricing.js?v=2"></script>
 <script>
 {
 /* 商品・価格・納期は、総合管理の「小ロット注文」で編集します（Supabase のキー asv_shop） */
 const C=window.LEDGER_CONFIG, DEF=window.SHOP_DEFAULT;
 const REST=C.supabaseUrl+"/rest/v1/"+C.table, HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
-let VSTEP=50,VDISC=0,CFROM=0,BRAND,MAIL,MARGIN,MIN,STEP,DESIGN_DAYS,LEAD_DAYS,STRIPE=false,SHIP=0,FEE=0,ITEMS=[],cats=[];
+const P=window.GLPricing;
+let ST=P.settings({}),VSTEP=50,VDISC=0,CFROM=0,BRAND,MAIL,MIN,STEP,DESIGN_DAYS,STRIPE=false,SHIP=0,ITEMS=[],cats=[];
 const MAX_FILE_MB=25,MAX_DOC_MB=10; // 写真は自動で縮小。写真以外（AI・PDFなど）は10MBまで
 const FACTORY="製造は日本の自社工場と中国の提携工場で行っています。中国の工場で製造するアイテムは、税関・輸入の手続きによりお届けが遅れる場合があります。日程には余裕をもってご注文ください。";
-/* 注文の送信はサーバー関数 order-api 経由（反映前は従来どおり直接保存） */
+/* 注文・ログイン・クーポンはすべてサーバー関数 order-api 経由。入る前に入場パスワードが必要 */
 const FN=C.supabaseUrl+"/functions/v1/order-api";
-const api=(action,body)=>fetch(FN,{method:"POST",headers:HD,body:JSON.stringify(Object.assign({action},body||{}))}).then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===404&&!j.error){const e=new Error("nofn");e.nofn=true;throw e}if(!r.ok)throw new Error(j.error||"送信に失敗しました（"+r.status+"）");return j});
-const SECURE=api("ping").then(j=>!!j.ok,()=>false);
+const api=(action,body)=>fetch(FN,{method:"POST",headers:HD,body:JSON.stringify(Object.assign({action,gate:ss("gl_gate")||""},body||{}))}).then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===404&&!j.error){const e=new Error("nofn");e.nofn=true;throw e}if(!r.ok)throw new Error(j.error||"送信に失敗しました（"+r.status+"）");return j});
 const ss=k=>{try{return localStorage.getItem(k)}catch{return null}};
+/* ---- 入場パスワード ---- */
+async function gate(){
+  const G=$("gateBody");
+  let ping;try{ping=await api("ping")}catch{ping=null}
+  if(!ping||!ping.ok||!ping.gate){G.innerHTML=`<p class="gmsg">ただいま準備中です。<br>公開までしばらくお待ちください。</p>`;return false}
+  const t=tokInfo(ss("gl_gate"));if(t&&t.k==="gate"){$("gate").hidden=true;return true}
+  G.innerHTML=`<p class="gmsg">招待された方専用のページです。<br>お知らせしたパスワードを入れてください。</p><form id="gf"><input type="password" id="gpw" autocomplete="current-password" aria-label="パスワード" autofocus><button class="btn" type="submit">入る</button><p class="gerr" id="gerr" hidden></p></form>`;
+  return new Promise(res=>{$("gf").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
+    try{const j=await api("gate",{password:$("gpw").value});localStorage.setItem("gl_gate",j.gate);$("gate").hidden=true;res(true)}
+    catch(x){$("gerr").textContent=x.message;$("gerr").hidden=false;b.disabled=false}}});
+}
 const tokInfo=t=>{try{const p=JSON.parse(atob((t||"").split(".")[0].replace(/-/g,"+").replace(/_/g,"/")));return p.exp>Date.now()?p:null}catch{return null}};
 const I={
  tapestry:'<path d="M24 3l-9 6M24 3l9 6"/><path d="M8 9h32"/><path d="M11 9v31h26V9"/><path d="M8 40h32"/><circle cx="19" cy="18" r="3"/><path d="M11 34l8-8 5 5 4-4 9 9"/>',
@@ -273,8 +303,8 @@ const I={
  chat:'<path d="M6 9h36v24H24l-9 8v-8H6z"/><circle cx="16" cy="21" r="1.8"/><circle cx="24" cy="21" r="1.8"/><circle cx="32" cy="21" r="1.8"/>'
 };
 function applyShop(sh,imgs){
-  const st=Object.assign({},DEF.settings,(sh&&sh.settings)||{});
-  BRAND=st.brand;MAIL=st.mail;MARGIN=+st.margin;MIN=+st.min;STEP=+st.step;DESIGN_DAYS=+st.designDays;LEAD_DAYS=+st.leadDays;STRIPE=!!st.stripe;VSTEP=Math.max(1,+st.volStep||50);VDISC=Math.max(0,+st.volDisc||0);CFROM=+st.consultFrom||0;SHIP=Math.max(0,+st.shipping||0);FEE=Math.min(20,Math.max(0,+st.feeRate||0));
+  const st=ST=P.settings(Object.assign({},DEF.settings,(sh&&sh.settings)||{}));
+  BRAND=st.brand;MAIL=st.mail;MIN=+st.min;STEP=+st.step;DESIGN_DAYS=+st.designDays;STRIPE=!!st.stripe;VSTEP=Math.max(1,+st.volStep||50);VDISC=Math.max(0,+st.volDisc||0);CFROM=+st.consultFrom||0;SHIP=Math.max(0,+st.shipping||0);
   $("send").textContent=STRIPE?"お支払いへ進む":"注文を送る";
   ITEMS=((sh&&sh.items&&sh.items.length)?sh.items:DEF.items).filter(x=>!x.hidden).map(x=>Object.assign({},x,{img:imgs[x.id]||""}));
   cats=[...new Set(ITEMS.map(x=>x.cat))];
@@ -285,21 +315,18 @@ const yen=n=>"¥"+n.toLocaleString("ja-JP");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MAXQ=()=>CFROM?CFROM-STEP:100000;
 const fit=n=>{n=Math.max(MIN,n||MIN);return Math.min(MAXQ(),MIN+Math.ceil((n-MIN)/STEP)*STEP)};
-// まとめ割：50個ごとに1個10円引き（設定で変更）。300個以上はオーダー相談
-const disc=q=>q?VDISC*Math.floor(Math.max(0,q-MIN)/VSTEP):0;
+// 価格の計算はすべて pricing.js（GLPricing）。ここでは呼び出すだけ
+const disc=q=>P.volumeDiscount(q,ST);
 const volTxt=()=>VDISC?`${MIN+VSTEP}個から、${VSTEP}個ごとに1個${VDISC}円ずつお安くなります${CFROM?`（${CFROM}個以上はオーダー相談でお見積もり）`:""}`:(CFROM?`${CFROM}個以上はオーダー相談でお見積もり`:"");
-// 決済手数料（FEE%）は価格に含める：（原価＋上乗せ）÷（1−手数料率）を10円単位で切り上げ
-const unit=(it,vi,q)=>{if(it.consult)return 0;return unit0(it,vi)-disc(q)};
-const unit0=(it,vi)=>{const b=it.cost+(it.v?it.v[vi][1]:0)+MARGIN;return(FEE>0?Math.ceil(b/(1-FEE/100)/10)*10:b)+(it.v?Math.round(+it.v[vi][2]||0):0)};
-const pr=(it,vi)=>it.consult?"お見積もり":yen(unit(it,vi));
+const unit=(it,vi,q)=>P.unitPrice(it,vi,q,ST);
 const hasConsult=()=>cart.some(l=>ITEMS.find(x=>x.id===l.id)?.consult);
 const svg=id=>`<svg viewBox="0 0 48 48">${I[id]||'<rect x="10" y="10" width="28" height="28" rx="4"/>'}</svg>`;
 const icOf=id=>{const it=ITEMS.find(x=>x.id===id);return it?(it.ic||it.id):id};
 const ph=it=>`<div class="ph">${it.img?`<img src="${esc(it.img)}" alt="">`:svg(it.ic||it.id)}${it.badge?`<span class="badge">${it.badge}</span>`:""}</div>`;
 const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜</small><small class="dtag">デザイン費・OPP袋込み</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
 const cart=[];
-const days=it=>it.days||LEAD_DAYS;
-const lead=it=>{const d=+days(it);return d>=28&&d<=31?"約1ヶ月":d%30===0?`約${d/30}ヶ月`:d%7===0?`約${d/7}週間`:`約${d}日`};
+const days=it=>+(it.days||ST.leadDays);
+const lead=it=>P.leadText(it,ST);
 const md=d=>`${d.getMonth()+1}月${d.getDate()}日`;
 const addD=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return d};
 
@@ -369,10 +396,29 @@ addEventListener("hashchange",route);
 const updRow=()=>{};
 $("view").innerHTML='<p style="text-align:center;color:var(--sub);padding:80px 0">読み込み中…</p>';
 const get=q=>fetch(REST+q,{headers:HD}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+gate().then(ok=>{if(!ok)return;
 Promise.race([Promise.all([get("?key=eq.asv_shop&select=value"),get("?key=like.asv_shopimg_*&select=key,value&limit=200")]),new Promise(r=>setTimeout(()=>r([[],[]]),8000))]).then(([s1,s2])=>{
   const imgs={};(s2||[]).forEach(r=>{if(r.value&&r.value.data)imgs[r.key.slice(12)]=r.value.data});
   applyShop(s1&&s1[0]?s1[0].value:null,imgs);$("factoryNote").textContent=FACTORY;reorder();route();drawCart();returned();member();
+  const ref=new URLSearchParams(location.search).get("ref");if(ref){$("cpn").value=ref;history.replaceState(null,"",location.pathname+location.hash)}
 });
+});
+
+/* ---- クーポン・紹介コード（1回の注文で1つまで。値引きの計算は pricing.js） ---- */
+let COUPON=null;
+async function applyCoupon(){
+  const code=$("cpn").value.trim(),m=$("cpnMsg");m.hidden=false;m.className="cpnMsg";
+  if(!code){COUPON=null;m.hidden=true;drawCart();return}
+  const em=$("email").value.trim();
+  if(!em){m.textContent="先にメールアドレスを入れてください（紹介コードは初めてのご注文の方だけ使えます）";m.classList.add("ng");return}
+  m.textContent="確認しています…";
+  try{const j=await api("coupon_check",{code,email:em});COUPON=j;m.textContent=`${j.label}を使います（値引きは最大${yen(j.cap)}・1回の注文で1つまで）`;m.classList.add("ok")}
+  catch(x){COUPON=null;m.textContent=x.message;m.classList.add("ng")}
+  drawCart();
+}
+$("cpnBtn").onclick=applyCoupon;
+$("cpn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyCoupon()}});
+$("cpn").addEventListener("input",()=>{if(COUPON&&$("cpn").value.trim().toUpperCase()!==COUPON.code){COUPON=null;$("cpnMsg").hidden=true;drawCart()}});
 
 /* ---- 会員（マイページでログイン済みなら自動入力） ---- */
 function member(){
@@ -436,8 +482,10 @@ function drawCart(){
   $("who").hidden=!cart.length;
   let t=0,p=0;cart.forEach(l=>{t+=unit(ITEMS.find(x=>x.id===l.id),l.vi,l.qty)*l.qty;p+=l.qty});
   $("total").textContent=yen(t);
+  const d=COUPON&&!hasConsult()?P.couponDiscount(t,COUPON,ST):0,T=P.totals(t,d,ST);
+  $("discRow").hidden=!d;$("discLbl").textContent=COUPON?COUPON.label:"";$("disc").textContent="−"+yen(d);
   $("shipT").textContent=SHIP?`送料 ${yen(SHIP)}（税別）`:(STRIPE?"送料無料":"送料別");
-  $("taxRow").hidden=!(STRIPE&&cart.length);$("grand").textContent=yen(t+SHIP+Math.floor((t+SHIP)*.1));$("cnt").textContent=cart.length?`${cart.length}アイテム・計${p}個`:"0点";
+  $("taxRow").hidden=!cart.length;$("grand").textContent=yen(T.total);$("cnt").textContent=cart.length?`${cart.length}アイテム・計${p}個`:"0点";
   dueCheck();
   $("badge").textContent=cart.length;$("send").disabled=!cart.length;
   const hc=hasConsult();$("send").textContent=hc?"相談・注文を送る（お支払いはお見積もりのあと）":STRIPE?"お支払いへ進む":"注文を送る";
@@ -529,7 +577,7 @@ function summary(){
   let t=0;const rows=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id),u=unit(it,l.vi,l.qty),s=u*l.qty;t+=s;
     return `・${it.name}${it.v?"（"+it.v[l.vi][0]+"）":""}　${l.qty}個 × ${it.consult?"お見積もり":yen(u)+" = "+yen(s)}\n　納期目安：${it.consult?"ご相談":lead(it)}\n　添付：${l.files.length}点${l.note?"\n　ご要望："+l.note:""}`});
   const tax=Math.floor((t+SHIP)*.1);
-  return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`所属：${kumiVal()||"—"}`,`メール：${$("email").value.trim()}`,`お受け取り希望日：${$("due").value||"未定"}`,(a=>`お届け先：〒${a.zip} ${a.addr}　${a.name} 様　TEL ${a.tel}`)(getShip()),`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,...(SHIP?[`送料：${yen(SHIP)}`]:[]),`消費税：${yen(tax)}`,`合計：${yen(t+SHIP+tax)}（税込${SHIP||STRIPE?"":"・送料別"}）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
+  return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`所属：${kumiVal()||"—"}`,`メール：${$("email").value.trim()}`,`お受け取り希望日：${$("due").value||"未定"}`,(a=>`お届け先：〒${a.zip} ${a.addr}　${a.name} 様　TEL ${a.tel}`)(getShip()),`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,...(COUPON?[`${COUPON.label}：${hasConsult()?"お見積もりから":"−"+yen(P.couponDiscount(t,COUPON,ST))}`]:[]),...(SHIP?[`送料：${yen(SHIP)}`]:[]),`消費税：${yen(tax)}`,`合計：${yen(t+SHIP+tax)}（税込${SHIP||STRIPE?"":"・送料別"}）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
 }
 
 const doneMsg=no=>{const p=tokInfo(ss("gl_token"));return `<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>確認のメールをお送りしました。内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><p>ご注文の状況は<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>で確認できます${p&&p.k==="s"?"":"（受付番号とメールアドレスでも確認できます）"}。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`};
@@ -540,7 +588,7 @@ async function sendSecure(text,D){
     const items=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id);return{id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",qty:l.qty,note:l.note,files:l.files.map(f=>({name:f.ready.name,type:f.ready.type||"application/octet-stream",size:f.ready.size}))}});
     $("st").textContent="注文を送信しています";
     const sel=$("shipSel"),isNew=sel.hidden||sel.value==="new";
-    const r=await api("submit",{token:ss("gl_token")||"",ship:getShip(),saveShip:isNew&&!$("saveRow").hidden&&$("saveShip").checked,customer:{name:$("name").value.trim(),email:$("email").value.trim(),kumi:kumiVal(),due:$("due").value,use:$("use").value.trim(),memo:$("memo").value.trim()},items});
+    const r=await api("submit",{token:ss("gl_token")||"",coupon:COUPON?COUPON.code:"",ship:getShip(),saveShip:isNew&&!$("saveRow").hidden&&$("saveShip").checked,customer:{name:$("name").value.trim(),email:$("email").value.trim(),kumi:kumiVal(),due:$("due").value,use:$("use").value.trim(),memo:$("memo").value.trim()},items});
     const all=cart.flatMap(l=>l.files);let done=0;
     for(let i=0;i<all.length;i++){
       $("st").textContent=`添付を送信しています（${i+1}/${all.length}）`;
@@ -551,7 +599,7 @@ async function sendSecure(text,D){
     }
     $("pg").style.width="100%";
     D.innerHTML=doneMsg(r.no);$("no").textContent=r.no;
-    cart.splice(0);drawCart();$("f").reset();$("kumiOther").hidden=true;fillShip([]);member();closeCart();$("cl").onclick=()=>$("dlg").close();
+    cart.splice(0);COUPON=null;$("cpn").value="";$("cpnMsg").hidden=true;drawCart();$("f").reset();$("kumiOther").hidden=true;fillShip([]);member();closeCart();$("cl").onclick=()=>$("dlg").close();
     if(r.consult){D.querySelector("h2").textContent="ご相談を受け付けました";D.querySelectorAll("p").forEach((p,i)=>{if(i)p.remove()});D.querySelector("p").innerHTML=`受付番号：<b>${esc(r.no)}</b><br>確認のメールをお送りしました。製作できるかどうかと金額は、<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>のメッセージでお知らせします。お支払いは、お見積もりにご納得いただいてからです。`}
     else if(STRIPE){D.querySelector("h2").textContent="お支払いページへ移動します";await pay(r.order)}
   }catch(x){
@@ -567,29 +615,7 @@ $("send").addEventListener("click",async()=>{
     err.hidden=true;
   const text=summary(),D=$("dlBody");
   D.innerHTML=`<h2>送信しています</h2><p id="st">添付を準備しています</p><div class="bar"><i id="pg"></i></div>`;$("dlg").showModal();
-  if(await SECURE)return sendSecure(text,D);
-  try{
-    const put=(key,value)=>fetch(REST,{method:"POST",headers:Object.assign({Prefer:"return=minimal"},HD),body:JSON.stringify({key,value})}).then(r=>{if(!r.ok)throw new Error("送信に失敗しました（"+r.status+"）")});
-    const now=new Date(),p2=n=>String(n).padStart(2,"0"),stamp=`${String(now.getFullYear()).slice(2)}${p2(now.getMonth()+1)}${p2(now.getDate())}`,rnd=Math.random().toString(36).slice(2,6).toUpperCase().padEnd(4,"0");
-    const no=`GL-${stamp}-${rnd}`,oid=`asv_order_${stamp}${p2(now.getHours())}${p2(now.getMinutes())}${p2(now.getSeconds())}_${rnd}`;
-    const items=[],all=cart.reduce((a,l)=>a+l.files.length,0);let done=0,t=0;
-    for(const l of cart){const it=ITEMS.find(x=>x.id===l.id),files=[];
-      for(const f of l.files){const sm=await shrink(f.file),key=`asv_ofile_${oid.slice(10)}_${done+1}`;
-        $("st").textContent=`添付を送信しています（${done+1}/${all}）`;
-        await put(key,{order:oid,name:sm.name,type:sm.type||"application/octet-stream",data:"data:"+(sm.type||"application/octet-stream")+";base64,"+await b64(sm)});
-        files.push({key,name:sm.name,type:sm.type||""});done++;$("pg").style.width=(done/Math.max(all,1)*85)+"%"}
-      const u=unit(it,l.vi,l.qty);t+=u*l.qty;
-      items.push({id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",lead:lead(it),qty:l.qty,unit:u,note:l.note,files})}
-    $("st").textContent="注文を送信しています";
-    await put(oid,{no,at:now.toISOString(),brand:BRAND,customer:{ship:getShip(),name:$("name").value.trim().slice(0,200),email:$("email").value.trim().toLowerCase().slice(0,254),kumi:kumiVal(),due:$("due").value,use:$("use").value.trim().slice(0,500),memo:$("memo").value.trim().slice(0,4000)},items,total:t,summary:text});
-    $("pg").style.width="100%";
-    D.innerHTML=`<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`;
-    $("no").textContent=no;cart.splice(0);drawCart();$("f").reset();closeCart();$("cl").onclick=()=>$("dlg").close();
-    if(STRIPE){$("dlBody").querySelector("h2").textContent="お支払いページへ移動します";await pay(oid)}
-  }catch(x){
-    D.innerHTML=`<h2>送信できませんでした</h2><p id="em"></p><p>時間をおいてもう一度お試しいただくか、${esc(MAIL)} までご連絡ください。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`;
-    $("em").textContent=x.message;$("cl").onclick=()=>$("dlg").close();
-  }
+  sendSecure(text,D);
 });
 }
 </script>

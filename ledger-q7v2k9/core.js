@@ -42,7 +42,7 @@
   }
   /* 注文データ（asv_order_* など）は公開の鍵では読めないため、サーバー関数 order-api 経由で読み書きする */
   var FN = C.supabaseUrl + "/functions/v1/order-api", TKEY = "asv_admin_token";
-  var PRIV = /^asv_(order_|ofile_|opay_|opaid_|oproof_|oappr_|omsg_)/;
+  var PRIV = /^asv_(order_|ofile_|opay_|opaid_|oproof_|oappr_|omsg_|ocoupon_)/;
   A.token = function () {
     try { var t = localStorage.getItem(TKEY) || "", p = JSON.parse(atob(t.split(".")[0].replace(/-/g, "+").replace(/_/g, "/"))); if (p.r === "admin" && p.exp > Date.now()) return t; } catch (e) {}
     return "";

@@ -12,7 +12,7 @@ name: Supabase 関数の反映
 on:
   push:
     branches: [main]
-    paths: ["supabase/functions/**", ".github/workflows/supabase-functions.yml"]
+    paths: ["supabase/functions/**", "gl-order-r7m2/pricing.js", ".github/workflows/supabase-functions.yml"]
   workflow_dispatch:
     inputs:
       rls:
@@ -57,6 +57,8 @@ jobs:
       - name: 関数を反映
         if: steps.ready.outputs.go == '1'
         run: |
+          # 価格の計算は注文ページと同じファイルを使う（唯一の計算場所 gl-order-r7m2/pricing.js を写す）
+          mkdir -p supabase/functions/_shared && cp gl-order-r7m2/pricing.js supabase/functions/_shared/pricing.js
           supabase functions deploy order-api --project-ref "$PROJECT" --no-verify-jwt
           supabase functions deploy create-checkout --project-ref "$PROJECT" --no-verify-jwt
           supabase functions deploy stripe-webhook --project-ref "$PROJECT" --no-verify-jwt
@@ -86,7 +88,7 @@ jobs:
           q <<SQL
           create or replace function public.asv_is_private(k text) returns boolean language sql immutable as \$f\$
             select starts_with(k,'asv_order_') or starts_with(k,'asv_ofile_') or starts_with(k,'asv_opay') or starts_with(k,'asv_oproof_')
-                or starts_with(k,'asv_oappr_') or starts_with(k,'asv_ocust_') or starts_with(k,'asv_otp_') or starts_with(k,'asv_omsg_')
+                or starts_with(k,'asv_oappr_') or starts_with(k,'asv_ocust_') or starts_with(k,'asv_otp_') or starts_with(k,'asv_omsg_') or starts_with(k,'asv_ocoupon_') or starts_with(k,'asv_oref_') or k = 'asv_oconf'
           \$f\$;
           do \$d\$ begin
             if not (select relrowsecurity from pg_class where oid='public.$TABLE'::regclass) then

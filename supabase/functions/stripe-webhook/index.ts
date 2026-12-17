@@ -38,7 +38,11 @@ Deno.serve(async (req) => {
   if (!paid && !failed && !waiting) return new Response("ignored", { status: 200 });
 
   const sfx = String(order).slice(10);
-  if (paid) await kvPut("asv_opaid_" + sfx, { order, at: new Date().toISOString(), amount: s.amount_total, session: s.id, intent: s.payment_intent });
+  if (paid) {
+    await kvPut("asv_opaid_" + sfx, { order, at: new Date().toISOString(), amount: s.amount_total, session: s.id, intent: s.payment_intent });
+    // 紹介コード付きの注文なら、紹介した人へお礼のクーポンを自動で出す（order-api に任せる）
+    await fetch(`${SB}/functions/v1/order-api`, { method: "POST", headers: { "Content-Type": "application/json", apikey: SR, Authorization: `Bearer ${SR}`, "x-internal": SR }, body: JSON.stringify({ action: "reward_paid", order }) }).catch((e) => console.error("reward", e));
+  }
   else {
     const p = (await kvGet("asv_opay_" + sfx)) || { order };
     if (waiting) p.waiting = true;

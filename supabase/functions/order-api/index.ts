@@ -5,6 +5,8 @@
 // 必要な秘密の値：RESEND_API_KEY（メール送信）。任意：MAIL_FROM、ADMIN_EMAILS（カンマ区切り）
 // SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY は自動で入る。
 
+import "../_shared/pricing.js"; // 注文ページと同じ価格の計算（反映のときに gl-order-r7m2/pricing.js から写す）
+const P = (globalThis as any).GLPricing;
 const TABLE = "kv_store_c6e4d527";
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -16,8 +18,9 @@ const SITE = "https://asoviva.online";
 const MYPAGE = SITE + "/gl-order-r7m2/mypage/";
 const ORIGINS = [SITE, "https://www.asoviva.online"];
 // 管理画面から読み書きしてよいキー（すべて非公開）
-const ADMIN_KEYS = ["asv_order_", "asv_ofile_", "asv_opay_", "asv_opaid_", "asv_oproof_", "asv_oappr_", "asv_ocust_", "asv_omsg_"];
-const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, brand: BRAND, volStep: 50, volDisc: 10, consultFrom: 300 };
+const ADMIN_KEYS = ["asv_order_", "asv_ofile_", "asv_opay_", "asv_opaid_", "asv_oproof_", "asv_oappr_", "asv_ocust_", "asv_omsg_", "asv_ocoupon_"];
+const PAID_STATES = ["入金確認", "デザイン中", "製作中", "発送済み", "完了"]; // 紹介した人へのお礼クーポンを出す状況
+const settingsOf = (shop: any) => P.settings({ brand: BRAND, ...(shop?.settings || {}) });
 const STAGES = ["注文受付", "入金確認", "デザイン確認中", "製作中", "発送済み"];
 const DAY = 86400000;
 const BUCKET = "goods-orders";
@@ -176,20 +179,6 @@ function shipOf(x: any) {
 const shipText = (a: any) => `〒${a.zip.slice(0, 3)}-${a.zip.slice(3)} ${a.addr}\n${a.name} 様　TEL ${a.tel}`;
 const NOTICE = "※製造は日本の自社工場と中国の提携工場で行っています。中国の工場で製造するアイテムは、税関・輸入の手続きによりお届けが遅れる場合があります。日程には余裕をもってご注文ください。";
 
-/* ---------- 価格（注文ページ・create-checkout と同じ計算） ---------- */
-// まとめ割：最小ロットから volStep 個ごとに1個 volDisc 円引き
-function volDisc(qty: number, st: any) { return Math.max(0, +st.volDisc || 0) * Math.floor(Math.max(0, qty - (+st.min || 50)) / Math.max(1, +st.volStep || 50)); }
-function priceOf(it: any, vi: number, st: any) {
-  const base = (+it.cost || 0) + (vi >= 0 ? +it.v[vi][1] || 0 : 0) + (+st.margin || 0);
-  const fee = Math.min(20, Math.max(0, +st.feeRate || 0));
-  const add = vi >= 0 ? Math.round(+it.v[vi][2] || 0) : 0; // 価格にそのまま足す分（例：両面印刷 +50円）
-  return (fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base) + add;
-}
-function leadOf(it: any, st: any) {
-  const d = +(it.days || st.leadDays || 30);
-  return d >= 28 && d <= 31 ? "約1ヶ月" : d % 30 === 0 ? `約${d / 30}ヶ月` : d % 7 === 0 ? `約${d / 7}週間` : `約${d}日`;
-}
-
 /* ---------- お客様向けの表示用データ ---------- */
 function stageOf(status: string, paid: boolean) {
   if (status === "キャンセル") return -1;
@@ -211,7 +200,7 @@ async function customerView(rows: { key: string; value: any }[]) {
     const isPaid = !!(PD[sfx] && PD[sfx].at), py = PY[sfx] || {};
     const proof = (m.proof || {})[k];
     return {
-      id: k, no: v.no, at: v.at, brand: v.brand, total: v.total, ship: v.ship || 0, tax: v.tax || 0,
+      id: k, no: v.no, at: v.at, brand: v.brand, total: v.total, discount: v.discount || 0, coupon: v.coupon ? { label: v.coupon.label, pct: v.coupon.pct } : null, ship: v.ship || 0, tax: v.tax || 0,
       name: v.customer?.name || "", due: v.customer?.due || "", dest: v.customer?.ship || null,
       items: (v.items || []).map((i: any) => ({ id: i.id, name: i.name, variant: i.variant, qty: i.qty, unit: i.unit, lead: i.lead, note: i.note, nfiles: (i.files || []).length, consult: !!i.consult })),
       stage: stageOf(status, isPaid), canceled: status === "キャンセル", done: status === "完了",
@@ -237,7 +226,7 @@ async function submit(b: any, ip: string) {
   if (!str(c.name, 200)) fail(400, "お名前を入力してください");
   if (!email) fail(400, "メールアドレスを正しく入力してください");
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 30) fail(400, "アイテムを選んでください");
-  const shop = await loadShop(), st = { ...DEF, ...(shop?.settings || {}) }, all: any[] = shop?.items || [];
+  const shop = await loadShop(), st = settingsOf(shop), all: any[] = shop?.items || [];
   if (!all.length) fail(503, "ただいま注文を受け付けできません");
   const now = new Date(Date.now() + 9 * 3600000); // 日本時間で番号を作る
   const p2 = (n: number) => String(n).padStart(2, "0");
@@ -250,10 +239,9 @@ async function submit(b: any, ip: string) {
     if (!it || it.hidden) fail(409, `「${str(li.name, 60)}」は現在ご注文いただけません`);
     const vi = it.v ? it.v.findIndex((v: any) => v[0] === li.variant) : -1;
     if (it.v && vi < 0) fail(409, `「${it.name}」の仕様が変更されています。ページを読み込み直してください`);
-    const qty = Math.floor(+li.qty);
-    if (it.consult ? !(qty >= 1 && qty <= 100000) : !(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) fail(400, "数量が正しくありません");
-    if (!it.consult && +st.consultFrom > 0 && qty >= +st.consultFrom) fail(400, `${st.consultFrom}個以上は「その他のアイテム（オーダー相談）」からご相談ください`);
-    const unit = it.consult ? 0 : priceOf(it, vi, st) - volDisc(qty, st);
+    const qty = Math.floor(+li.qty), qe = P.qtyError(it, qty, st);
+    if (qe) fail(400, qe);
+    const unit = P.unitPrice(it, vi, qty, st);
     total += unit * qty;
     const files = (Array.isArray(li.files) ? li.files : []).slice(0, 20).map((f: any) => {
       const type = str(f.type, 100), size = Math.floor(+f.size || 0), img = /^image\/(jpeg|png|webp|gif)$/.test(type);
@@ -262,15 +250,22 @@ async function submit(b: any, ip: string) {
       return { key: `asv_ofile_${sfx}_${n}`, name, type, path: `${sfx}/f${n}_${safeName(name)}` };
     });
     if (nf > 40) fail(400, "添付が多すぎます（40点まで）");
-    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: it.consult ? "ご相談" : leadOf(it, st), qty, unit, note: str(li.note, 2000), files, ...(it.consult ? { consult: true } : {}) };
+    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: it.consult ? "ご相談" : P.leadText(it, st), qty, unit, note: str(li.note, 2000), files, ...(it.consult ? { consult: true } : {}) };
   });
   const consult = items.some((i: any) => i.consult);
-  const fee = Math.max(0, Math.floor(+st.shipping || 0)), tax = Math.floor((total + fee) * 0.1);
+  // クーポン・紹介コード（オーダー相談は、お見積もりのときに値引きする）
+  const coupon = b.coupon ? await resolveCoupon(String(b.coupon), email, st) : null;
+  const T = P.totals(total, coupon ? P.couponDiscount(total, coupon, st) : 0, st);
+  const fee = T.ship, tax = T.tax;
   const ship = shipOf(b.ship);
   const cust = { name: str(c.name, 200), email, ship, kumi: str(c.kumi, 50), contact: str(c.contact, 300), due: str(c.due, 20), use: str(c.use, 500), memo: str(c.memo, 4000) };
   const lines = items.map((i: any) => `・${i.name}${i.variant ? "（" + i.variant + "）" : ""}　${i.qty}個 × ${i.consult ? "お見積もり" : yen(i.unit) + " = " + yen(i.unit * i.qty)}\n　納期目安：${i.lead}\n　添付：${i.files.length}点${i.note ? "\n　ご要望：" + i.note : ""}`);
-  const summary = [`【${st.brand} 小ロットグッズ ご注文】`, "", `受付番号：${no}`, `お名前：${cust.name}`, `所属：${cust.kumi || "—"}`, `メール：${email}`, `お受け取り希望日：${cust.due || "未定"}`, "", "■お届け先", shipText(ship), `用途：${cust.use || "—"}`, "", "■ご注文アイテム", ...lines, "", ...(consult ? ["※オーダー相談を含むため、金額はお見積もりのあとに確定します"] : []), `小計：${yen(total)}`, ...(fee ? [`送料：${yen(fee)}`] : []), `消費税：${yen(tax)}`, `合計：${yen(total + fee + tax)}（税込・デザイン費・OPP袋込み）`, "", "■全体のご要望", cust.memo || "—"].join("\n");
-  await kvPut(oid, { no, at: new Date().toISOString(), brand: st.brand, customer: cust, items, total, ship: fee, tax, summary, v: 2, ...(consult ? { consult: { state: "asking" } } : {}) });
+  const summary = [`【${st.brand} 小ロットグッズ ご注文】`, "", `受付番号：${no}`, `お名前：${cust.name}`, `所属：${cust.kumi || "—"}`, `メール：${email}`, `お受け取り希望日：${cust.due || "未定"}`, "", "■お届け先", shipText(ship), `用途：${cust.use || "—"}`, "", "■ご注文アイテム", ...lines, "", ...(consult ? ["※オーダー相談を含むため、金額はお見積もりのあとに確定します"] : []), `小計：${yen(total)}`, ...(coupon ? [`${coupon.label}：${consult ? `お見積もりから${coupon.pct}%引き` : "−" + yen(T.discount)}`] : []), ...(fee ? [`送料：${yen(fee)}`] : []), `消費税：${yen(tax)}`, `合計：${yen(T.total)}（税込・デザイン費・OPP袋込み）`, "", "■全体のご要望", cust.memo || "—"].join("\n");
+  if (coupon && coupon.kind !== "referral") await claimCoupon(coupon.code, no);
+  await kvPut(oid, { no, at: new Date().toISOString(), brand: st.brand, customer: cust, items, total, discount: T.discount, ship: fee, tax, summary, v: 2, ...(consult ? { consult: { state: "asking" } } : {}),
+    ...(coupon ? { coupon: { code: coupon.code, kind: coupon.kind, pct: coupon.pct, cap: coupon.cap ?? null, label: coupon.label } } : {}),
+    ...(coupon && coupon.kind === "referral" ? { referral: { code: coupon.code, by: coupon.by, rewarded: false } } : {}) });
+
   // 会員なら発送先を保存（チェックがあるとき）
   if (b.saveShip) { const t = await unsign(b.token); if (t && t.k === "s" && t.e === email) await addAddress(email, ship).catch((e) => console.error(e)); }
   const ticket = await sign({ k: "up", o: oid, exp: Date.now() + 3 * 3600000 });
@@ -281,7 +276,7 @@ async function submit(b: any, ip: string) {
     await sendMail(email, `【${st.brand}】${consult ? "ご相談" : "ご注文"}を受け付けました（${no}）`, `${cust.name} 様\n\n${consult ? "オーダー相談をありがとうございます。以下の内容で受け付けました。\n製作できるかどうかと金額を確認して、マイページのメッセージでご連絡します。お支払いは、お見積もりにご納得いただいてからです。" : "ご注文ありがとうございます。以下の内容で受け付けました。\n内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。"}\n\n${summary}\n\n${NOTICE}\n\n■ご注文の状況はマイページで確認できます\n${MYPAGE}\n（このメールアドレスでログインできます）${FOOT}`);
     if (ADMINS[0]) await sendMail(ADMINS[0], `新しい小ロット${consult ? "のオーダー相談" : "注文"} ${no}（${cust.name}）`, summary + `\n\n管理画面：${SITE}/ledger-q7v2k9/order/`);
   } catch (e) { console.error(e); }
-  return { order: oid, no, ticket, files: items.flatMap((i: any) => i.files.map((f: any) => f.key)), uploads, total: total + fee + tax, consult };
+  return { order: oid, no, ticket, files: items.flatMap((i: any) => i.files.map((f: any) => f.key)), uploads, total: T.total, consult };
 }
 async function upFile(b: any) {
   const t = await unsign(b.ticket);
@@ -371,7 +366,7 @@ async function quote(b: any) {
     await postMsg(order, "a", str(b.message, 4000) || "ご相談の内容を確認しましたが、今回は製作が難しいため、お見積もりをお出しできませんでした。申し訳ありません。", o);
     return { ok: true };
   }
-  const shop = await loadShop(), st = { ...DEF, ...(shop?.settings || {}) };
+  const shop = await loadShop(), st = settingsOf(shop);
   for (const l of b.lines || []) {
     const it = o.items[+l.i];
     if (!it || !it.consult) continue;
@@ -382,12 +377,12 @@ async function quote(b: any) {
   }
   if (o.items.some((i: any) => i.consult && !i.quoted)) fail(400, "すべての相談アイテムに金額を入れてください");
   o.total = o.items.reduce((a: number, i: any) => a + i.unit * i.qty, 0);
-  o.ship = Math.max(0, Math.floor(+st.shipping || 0));
-  o.tax = Math.floor((o.total + o.ship) * 0.1);
+  const T = P.totals(o.total, o.coupon ? P.couponDiscount(o.total, o.coupon, st) : 0, st);
+  o.discount = T.discount; o.ship = T.ship; o.tax = T.tax;
   o.consult = { ...o.consult, state: "quoted", at: new Date().toISOString() };
   await kvPut(order, o);
   const detail = o.items.map((i: any) => `・${i.name}　${i.qty}個 × ${yen(i.unit)} = ${yen(i.unit * i.qty)}`).join("\n");
-  await postMsg(order, "a", `お見積もりをお送りします。\n\n${detail}${o.ship ? `\n送料：${yen(o.ship)}` : ""}\n消費税：${yen(o.tax)}\n合計：${yen(o.total + o.ship + o.tax)}（税込）${str(b.message, 2000) ? "\n\n" + str(b.message, 2000) : ""}\n\nこの内容でよろしければ、マイページの「この内容で注文する」を押してください。`, o);
+  await postMsg(order, "a", `お見積もりをお送りします。\n\n${detail}${o.discount ? `\n${o.coupon.label}：−${yen(o.discount)}` : ""}${o.ship ? `\n送料：${yen(o.ship)}` : ""}\n消費税：${yen(o.tax)}\n合計：${yen(T.total)}（税込）${str(b.message, 2000) ? "\n\n" + str(b.message, 2000) : ""}\n\nこの内容でよろしければ、マイページの「この内容で注文する」を押してください。`, o);
   return { ok: true };
 }
 async function accept(email: string, order: string, mine: (o: unknown) => Promise<any>) {
@@ -395,8 +390,94 @@ async function accept(email: string, order: string, mine: (o: unknown) => Promis
   if (!o.consult || o.consult.state !== "quoted") fail(409, "お見積もりがまだ届いていないか、すでに確定しています");
   o.consult = { ...o.consult, state: "accepted", acceptedAt: new Date().toISOString() };
   await kvPut(order, o);
-  try { if (ADMINS[0]) await sendMail(ADMINS[0], `オーダー相談が注文になりました：${o.no}（${o.customer?.name || ""}）`, `${o.no} のお客様が、お見積もり（${yen(o.total + o.ship + o.tax)}）で注文を確定しました。\n\n管理画面：${SITE}/ledger-q7v2k9/order/`); } catch (e) { console.error(e); }
+  try { if (ADMINS[0]) await sendMail(ADMINS[0], `オーダー相談が注文になりました：${o.no}（${o.customer?.name || ""}）`, `${o.no} のお客様が、お見積もり（${yen(o.total - (o.discount || 0) + o.ship + o.tax)}）で注文を確定しました。\n\n管理画面：${SITE}/ledger-q7v2k9/order/`); } catch (e) { console.error(e); }
   return { ok: true };
+}
+
+/* ---------- 入場パスワード（教えた人だけが注文ページ・マイページに入れる） ---------- */
+// 設定は asv_oconf（非公開）。パスワードは塩を足したハッシュで保存し、変えると古い入場証は使えなくなる
+async function conf() { return (await kvGet("asv_oconf")) || {}; }
+async function gateEnter(b: any, ip: string) {
+  await limit("asv_otp_rl_gate_" + (await sha(ip)).slice(0, 32), 10, 600000);
+  const c = await conf();
+  if (!c.gateHash) fail(503, "ただいま準備中です");
+  if (!same(c.gateHash, await sha(c.gateSalt + "|" + String(b.password || "").normalize("NFKC")))) fail(403, "パスワードが違います");
+  return { gate: await sign({ k: "gate", v: c.gateVer, exp: Date.now() + 30 * DAY }) };
+}
+async function gateOk(token: unknown) {
+  const t = await unsign(token), c = await conf();
+  return !!(t && t.k === "gate" && c.gateHash && t.v === c.gateVer);
+}
+async function gateSet(b: any) {
+  const pw = String(b.password || "").normalize("NFKC");
+  if (pw.length < 6) fail(400, "パスワードは6文字以上にしてください");
+  const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
+  const c = await conf();
+  await kvPut("asv_oconf", { ...c, gateSalt: salt, gateHash: await sha(salt + "|" + pw), gateVer: (c.gateVer || 0) + 1, gateAt: new Date().toISOString() });
+  return { ok: true };
+}
+
+/* ---------- クーポン・紹介 ---------- */
+// クーポン：asv_ocoupon_<コード> = { code, pct, cap, used, usedBy, expires, owner（その人だけ使える）, kind, note }
+// クーポンはすべて1回限り。使ったコードは二度と使えない（記録は消さないので、同じ名前でも作り直せない）
+// 紹介コード：会員ごとに1つ（asv_ocust の refCode）。asv_oref_<コード> = { email }
+const normCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+async function resolveCoupon(raw: string, email: string, st: any) {
+  const code = normCode(raw);
+  if (!code) return null;
+  const c = await kvGet("asv_ocoupon_" + code);
+  if (c && c.code) {
+    if (c.off) fail(400, "このクーポンは使えません");
+    if (c.expires && c.expires < new Date().toISOString()) fail(400, "クーポンの有効期限が切れています");
+    if (c.used) fail(400, "このクーポンは使用済みです");
+    if (c.owner && c.owner !== email) fail(400, "このクーポンは、発行されたご本人のメールアドレスでのみ使えます");
+    return { code, kind: "coupon", pct: +c.pct, cap: c.cap ?? null, label: `クーポン（${code}・${+c.pct}%引き）` };
+  }
+  const r = await kvGet("asv_oref_" + code);
+  if (r && r.email) {
+    if (r.email === email) fail(400, "ご自身の紹介コードは使えません");
+    const prev = await kvList("asv_order_", `&value->customer->>email=eq.${encodeURIComponent(email)}`, "key", 1);
+    if (prev.length) fail(400, "紹介コードは、初めてのご注文でのみ使えます");
+    return { code, kind: "referral", by: r.email, pct: +st.refPct, cap: null, label: `紹介割引（${+st.refPct}%引き）` };
+  }
+  fail(400, "クーポン・紹介コードが見つかりません");
+}
+// 使う直前に「使用済み」として押さえる。同時に2件来ても、データベースの条件付き更新で先の1件だけが通る
+async function claimCoupon(code: string, no: string) {
+  const r = await fetch(`${SB}/rest/v1/${TABLE}?key=eq.${encodeURIComponent("asv_ocoupon_" + code)}&value->>used=is.null`, { method: "PATCH", headers: { ...H, "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({ value: { ...(await kvGet("asv_ocoupon_" + code)), used: 1, usedBy: no, usedAt: new Date().toISOString() } }) });
+  if (!r.ok || !(await r.json()).length) fail(400, "このクーポンは使用済みです");
+}
+async function refCodeFor(email: string) {
+  const k = await custKey(email), v = (await kvGet(k)) || { email, at: new Date().toISOString() };
+  if (v.refCode) return v.refCode;
+  let code = "";
+  for (let i = 0; i < 5 && !code; i++) {
+    const c = "R-" + [...crypto.getRandomValues(new Uint8Array(6))].map((x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
+    if (!(await kvGet("asv_oref_" + c)) && !(await kvGet("asv_ocoupon_" + c))) code = c;
+  }
+  await kvPut("asv_oref_" + code, { email });
+  await kvPut(k, { ...v, email, refCode: code });
+  return code;
+}
+// 紹介した人へのお礼：紹介された人の入金が確認できたら、5%オフのクーポンを1回分出してメールで知らせる。
+// Stripeで支払われたとき（stripe-webhook → reward_paid）と、管理画面で「入金確認」以降にしたとき（銀行振込など）の両方から呼ばれる
+async function rewardOne(k: string, st: any) {
+  const o = await kvGet(k);
+  if (!o || !o.referral || o.referral.rewarded) return false;
+  const code = "THX-" + [...crypto.getRandomValues(new Uint8Array(6))].map((x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
+  const expires = new Date(Date.now() + (+st.refDays || 180) * DAY).toISOString();
+  o.referral = { ...o.referral, rewarded: code, rewardedAt: new Date().toISOString() };
+  await kvPut(k, o); // 先に「出した」と記録して、二重に出さない
+  await kvPut("asv_ocoupon_" + code, { code, pct: +st.refPct, owner: o.referral.by, expires, kind: "reward", note: `紹介のお礼（${o.no}）`, at: new Date().toISOString() });
+  try {
+    await sendMail(o.referral.by, `【${BRAND}】ご紹介ありがとうございます（${+st.refPct}%オフクーポン）`, `ご紹介いただいた方のご注文を確認しました。ありがとうございます。\n\nお礼として、次回のご注文で使える${+st.refPct}%オフのクーポンをお送りします。\n\nクーポンコード：${code}\n有効期限：${expires.slice(0, 10)}\n（1回限り・このメールアドレスでのご注文のみ・値引きは最大${yen(+st.couponCap)}）\nマイページの「クーポン」にも表示されます。\n\n${SITE}/gl-order-r7m2/${FOOT}`);
+  } catch (e) { console.error(e); }
+  return true;
+}
+async function rewardReferrals(meta: any) {
+  const st = settingsOf(await loadShop());
+  for (const [k, status] of Object.entries(meta?.status || {})) if (PAID_STATES.includes(status as string)) await rewardOne(k, st);
 }
 
 /* ---------- 会員情報（お名前など。次の注文で自動入力する） ---------- */
@@ -459,7 +540,21 @@ Deno.serve(async (req) => {
   try {
     const b = await req.json().catch(() => ({}));
     const a = String(b.action || "");
-    if (a === "ping") return out({ ok: true, mail: !!RESEND });
+    if (a === "ping") return out({ ok: true, mail: !!RESEND, gate: !!(await conf()).gateHash });
+    if (a === "gate") return out(await gateEnter(b, ip));
+    // Stripeの入金通知（stripe-webhook）からの呼び出し。サーバー同士の合言葉（サービス用の鍵）で確かめる
+    if (a === "reward_paid") {
+      if (!same(req.headers.get("x-internal") || "", SR)) fail(403, "forbidden");
+      return out({ rewarded: await rewardOne(String(b.order || ""), settingsOf(await loadShop())) });
+    }
+    // 入場パスワードを通った人だけ（管理者のログインは除く）
+    const needGate = ["submit", "otp_send", "guest", "coupon_check"].includes(a) && !(a === "otp_send" && ADMINS.includes(normEmail(b.email)));
+    if (needGate && !(await gateOk(b.gate))) fail(401, "入場パスワードを入れてください");
+    if (a === "coupon_check") {
+      await limit("asv_otp_rl_cp_" + (await sha(ip)).slice(0, 32), 30, 3600000);
+      const st = settingsOf(await loadShop()), c = await resolveCoupon(String(b.code || ""), normEmail(b.email), st);
+      return out(c ? { code: c.code, kind: c.kind, pct: c.pct, cap: c.cap ?? +st.couponCap, label: c.label } : { error: "コードを入れてください" });
+    }
     if (a === "submit") return out(await submit(b, ip));
     if (a === "file") return out(await upload(b));
     if (a === "file_done") return out(await fileDone(b));
@@ -473,6 +568,13 @@ Deno.serve(async (req) => {
     // 注文番号で入った人は、その1件だけ
     const mine = async (order: unknown) => { if (isGuest && order !== s.o) fail(404, "注文が見つかりません"); return ownOrder(email, order); };
     if (a === "profile") return out({ email, guest: isGuest, profile: isGuest ? null : await profileGet(email) });
+    if (a === "my_coupons") {
+      if (isGuest) return out({ refCode: null, coupons: [] });
+      const st = settingsOf(await loadShop()), all = await kvList("asv_ocoupon_", `&value->>owner=eq.${encodeURIComponent(email)}`, "key,value", 50);
+      const now = new Date().toISOString();
+      return out({ refCode: await refCodeFor(email), refPct: +st.refPct, cap: +st.couponCap,
+        coupons: all.map((r) => r.value).filter((c) => !c.off && !c.used && !(c.expires && c.expires < now)).map((c) => ({ code: c.code, pct: c.pct, expires: c.expires, note: c.note })) });
+    }
     if (a === "profile_save") { if (isGuest) fail(403, "会員登録してください"); return out({ profile: await profileSave(email, b) }); }
 
     // お客様
@@ -517,9 +619,13 @@ Deno.serve(async (req) => {
     if (a === "kv_put") {
       if (!adminKey(b.key)) fail(400, "key");
       const heavy = /^asv_o(file|proof)_/.test(b.key);
+      if (b.key.startsWith("asv_ocoupon_")) { const old = await kvGet(b.key); if (old?.used) b.value = { ...b.value, used: old.used, usedBy: old.usedBy, usedAt: old.usedAt }; }
       await kvPut(b.key, heavy ? await storeHeavy(b.key, b.value) : b.value);
+      if (b.key === "asv_order_meta") await rewardReferrals(b.value).catch((e) => console.error(e)); // 入金確認で紹介のお礼
       return out({ ok: true });
     }
+    if (a === "gate_set") return out(await gateSet(b));
+    if (a === "gate_info") { const c = await conf(); return out({ set: !!c.gateHash, at: c.gateAt || null }); }
     if (a === "kv_del") { if (!adminKey(b.key)) fail(400, "key"); await kvDel(b.key); return out({ ok: true }); }
     if (a === "notify") return out(await notify(b));
     if (a === "quote") return out(await quote(b));

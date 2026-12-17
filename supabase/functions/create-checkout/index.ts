@@ -1,5 +1,5 @@
-// GOODS LIST 小ロット注文 ― Stripe の支払いページを作る
-// 金額は送られてきた値を使わず、保存済みの注文と商品データ（asv_shop）からサーバー側で計算し直す。
+// GOODS LIST Atelier（小ロット注文）― Stripe の支払いページを作る
+// 金額は、注文の受付（order-api）が pricing.js で計算して注文に保存した値を使う（値引きは Stripe のクーポンとして渡す）。
 // 必要な秘密の値：STRIPE_SECRET_KEY（SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY は自動で入る）
 
 const TABLE = "kv_store_c6e4d527";
@@ -8,7 +8,6 @@ const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SK = Deno.env.get("STRIPE_SECRET_KEY") || "";
 const ORIGINS = ["https://asoviva.online", "https://www.asoviva.online"];
 
-const DEF = { margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, volStep: 50, volDisc: 10, consultFrom: 300 };
 
 function cors(origin: string | null) {
   const o = origin && (ORIGINS.includes(origin) || origin.startsWith("http://localhost")) ? origin : ORIGINS[0];
@@ -28,21 +27,6 @@ async function kvPut(key: string, value: unknown) {
   if (!r.ok) throw new Error("db write " + r.status);
 }
 
-// 商品データ：管理画面で保存したもの（asv_shop）。まだ保存していなければ、注文ページと同じ初期データ（shop-default.js）を使う
-let defShop: any = null;
-async function loadShop() {
-  const v = await kvGet("asv_shop");
-  if (v && Array.isArray(v.items) && v.items.length) return v;
-  if (!defShop) {
-    const url = Deno.env.get("SHOP_DEFAULT_URL") || "https://asoviva.online/gl-order-r7m2/shop-default.js";
-    const code = await (await fetch(url + "?t=" + Math.floor(Date.now() / 600000))).text();
-    const w: any = {};
-    new Function("window", code)(w);
-    defShop = w.SHOP_DEFAULT || null;
-  }
-  return defShop;
-}
-
 Deno.serve(async (req) => {
   const h = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
@@ -52,34 +36,19 @@ Deno.serve(async (req) => {
     const { order } = await req.json();
     if (typeof order !== "string" || !/^asv_order_[0-9]{12}_[A-Z0-9]{4}$/.test(order)) return json({ error: "注文が見つかりません" }, 400, h);
     const sfx = order.slice(10);
-    const [o, shop, paidRec] = await Promise.all([kvGet(order), loadShop(), kvGet("asv_opaid_" + sfx)]);
+    const [o, paidRec] = await Promise.all([kvGet(order), kvGet("asv_opaid_" + sfx)]);
     if (!o || !Array.isArray(o.items)) return json({ error: "注文が見つかりません" }, 404, h);
     if (paidRec?.at) return json({ error: "この注文はお支払い済みです" }, 409, h);
 
-    const st = { ...DEF, ...(shop?.settings || {}) };
-    // オーダー相談：お見積もりにお客様が同意したあとだけ。金額は管理者が確定した値を使う
+    // オーダー相談：お見積もりにお客様が同意したあとだけ
     if (o.consult && o.consult.state !== "accepted") return json({ error: "お見積もりの確定後にお支払いいただけます" }, 409, h);
-    const items: any[] = shop?.items || [];
-    const lines: { name: string; unit: number; qty: number }[] = [];
-    for (const li of o.items) {
-      if (o.consult && o.v === 2) { lines.push({ name: li.name + (li.variant ? `（${li.variant}）` : ""), unit: Math.round(+li.unit), qty: Math.floor(+li.qty) }); continue; }
-      const it = items.find((x) => x.id === li.id);
-      if (!it || it.hidden) return json({ error: `「${li.name}」は現在ご注文いただけません` }, 409, h);
-      const vi = it.v ? it.v.findIndex((v: any) => v[0] === li.variant) : -1;
-      if (it.v && vi < 0) return json({ error: `「${li.name}」の仕様が変更されています。お手数ですが、もう一度ご注文ください` }, 409, h);
-      const base = (+it.cost || 0) + (vi >= 0 ? +it.v[vi][1] || 0 : 0) + (+st.margin || 0);
-      const fee = Math.min(20, Math.max(0, +st.feeRate || 0)); // 決済手数料は価格に含める（注文ページと同じ計算）
-      const vd = Math.max(0, +st.volDisc || 0) * Math.floor(Math.max(0, Math.floor(+li.qty) - (+st.min || 50)) / Math.max(1, +st.volStep || 50));
-      const unit = -vd + (fee > 0 ? Math.ceil(base / (1 - fee / 100) / 10) * 10 : base) + (vi >= 0 ? Math.round(+it.v[vi][2] || 0) : 0);
-      const qty = Math.floor(+li.qty);
-      if (!(qty >= st.min) || (qty - st.min) % st.step !== 0 || qty > 100000) return json({ error: "数量が正しくありません" }, 400, h);
-      if (+st.consultFrom > 0 && qty >= +st.consultFrom) return json({ error: "数量が正しくありません" }, 400, h);
-      lines.push({ name: it.name + (vi >= 0 ? `（${it.v[vi][0]}）` : ""), unit, qty });
-    }
-    const sub = lines.reduce((a, l) => a + l.unit * l.qty, 0);
-    const ship = Math.max(0, Math.floor(+st.shipping || 0));
-    const tax = Math.floor((sub + ship) * 0.1);
-    const total = sub + ship + tax;
+    // 金額は、注文の受付（order-api）が pricing.js で計算して保存したものを使う。注文データはサーバーしか書けない（非公開化済み）
+    if (o.v !== 2) return json({ error: "この注文はお支払いページに対応していません。ご連絡ください" }, 409, h);
+    const lines = o.items.map((li: any) => ({ name: li.name + (li.variant ? `（${li.variant}）` : ""), unit: Math.round(+li.unit), qty: Math.floor(+li.qty) }));
+    const discount = Math.max(0, Math.round(+o.discount || 0)), ship = Math.max(0, Math.round(+o.ship || 0)), tax = Math.max(0, Math.round(+o.tax || 0));
+    const sub = lines.reduce((a: number, l: any) => a + l.unit * l.qty, 0);
+    const total = sub - discount + ship + tax;
+    if (!(total > 0) || lines.some((l: any) => !(l.unit > 0 && l.qty > 0))) return json({ error: "金額が確定していません" }, 409, h);
 
     const back = (h["Access-Control-Allow-Origin"]) + "/gl-order-r7m2/";
     const f = new URLSearchParams();
@@ -93,13 +62,20 @@ Deno.serve(async (req) => {
     f.set("success_url", `${back}?paid=${encodeURIComponent(o.no || "")}`);
     f.set("cancel_url", `${back}?unpaid=${encodeURIComponent(order)}`);
     f.set("expires_at", String(Math.floor(Date.now() / 1000) + 23 * 3600));
-    const all = [...lines.map((l) => ({ name: l.name, amount: l.unit, qty: l.qty })), ...(ship ? [{ name: "送料", amount: ship, qty: 1 }] : []), ...(tax ? [{ name: "消費税（10%）", amount: tax, qty: 1 }] : [])];
+    const all = [...lines.map((l: any) => ({ name: l.name, amount: l.unit, qty: l.qty })), ...(ship ? [{ name: "送料", amount: ship, qty: 1 }] : []), ...(tax ? [{ name: "消費税（10%）", amount: tax, qty: 1 }] : [])];
     all.forEach((l, i) => {
       f.set(`line_items[${i}][quantity]`, String(l.qty));
       f.set(`line_items[${i}][price_data][currency]`, "jpy");
       f.set(`line_items[${i}][price_data][unit_amount]`, String(l.amount));
       f.set(`line_items[${i}][price_data][product_data][name]`, l.name);
     });
+    if (discount) {
+      const cf = new URLSearchParams({ amount_off: String(discount), currency: "jpy", duration: "once", name: (o.coupon?.label || "値引き").slice(0, 40), max_redemptions: "1" });
+      const cr = await fetch("https://api.stripe.com/v1/coupons", { method: "POST", headers: { Authorization: `Bearer ${SK}`, "Content-Type": "application/x-www-form-urlencoded", "Idempotency-Key": `${order}_coupon_${discount}` }, body: cf });
+      const cj = await cr.json();
+      if (!cr.ok) { console.error(cj); return json({ error: "支払いページを作れませんでした" }, 502, h); }
+      f.set("discounts[0][coupon]", cj.id);
+    }
     const r = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { Authorization: `Bearer ${SK}`, "Content-Type": "application/x-www-form-urlencoded", "Idempotency-Key": `${order}_${total}_${Math.floor(Date.now() / 600000)}` }, body: f });
     const s = await r.json();
     if (!r.ok) { console.error(s); return json({ error: "支払いページを作れませんでした" }, 502, h); }

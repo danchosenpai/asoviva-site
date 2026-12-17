@@ -15,7 +15,7 @@
   var DEF = window.SHOP_DEFAULT;
   var STATUS = ["新規", "見積もり済み", "入金確認", "デザイン中", "製作中", "発送済み", "完了", "キャンセル"];
   var ICONS = [["tapestry", "タペストリー"], ["scarf", "スカーフ"], ["tote", "トート"], ["towel", "タオル"], ["pouch", "ポーチ"], ["kinchaku", "巾着"], ["opera", "ストラップ"], ["ticket", "チケットファイル"], ["acsta", "アクスタ"], ["ackey", "アクキー"], ["mirror", "ミラー"], ["sticker", "ステッカー"], ["pcard", "ポストカード"], ["chat", "相談（吹き出し）"], ["box", "その他"]];
-  var S = { tab: "orders", show: "open" }, O = [], M = null, SH = null, IMG = {}, PAY = {}, PAID = {}, APPR = {}, MSG = {};
+  var S = { tab: "orders", show: "open" }, O = [], M = null, SH = null, IMG = {}, PAY = {}, PAID = {}, APPR = {}, MSG = {}, CP = [], GATE = null;
   var CARRIERS = ["ヤマト運輸", "日本郵便", "佐川急便", "その他"];
   // お客様マイページでの見え方：注文受付 → 入金確認 → デザイン確認中 → 製作中 → 発送済み
 
@@ -37,9 +37,10 @@
   function st(k) { return (M && M.status[k]) || "新規"; }
   function isOpen(k) { var s = st(k); return s !== "完了" && s !== "キャンセル"; }
   function dt(s) { var d = new Date(s); return isNaN(d) ? "" : d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + A.pad(d.getHours()) + ":" + A.pad(d.getMinutes()); }
-  function price(it, delta, add) { if (it.consult) return 0; var b = (+it.cost || 0) + (+delta || 0) + (+SH.settings.margin || 0), f = Math.min(20, Math.max(0, +SH.settings.feeRate || 0)); return (f > 0 ? Math.ceil(b / (1 - f / 100) / 10) * 10 : b) + (Math.round(+add || 0)); }
+  // 価格の計算は pricing.js（GLPricing）だけで行う。ここでは一覧の表示用に呼ぶだけ
+  function price(it) { return window.GLPricing.basePrice(it, 0, window.GLPricing.settings(SH.settings)); }
   function vtxt(x) { return x[2] ? "価格+" + x[2] : (x[1] ? (x[1] > 0 ? "+" : "") + x[1] : ""); }
-  function leadTxt(it) { var d = +(it.days || SH.settings.leadDays); return d >= 28 && d <= 31 ? "約1ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日"; }
+  function leadTxt(it) { return window.GLPricing.leadText(it, window.GLPricing.settings(SH.settings)); }
   function save(msg) { return A.mutate(SHOP, initShop, function (v) { v.settings = SH.settings; v.items = SH.items; }).then(function (v) { SH = v; view(); A.toast(msg || "保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
 
   var IN = "width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff";
@@ -48,7 +49,7 @@
   /* ---------- 画面 ---------- */
   function tabs() {
     var n = O.filter(function (r) { return st(r.key) === "新規"; }).length;
-    return "<div class='tabs' style='padding-left:0;margin-bottom:16px'>" + [["orders", "注文" + (n ? "（新規 " + n + "）" : "")], ["items", "商品・価格"], ["settings", "設定"]].map(function (t) { return "<a href='#' data-a='tab' data-v='" + t[0] + "'" + (S.tab === t[0] ? " class='on'" : "") + ">" + t[1] + "</a>"; }).join("") + "</div>";
+    return "<div class='tabs' style='padding-left:0;margin-bottom:16px'>" + [["orders", "注文" + (n ? "（新規 " + n + "）" : "")], ["items", "商品・価格"], ["coupons", "クーポン・入場"], ["settings", "設定"]].map(function (t) { return "<a href='#' data-a='tab' data-v='" + t[0] + "'" + (S.tab === t[0] ? " class='on'" : "") + ">" + t[1] + "</a>"; }).join("") + "</div>";
   }
   function view() {
     var h = A.bar("order", "小ロット注文") + (A.status.ok === false ? "<p class='err'>" + esc(A.status.error) + "</p>" : "") + "<section class='wrap'>";
@@ -56,12 +57,13 @@
     h += "<div class='kpi'><div class='hl'><p>新規の注文</p><b>" + O.filter(function (r) { return st(r.key) === "新規"; }).length + "件</b></div>" +
       "<div><p>進行中</p><b>" + O.filter(function (r) { return isOpen(r.key) && st(r.key) !== "新規"; }).length + "件</b></div>" +
       "<div><p>入金済み（Stripe）</p><b>" + yen(sum(Object.keys(PAID), function (k) { return +(PAID[k] || {}).amount || 0; })) + "</b></div>" +
-      "<div><p>" + y + "年の注文額（税別）</p><b>" + yen(sum(live.filter(function (r) { return String(r.value.at).slice(0, 4) === y; }), function (r) { return +r.value.total || 0; })) + "</b></div>" +
+      "<div><p>" + y + "年の注文額（税別）</p><b>" + yen(sum(live.filter(function (r) { return String(r.value.at).slice(0, 4) === y; }), function (r) { return (+r.value.total || 0) - (+r.value.discount || 0); })) + "</b></div>" +
       "<div style='grid-column:span 2'><p>注文ページ</p><b style='font-size:13px;font-weight:500;word-break:break-all'><a href='" + FORM + "' target='_blank' rel='noopener'>" + FORM.replace(/^https?:\/\//, "") + "</a> <button type='button' class='ghost' data-a='copy' style='margin-left:6px;padding:2px 10px;font-size:11px'>コピー</button></b></div></div>";
     h += tabs();
     if (S.tab === "orders") h += orders();
     if (S.tab === "items") h += items();
     if (S.tab === "settings") h += settings();
+    if (S.tab === "coupons") h += coupons();
     app.innerHTML = h + "</section>";
     [].forEach.call(app.querySelectorAll("[data-chatbox]"), function (b) { b.scrollTop = b.scrollHeight; });
   }
@@ -73,7 +75,7 @@
     return h + rows.map(function (r) {
       var v = r.value, c = v.customer || {}, s = st(r.key), nf = sum(v.items || [], function (i) { return (i.files || []).length; });
       return "<details class='hcard' style='margin-bottom:12px'" + (s === "新規" ? " open" : "") + " data-k='" + r.key + "'><summary style='cursor:pointer;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap'>" +
-        "<b style='font-size:16px'>" + esc(c.name || "（名前なし）") + "</b><span class='muted small'>" + esc(v.no || "") + "　" + dt(v.at) + "</span><b>" + yen(v.total) + "</b>" +
+        "<b style='font-size:16px'>" + esc(c.name || "（名前なし）") + "</b><span class='muted small'>" + esc(v.no || "") + "　" + dt(v.at) + "</span><b>" + yen(v.total - (v.discount || 0)) + "</b>" +
         "<span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" + payTag(r.key) + consultTag(v) + (MSG[sfx(r.key)] && MSG[sfx(r.key)].length && MSG[sfx(r.key)][MSG[sfx(r.key)].length - 1].f === "c" ? "<span class='tag inc'>お客様からメッセージ</span>" : "") + "</summary>" +
         "<table class='mini' style='margin-top:12px;width:100%'>" +
         [["所属", c.kumi], ["お届け先", c.ship ? "〒" + c.ship.zip + " " + c.ship.addr + "\n" + c.ship.name + " 様　TEL " + c.ship.tel : ""], ["メール", c.email], ["ご連絡先（以前の注文）", c.contact], ["お受け取り希望日", c.due ? c.due.replace(/-/g, "/") : "未定"], ["用途", c.use], ["全体のご要望", c.memo]].filter(function (x) { return x[0].indexOf("以前") < 0 || x[1]; }).map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>" +
@@ -82,7 +84,8 @@
           return "<tr><td style='text-align:left;white-space:normal'><b>" + esc(i.name) + "</b>" + (i.variant ? "（" + esc(i.variant) + "）" : "") + "<br><span class='muted small'>納期目安 " + esc(i.lead || "") + "</span>" + (i.note ? "<br><span class='small'>ご要望：" + esc(i.note).replace(/\n/g, "<br>") + "</span>" : "") +
             ((i.files || []).length ? "<div class='ofiles' style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'>" + i.files.map(function (f) { return "<a href='#' data-a='file' data-f='" + esc(f.key) + "' data-n='" + esc(f.name) + "' style='display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--line);border-radius:6px;font-size:10px;overflow:hidden;text-align:center;text-decoration:none' id='f_" + esc(f.key) + "'>" + esc(f.name.slice(-14)) + "</a>"; }).join("") + "</div>" : "") +
             "</td><td>" + i.qty + "</td><td>" + (i.consult && !i.quoted ? "相談中" : yen(i.unit)) + "</td><td>" + (i.consult && !i.quoted ? "—" : yen(i.unit * i.qty)) + "</td></tr>";
-        }).join("") + "<tr><th style='text-align:left'>合計（税別）</th><td></td><td></td><td><b>" + yen(v.total) + "</b></td></tr></table>" +
+        }).join("") + (v.discount ? "<tr><td>" + esc(v.coupon ? v.coupon.label : "値引き") + (v.referral ? "<br><span class='muted small'>紹介者：" + esc(v.referral.by) + "　" + (v.referral.rewarded ? "お礼クーポン " + esc(v.referral.rewarded) + " 発行済み" : "入金確認でお礼クーポンを自動発行") + "</span>" : "") + "</td><td></td><td></td><td>−" + yen(v.discount) + "</td></tr>" : "") +
+          "<tr><th style='text-align:left'>合計（税別）</th><td></td><td></td><td><b>" + yen(v.total - (v.discount || 0)) + "</b></td></tr></table>" +
         (nf ? "<p class='muted small' style='margin-top:6px'>添付 " + nf + "点。画像を押すと保存できます。</p>" : "") +
         extra(r) +
         "<p style='margin-top:12px'><textarea data-a='memo' data-k='" + r.key + "' placeholder='社内メモ（お客さんには見えません）' style='width:100%;min-height:60px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + esc((M.memo || {})[r.key] || "") + "</textarea></p>" +
@@ -141,7 +144,7 @@
       "<div style='overflow-x:auto'><table class='tbl' style='width:100%'><thead><tr><th style='text-align:left'>商品</th><th>カテゴリ</th><th>原価</th><th>卸値</th><th>納期</th><th>表示</th><th></th></tr></thead><tbody>" +
       SH.items.map(function (it, i) {
         return "<tr" + (it.hidden ? " style='opacity:.45'" : "") + "><td style='text-align:left'>" + (IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:36px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px'>" : "") + "<b>" + esc(it.name) + "</b>" + (it.badge ? " <span class='tag inc'>" + esc(it.badge) + "</span>" : "") + (it.consult ? " <span class='tag'>オーダー相談</span>" : "") + (it.v && it.v.length ? "<br><span class='muted small'>" + it.v.map(function (x) { return esc(x[0]) + (vtxt(x) ? "（" + vtxt(x) + "）" : ""); }).join("／") + "</span>" : "") + "</td>" +
-          "<td>" + esc(it.cat) + "</td><td>" + (it.consult ? "—" : yen(it.cost)) + "</td><td><b>" + (it.consult ? "お見積もり" : yen(price(it, 0))) + "</b></td><td>" + (it.consult ? "ご相談" : leadTxt(it)) + "</td><td>" + (it.hidden ? "非表示" : "表示中") + "</td>" +
+          "<td>" + esc(it.cat) + "</td><td>" + (it.consult ? "—" : yen(it.cost)) + "</td><td><b>" + (it.consult ? "お見積もり" : yen(price(it))) + "</b></td><td>" + (it.consult ? "ご相談" : leadTxt(it)) + "</td><td>" + (it.hidden ? "非表示" : "表示中") + "</td>" +
           "<td style='white-space:nowrap'><button type='button' class='ghost' data-a='up' data-i='" + i + "' aria-label='上へ'>↑</button> <button type='button' class='ghost' data-a='down' data-i='" + i + "' aria-label='下へ'>↓</button> <button type='button' class='btn' data-a='edit' data-i='" + i + "'>編集</button></td></tr>";
       }).join("") + "</tbody></table></div>" +
       "<p style='margin-top:14px'><button type='button' class='btn' data-a='new'>＋ 商品を追加</button></p>";
@@ -156,10 +159,34 @@
       field("送料（1注文あたり・税別・円）0なら送料なし", "shipping", s.shipping || 0, "number") +
       field("まとめ割：何個ごとに安くするか（個）", "volStep", s.volStep == null ? 50 : s.volStep, "number") + field("まとめ割：1回ごとに1個あたり何円引くか（0ならなし）", "volDisc", s.volDisc == null ? 10 : s.volDisc, "number") +
       field("この個数以上はオーダー相談にする（個）0なら上限なし", "consultFrom", s.consultFrom == null ? 300 : s.consultFrom, "number") +
+      field("クーポン・紹介の値引きの上限（1注文あたり・円）", "couponCap", s.couponCap == null ? 5000 : s.couponCap, "number") +
+      field("紹介の割引（%）紹介された人の初回・紹介した人へのお礼の両方", "refPct", s.refPct == null ? 5 : s.refPct, "number") +
+      field("紹介のお礼クーポンの有効期限（日）", "refDays", s.refDays == null ? 180 : s.refDays, "number") +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>価格に含める決済手数料（%）Stripeは3.6%。0なら含めない</span><input name='feeRate' type='number' step='0.1' min='0' max='20' value='" + esc(s.feeRate == null ? 3.6 : s.feeRate) + "' style='" + IN + "'></label>" +
       "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:4px 0 16px'><input type='checkbox' name='stripe'" + (s.stripe ? " checked" : "") + "> 注文時にStripeで支払ってもらう（Stripeの設定が終わってからオンにする）</label>" +
       "<button type='submit' class='btn'>保存する</button></form>" +
       "<p class='note'>お届け目安の日付は「デザイン確定までの日数＋製作の納期」で注文ページに表示されます。</p>";
+  }
+
+  /* ---------- クーポン・入場パスワード ---------- */
+  function coupons() {
+    var cap = SH.settings.couponCap == null ? 5000 : SH.settings.couponCap, now = new Date().toISOString();
+    var kind = { coupon: "配布", reward: "紹介のお礼" };
+    return "<div class='hcard' style='max-width:560px;margin-bottom:16px'><h3 style='margin:0 0 6px'>入場パスワード</h3>" +
+      "<p class='muted small' style='margin:0 0 10px'>注文ページとマイページに入るためのパスワードです。お客様にはDMなどで直接お伝えください。変えると、前のパスワードで入っていた人ももう一度入れ直しになります。" +
+      (GATE ? (GATE.set ? "<br>設定済み（" + dt(GATE.at) + "）" : "<br><b style='color:var(--red)'>まだ設定されていません。設定するまで、注文ページは「準備中」と表示されます。</b>") : "<br>サーバーの準備ができると設定できます。") + "</p>" +
+      "<form data-f='gate' style='display:flex;gap:8px'><input name='pw' type='text' autocomplete='off' minlength='6' placeholder='新しいパスワード（6文字以上）' style='" + IN + "' required><button type='submit' class='btn' style='white-space:nowrap'>設定する</button></form></div>" +
+      "<div class='hcard' style='max-width:560px;margin-bottom:16px'><h3 style='margin:0 0 6px'>クーポンを作る</h3>" +
+      "<p class='muted small' style='margin:0 0 10px'>クーポンはすべて1回限りで、使ったコードは二度と使えません。1回の注文で使えるのは1つまで。値引きは最大" + yen(cap) + "（設定で変更）。紹介コードは会員ごとに自動で作られます。</p>" +
+      "<form data-f='coupon'><div style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>" + field("コード（英数字・空なら自動）", "code", "") + field("割引（%）", "pct", 5, "number", "min='1' max='50' required") +
+      field("有効期限（空なら無期限）", "expires", "", "date") + "</div>" +
+      field("使える人のメール（空なら誰でも）", "owner", "", "email") + field("メモ（マイページにも表示）", "note", "") +
+      "<button type='submit' class='btn'>作る</button></form></div>" +
+      "<div class='hcard'><h3 style='margin:0 0 10px'>クーポン一覧</h3>" + (CP.length ? "<table class='tbl' style='width:100%'><tr><th style='text-align:left'>コード</th><th>割引</th><th>状態</th><th>期限</th><th style='text-align:left'>対象・メモ</th><th></th></tr>" + CP.map(function (c) {
+        var dead = c.off || c.used || (c.expires && c.expires < now);
+        return "<tr style='" + (dead ? "opacity:.45" : "") + "'><td><b>" + esc(c.code) + "</b><br><span class='muted small'>" + esc(kind[c.kind] || "配布") + "</span></td><td>" + c.pct + "%</td><td>" + (c.used ? "使用済み<br><span class='muted small'>" + esc(c.usedBy || "") + "</span>" : "未使用") + "</td><td>" + (c.expires ? esc(c.expires.slice(0, 10)) : "なし") + "</td><td class='small'>" + esc(c.owner || "誰でも") + (c.note ? "<br>" + esc(c.note) : "") + "</td><td>" +
+          (c.used ? "" : "<button type='button' class='ghost' data-a='cpoff' data-c='" + esc(c.code) + "'>" + (c.off ? "使えるようにする" : "止める") + "</button>") + "</td></tr>";
+      }).join("") + "</table>" : "<p class='muted small'>まだクーポンはありません。</p>") + "</div>";
   }
 
   /* ---------- 商品の編集 ---------- */
@@ -199,13 +226,15 @@
   /* ---------- 読み込み ---------- */
   function load() {
     app.innerHTML = "<p class='boot'>読み込み中…</p>";
-    Promise.all([A.loadPrefix("asv_order_"), A.load(META), A.load(SHOP), A.loadPrefix("asv_shopimg_"), A.loadPrefix("asv_opay_"), A.loadPrefix("asv_opaid_"), A.loadPrefix("asv_oappr_"), A.loadPrefix("asv_omsg_")].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
+    Promise.all([A.loadPrefix("asv_order_"), A.load(META), A.load(SHOP), A.loadPrefix("asv_shopimg_"), A.loadPrefix("asv_opay_"), A.loadPrefix("asv_opaid_"), A.loadPrefix("asv_oappr_"), A.loadPrefix("asv_omsg_"), A.loadPrefix("asv_ocoupon_"), A.api("gate_info").catch(function () { return null; })].map(function (p) { return p.catch(function () { return null; }); })).then(function (r) {
       O = (r[0] || []).filter(function (x) { return x.key !== META && x.value && typeof x.value === "object" && x.value.items; }).sort(function (a, b) { return String(b.value.at).localeCompare(String(a.value.at)); });
       M = initM(r[1]); SH = initShop(r[2]); IMG = {};
       (r[3] || []).forEach(function (x) { if (x.value && x.value.data) IMG[x.key.slice(12)] = x.value.data; });
       PAY = {}; PAID = {}; (r[4] || []).forEach(function (x) { PAY[x.key.slice(9)] = x.value; }); (r[5] || []).forEach(function (x) { PAID[x.key.slice(10)] = x.value; });
       APPR = {}; (r[6] || []).forEach(function (x) { APPR[x.key.slice(10)] = x.value; });
       MSG = {}; (r[7] || []).forEach(function (x) { MSG[x.key.slice(9)] = (x.value && x.value.m) || []; });
+      CP = (r[8] || []).map(function (x) { return x.value; }).filter(function (c) { return c && c.code; }).sort(function (a, b) { return String(b.at || "").localeCompare(String(a.at || "")); });
+      GATE = r[9];
       if (A.status.ok === false && /ログイン/.test(A.status.error)) return A.codeLogin(app, "小ロット注文", load);
       view();
     });
@@ -219,6 +248,10 @@
     var t = e.target.closest("[data-a]"); if (!t) return;
     var a = t.getAttribute("data-a"), k = t.getAttribute("data-k"), i = +t.getAttribute("data-i");
     if (a === "tab") { e.preventDefault(); S.tab = t.getAttribute("data-v"); view(); }
+    if (a === "cpoff") {
+      var ck = "asv_ocoupon_" + t.getAttribute("data-c"); t.disabled = true;
+      A.mutate(ck, function (v) { return v || {}; }, function (v) { v.off = !v.off; }).then(function (v) { CP = CP.map(function (c) { return c.code === v.code ? v : c; }); view(); A.toast(v.off ? "止めました" : "使えるようにしました"); }).catch(function (x) { t.disabled = false; A.toast(x.message); });
+    }
     if (a === "show") { e.preventDefault(); S.show = t.getAttribute("data-v"); view(); }
     if (a === "copy") { (navigator.clipboard ? navigator.clipboard.writeText(FORM) : Promise.reject()).then(function () { A.toast("リンクをコピーしました"); }).catch(function () { A.toast(FORM); }); }
     if (a === "sum") { var r = O.filter(function (x) { return x.key === k; })[0]; (navigator.clipboard ? navigator.clipboard.writeText(r.value.summary || "") : Promise.reject()).then(function () { A.toast("注文内容をコピーしました"); }).catch(function () { A.toast("コピーできませんでした"); }); }
@@ -275,9 +308,25 @@
     if (kind === "settings") {
       var s = SH.settings; s.brand = f.brand.value.trim(); s.mail = f.mail.value.trim();
       s.stripe = f.stripe.checked; s.feeRate = Math.min(20, Math.max(0, parseFloat(f.feeRate.value) || 0));
-      ["margin", "min", "step", "leadDays", "designDays", "shipping", "volStep", "volDisc", "consultFrom"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
-      if (!s.min) s.min = 1; if (!s.step) s.step = 1; if (!s.volStep) s.volStep = 50;
+      ["margin", "min", "step", "leadDays", "designDays", "shipping", "volStep", "volDisc", "consultFrom", "couponCap", "refPct", "refDays"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
+      if (!s.min) s.min = 1; if (!s.step) s.step = 1; if (!s.volStep) s.volStep = 50; s.refPct = Math.min(50, s.refPct); if (!s.refDays) s.refDays = 180;
       save("設定を保存しました");
+    }
+    if (kind === "gate") {
+      var pw = f.pw.value.trim(); if (pw.length < 6) return A.toast("6文字以上にしてください");
+      if (GATE && GATE.set && !confirm("入場パスワードを変えます。前のパスワードで入っていた人も、もう一度入れ直しになります。よろしいですか？")) return;
+      A.api("gate_set", { password: pw }).then(function () { GATE = { set: true, at: new Date().toISOString() }; f.reset(); view(); A.toast("入場パスワードを設定しました"); }).catch(function (x) { A.toast(x.nofn ? "サーバーの準備ができていません" : x.message); });
+    }
+    if (kind === "coupon") {
+      var code = f.code.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+      if (!code) { var al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; code = "GL-"; for (var j = 0; j < 6; j++) code += al[Math.floor(Math.random() * al.length)]; }
+      if (/^(R|THX)-/.test(code)) return A.toast("R- と THX- で始まるコードは紹介用なので使えません");
+      if (CP.some(function (c) { return c.code === code; })) return A.toast("同じコードがもうあります（使用済みのコードも作り直せません）");
+      var c = { code: code, pct: Math.min(50, Math.max(1, A.toInt(f.pct.value))), kind: "coupon", at: new Date().toISOString() };
+      if (f.expires.value) c.expires = f.expires.value + "T23:59:59+09:00";
+      if (f.owner.value.trim()) c.owner = f.owner.value.trim().toLowerCase();
+      if (f.note.value.trim()) c.note = f.note.value.trim().slice(0, 100);
+      A.save("asv_ocoupon_" + code, c).then(function () { CP.unshift(c); view(); A.toast("クーポン " + code + " を作りました"); }).catch(function (x) { A.toast(x.message); });
     }
     if (kind === "item") {
       var i = +f.getAttribute("data-i"), it = i < 0 ? {} : SH.items[i];
