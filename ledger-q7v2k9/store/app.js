@@ -20,6 +20,7 @@
   function sum(a, f) { return a.reduce(function (x, y) { return x + f(y); }, 0); }
   function whOf(x) { return x > 0 ? Math.round(x * D.wh) : 0; }
   function afterWh(x) { return x - whOf(x); }
+  function whOn(p, ym) { return !!p.wh && (!p.whFrom || ym >= p.whFrom); }
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function nowYm() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
   function toast(m) { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2400); }
@@ -148,7 +149,8 @@
     var paid = (D.paid || {})[a.id] || {}, nowKey = nowYm();
     var rows = periods(a).map(function (pd) {
       var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; });
-      var amts = payees.map(function (p) { var x = Math.round(net * p.rate); return p.wh ? afterWh(x) : x; });
+      var lastK = S.year + "-" + pad(pd.ms[pd.ms.length - 1]);
+      var amts = payees.map(function (p) { var x = Math.round(net * p.rate); return whOn(p, lastK) ? afterWh(x) : x; });
       if (!amts.some(function (x) { return x; })) return "";
       var lastYm = S.year + "-" + pad(pd.ms[pd.ms.length - 1]), open = lastYm >= nowKey, st = paid[pd.key];
       var status = st ? "<span class='paid'>支払い済み " + esc(st.at || "") + "</span><button type='button' class='ghost sm' data-a='unpay' data-k='" + pd.key + "'>取り消す</button>"
@@ -156,11 +158,11 @@
       return "<tr class='" + (st ? "done" : "") + "'><th>" + pd.label + "</th>" + amts.map(function (x) { return "<td>" + num(x) + "</td>"; }).join("") + "<td class='st'>" + status + "</td></tr>";
     }).join("");
     if (!rows) return "";
-    var unpaid = periods(a).filter(function (pd) { return !paid[pd.key]; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + payees.reduce(function (u, p) { var x = Math.max(0, Math.round(net * p.rate)); return u + (p.wh ? afterWh(x) : x); }, 0); }, 0);
+    var unpaid = periods(a).filter(function (pd) { return !paid[pd.key]; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); var lk = S.year + "-" + pad(pd.ms[pd.ms.length - 1]); return t + payees.reduce(function (u, p) { var x = Math.max(0, Math.round(net * p.rate)); return u + (whOn(p, lk) ? afterWh(x) : x); }, 0); }, 0);
     // 源泉を引かずに払ってしまった分（支払い済みに gross:true の印がある期間）は、次の支払いから差し引く
     var owed = payees.map(function (p) {
       if (!p.wh) return 0;
-      return periods(a).filter(function (pd) { return paid[pd.key] && paid[pd.key].gross; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + whOf(Math.round(net * p.rate)); }, 0);
+      return periods(a).filter(function (pd) { return paid[pd.key] && paid[pd.key].gross && whOn(p, S.year + "-" + pad(pd.ms[pd.ms.length - 1])); }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + whOf(Math.round(net * p.rate)); }, 0);
     });
     var owedSum = sum(owed, function (x) { return x; });
     if (owedSum) rows += "<tr class='adj'><th>源泉の引き忘れ</th>" + owed.map(function (x) { return "<td>" + num(-x) + "</td>"; }).join("") + "<td class='st'><span class='muted'>源泉を引かずに払った分。次の支払いから差し引きます</span></td></tr>";
@@ -199,9 +201,11 @@
         if (!p.wh) return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%</small>", gross, gt, "pt", "");
         // 源泉ありの人は、源泉徴収を引いたあとの金額を出す（月末締めは月ごと、半期ごとは半期の合計で引く）
         gross = gross.map(function (v) { return Math.round(v); }); gt = Math.round(gt);
-        var vals = gross.map(afterWh), t, cut;
-        if (a.settle === "monthly") { t = sum(vals, function (v) { return v; }); cut = sum(gross, function (v) { return whOf(v); }); }
-        else { t = afterWh(gt); cut = whOf(gt); }
+        var yms = h.ms.map(function (m) { return S.year + "-" + pad(m); });
+        var vals = gross.map(function (v, i) { return whOn(p, yms[i]) ? afterWh(v) : v; }), t, cut;
+        if (a.settle === "monthly") { t = sum(vals, function (v) { return v; }); cut = sum(gross, function (v, i) { return whOn(p, yms[i]) ? whOf(v) : 0; }); }
+        else if (whOn(p, yms[yms.length - 1])) { t = afterWh(gt); cut = whOf(gt); }
+        else { t = gt; cut = 0; }
         return row(esc(p.name) + "<small>" + Math.round(p.rate * 1000) / 10 + "%・源泉後</small>", vals, t, "pt", cut ? "-" + Math.round(cut).toLocaleString("ja-JP") : "—");
       }).join("") +
       "<tr class='sep'><td colspan='" + (h.ms.length + 3) + "'>経費を払った人（立替）</td></tr>" +
