@@ -157,7 +157,16 @@
     }).join("");
     if (!rows) return "";
     var unpaid = periods(a).filter(function (pd) { return !paid[pd.key]; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + payees.reduce(function (u, p) { var x = Math.max(0, Math.round(net * p.rate)); return u + (p.wh ? afterWh(x) : x); }, 0); }, 0);
-    return "<div class='half'><div class='hh'><h2>" + S.year + "年の支払い（" + (a.settle === "monthly" ? "月末締め" : "半期ごと") + "）</h2><span class='muted'>未払いの合計 " + yen(unpaid) + "</span></div>" +
+    // 源泉を引かずに払ってしまった分（支払い済みに gross:true の印がある期間）は、次の支払いから差し引く
+    var owed = payees.map(function (p) {
+      if (!p.wh) return 0;
+      return periods(a).filter(function (pd) { return paid[pd.key] && paid[pd.key].gross; }).reduce(function (t, pd) { var net = sum(pd.ms, function (m) { return monthTotals(a, S.year, m).net; }); return t + whOf(Math.round(net * p.rate)); }, 0);
+    });
+    var owedSum = sum(owed, function (x) { return x; });
+    if (owedSum) rows += "<tr class='adj'><th>源泉の引き忘れ</th>" + owed.map(function (x) { return "<td>" + num(-x) + "</td>"; }).join("") + "<td class='st'><span class='muted'>源泉を引かずに払った分。次の支払いから差し引きます</span></td></tr>";
+    var left = unpaid - owedSum;
+    var head = owedSum ? (left >= 0 ? "差し引き後の未払い " + yen(left) : "払いすぎ " + yen(-left) + "（次回以降の支払いで差し引き）") : "未払いの合計 " + yen(unpaid);
+    return "<div class='half'><div class='hh'><h2>" + S.year + "年の支払い（" + (a.settle === "monthly" ? "月末締め" : "半期ごと") + "）</h2><span class='muted'>" + head + "</span></div>" +
       "<div class='tbl'><table class='pay'><tr><th></th>" + payees.map(function (p) { return "<th>" + esc(p.name) + "</th>"; }).join("") + "<th></th></tr>" + rows + "</table></div></div>";
   }
   function soldTable(a) {
