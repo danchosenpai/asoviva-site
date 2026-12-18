@@ -42,6 +42,7 @@ label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
 .f{margin:0 0 16px}
 .err{color:var(--red);font-size:13px;margin:8px 0 0}
 .note{color:var(--sub);font-size:12px;margin:10px 0 0}
+.perk{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin:0 0 12px}.perk dt{color:var(--sub);font-size:13px}.perk dd{margin:0}
 .keep{display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 14px;cursor:pointer}.keep input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 
 /* 入口 */
@@ -250,7 +251,8 @@ function coupons(){
   api("my_coupons").then(j=>{
     const url=location.origin+"/gl-order-r7m2/?ref="+encodeURIComponent(j.refCode||"");
     $("cpns").innerHTML=`<div class="blk"><h3>ご紹介</h3>
-      <p style="font-size:14px;margin:0 0 10px">ご紹介した方がこのコードで初めてご注文されると、<b>${j.refPct}%オフ</b>になります。お支払いの確認後、ご紹介のお礼として同じ割引のクーポン（最大${yen(j.cap)}）をお送りします。</p>
+      <p style="font-size:14px;margin:0 0 8px">このコードで初めてご注文いただくと、おふたりに特典があります。</p>
+      <dl class="perk"><dt>ご紹介した方</dt><dd>初回のご注文が<b>${j.refPct}%オフ</b></dd><dt>ご自身</dt><dd>お支払いの確認後、同じ割引のクーポンをお送りします（最大${yen(j.cap)}）</dd></dl>
       <div class="refc"><b>${esc(j.refCode||"")}</b><button type="button" class="btn ghost sm" id="refCopy">紹介用のリンクをコピー</button></div>
       <p class="note">注文ページは招待制なので、入場パスワードも一緒にお伝えください。</p>
       ${j.coupons.length?`<h3 style="margin-top:18px">使えるクーポン</h3><table class="items">${j.coupons.map(c=>`<tr><td><b>${esc(c.code)}</b><br><small>${esc(c.note||"")}${c.expires?`　${day(c.expires)}まで`:""}</small></td><td>${c.pct}%オフ</td></tr>`).join("")}</table><p class="note">注文ページの「クーポン・紹介コード」に入れて使えます（1回の注文に1つまで）。</p>`:""}</div>`;
