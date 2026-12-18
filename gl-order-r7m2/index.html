@@ -46,7 +46,7 @@ nav a:hover{opacity:.6}
 <button class="cartbtn" id="openCart" aria-label="カートを開く"><svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.4 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L21 8H7"/><circle cx="10" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/></svg><b id="badge" data-n="0">0</b></button>
 <header class="hd wrap">
   <a class="logo" href="#top" id="brand">GOODS LIST<span class="at">Atelier</span></a>
-  <nav><ul><li><a href="#top">HOME</a></li><li><a href="#all">ALL ITEM</a></li><li><a href="#category">CATEGORY</a></li><li><a href="#guide">ご注文の流れ</a></li><li><a href="mypage/" id="myLink">マイページ</a></li></ul></nav>
+  <nav><ul><li><a href="#top">HOME</a></li><li><a href="#all">ALL ITEM</a></li><li><a href="#category">CATEGORY</a></li><li><a href="#guide">ご注文の流れ</a></li><li><a href="mypage/" id="myLink">ログイン・会員登録</a></li></ul></nav>
 </header>
 
 <style>
@@ -62,6 +62,9 @@ nav a:hover{opacity:.6}
 .banner .art svg{width:46%;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .banner .art div:nth-child(2) svg,.banner .art div:nth-child(6) svg{stroke:#f08a32}
 .banner .art div:nth-child(4) svg{stroke:#3f8fe0}
+.mstrip{display:flex;gap:20px;align-items:center;justify-content:space-between;border:1.5px solid var(--ink);border-radius:6px;padding:18px 22px;margin:0 0 28px}
+.mstrip h3{margin:0 0 4px;font-size:16px}.mstrip p{margin:0;font-size:13px;color:var(--sub);line-height:1.7}.mstrip .btn{flex:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+@media(max-width:700px){.mstrip{flex-direction:column;align-items:stretch;text-align:left}.mstrip .btn{text-align:center}}
 @media(max-width:700px){.banner{grid-template-columns:1fr}.banner .art{padding:0 22px 24px}}
 </style>
 <main class="wrap" id="view"></main>
@@ -332,7 +335,7 @@ const addD=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);r
 
 function home(cat){
   const list=ITEMS.filter(x=>!cat||x.cat===cat);
-  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費・OPP袋（個包装）込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div><div class="art">${[["tapestry","タペストリー"],["scarf","スカーフ"],["tote","トート"],["towel","タオル"],["acsta","アクスタ"],["opera","オペラグラス"]].map(([i,n])=>`<div>${svg(i)}<span>${n}</span></div>`).join("")}</div></section>`}
+  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費・OPP袋（個包装）込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div><div class="art">${[["tapestry","タペストリー"],["scarf","スカーフ"],["tote","トート"],["towel","タオル"],["acsta","アクスタ"],["opera","オペラグラス"]].map(([i,n])=>`<div>${svg(i)}<span>${n}</span></div>`).join("")}</div></section>${isMember()?"":`<section class="mstrip"><div><h3>会員登録（無料）でもっと簡単に</h3><p>メールアドレスだけで登録できます。次回からお名前・お届け先の入力が不要になり、ご注文の状況やデザイン案をマイページでまとめて確認できます。登録しなくてもご注文いただけます。</p></div><a class="btn" href="mypage/#signup">会員登録・ログイン</a></section>`}`}
   ${cat?`<p class="crumb"><a href="#top">HOME</a> ／ ${esc(cat)}</p>`:""}
   <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・デザイン費・OPP袋込み・税別</span></div>
   <div class="grid">${list.map(tile).join("")}</div>
@@ -421,7 +424,9 @@ $("cpn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();a
 $("cpn").addEventListener("input",()=>{if(COUPON&&$("cpn").value.trim().toUpperCase()!==COUPON.code){COUPON=null;$("cpnMsg").hidden=true;drawCart()}});
 
 /* ---- 会員（マイページでログイン済みなら自動入力） ---- */
+const isMember=()=>tokInfo(ss("gl_token"))?.k==="s";
 function member(){
+  $("myLink").textContent=isMember()?"マイページ":"ログイン・会員登録";
   const t=ss("gl_token"),p=tokInfo(t),m=$("member");
   if(!p||p.k!=="s"){shipMode();m.innerHTML=`<a href="mypage/#signup">会員登録</a>すると、次回からお名前などの入力が不要になり、ご注文の状況もまとめて確認できます（登録しなくてもご注文いただけます）`;return}
   $("email").value=p.e;$("email").readOnly=true;
