@@ -3,19 +3,19 @@
    consult: true の商品はオーダー相談（金額はメッセージで相談してから管理画面で確定）
    管理画面（総合管理 →「小ロット注文」）で保存すると、Supabase のキー asv_shop の内容が優先される */
 window.SHOP_DEFAULT = {
-  settings: { brand: "GOODS LIST Atelier", mail: "info@goodslist.jp", margin: 800, min: 50, step: 10, designDays: 7, leadDays: 30, shipping: 1200, stripe: false, feeRate: 3.6, volStep: 50, volDisc: 10, consultFrom: 300 },
+  settings: { brand: "GOODS LIST Atelier", mail: "info@goodslist.jp", margin: 800, min: 50, step: 1, designDays: 7, leadDays: 30, shipping: 1200, boxPer: 300, stripe: false, feeRate: 3.6, volStep: 50, volDisc: 10, consultFrom: 300 },
   items: [
-    { id: "tapestry", ic: "tapestry", name: "タペストリー", cost: 1100, cat: "会グッズ", badge: "人気", v: [["B2（515×728mm）", 0], ["B3（364×515mm）", -300], ["A3（297×420mm）", -400]],
+    { id: "tapestry", box: 50, ic: "tapestry", name: "タペストリー", cost: 1100, cat: "会グッズ", badge: "人気", v: [["B2（515×728mm）", 0], ["B3（364×515mm）", -300], ["A3（297×420mm）", -400]],
       desc: "お部屋やイベント会場に飾れる、存在感のあるタペストリー。\nお写真やロゴを大きく使ったデザインに向いています。", spec: [["素材", "スエード調ポリエステル"], ["印刷", "フルカラー（片面）"], ["付属", "上下の棒・吊り紐"]] },
-    { id: "scarf", ic: "scarf", name: "スカーフ", cost: 950, cat: "会グッズ",
+    { id: "scarf", box: 50, ic: "scarf", name: "スカーフ", cost: 950, cat: "会グッズ",
       desc: "みんなでそろえて身につけられるスカーフ。\n公演やイベントの日に。", spec: [["サイズ", "約53cm角"], ["素材", "ポリエステルサテン"], ["印刷", "フルカラー（片面）"]] },
-    { id: "tote", ic: "tote", name: "船底トートバッグ", cost: 830, cat: "お土産", badge: "人気", v: [["片面プリント", 0], ["両面プリント", 150]],
+    { id: "tote", box: 50, ic: "tote", name: "船底トートバッグ", cost: 830, cat: "お土産", badge: "人気", v: [["片面プリント", 0], ["両面プリント", 150]],
       desc: "マチ付きでA4がすっぽり入る船底型のトート。\nお土産袋としても、そのまま使えます。", spec: [["素材", "キャンバス（綿）"], ["サイズ", "A4対応・マチ付き"], ["印刷", "フルカラー"]] },
-    { id: "towel", ic: "towel", name: "ハンドタオル", cost: 420, cat: "お土産", v: [["プリント", 0], ["刺繍（ワンポイント）", 250]],
+    { id: "towel", box: 50, ic: "towel", name: "ハンドタオル", cost: 420, cat: "お土産", v: [["プリント", 0], ["刺繍（ワンポイント）", 250]],
       desc: "毎日使えるハンドタオル。\n刺繍を選ぶと、名前やロゴがぐっと上品に仕上がります。", spec: [["サイズ", "約25cm角"], ["素材", "綿100%"]] },
-    { id: "pouch", ic: "pouch", name: "フラットポーチ", cost: 430, cat: "お土産",
+    { id: "pouch", box: 100, ic: "pouch", name: "フラットポーチ", cost: 430, cat: "お土産",
       desc: "コスメや小物の整理に使えるファスナー付きポーチ。\n全面にデザインを入れられます。", spec: [["サイズ", "約15×11cm"], ["印刷", "フルカラー（全面）"]] },
-    { id: "kinchaku", ic: "kinchaku", name: "巾着", cost: 380, cat: "お土産",
+    { id: "kinchaku", box: 100, ic: "kinchaku", name: "巾着", cost: 380, cat: "お土産",
       desc: "お菓子やお手紙を入れてお渡しするのにぴったりな巾着。", spec: [["サイズ", "約20×25cm"], ["素材", "綿"], ["印刷", "フルカラー（片面）"]] },
     { id: "opera", ic: "opera", name: "オペラグラスストラップ", cost: 480, cat: "観劇用",
       desc: "観劇に欠かせないオペラグラス用のストラップ。\nイメージカラーやロゴを入れて、劇場でさりげなく。", spec: [["仕様", "オリジナルプリント・長さ調整可"]] },

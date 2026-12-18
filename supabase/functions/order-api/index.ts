@@ -202,7 +202,7 @@ async function customerView(rows: { key: string; value: any }[]) {
     return {
       id: k, no: v.no, at: v.at, brand: v.brand, total: v.total, discount: v.discount || 0, coupon: v.coupon ? { label: v.coupon.label, pct: v.coupon.pct } : null, ship: v.ship || 0, tax: v.tax || 0,
       name: v.customer?.name || "", due: v.customer?.due || "", dest: v.customer?.ship || null,
-      items: (v.items || []).map((i: any) => ({ id: i.id, name: i.name, variant: i.variant, qty: i.qty, unit: i.unit, lead: i.lead, note: i.note, nfiles: (i.files || []).length, consult: !!i.consult })),
+      items: (v.items || []).map((i: any) => ({ id: i.id, name: i.name, variant: i.variant, color: i.color || "", qty: i.qty, unit: i.unit, lead: i.lead, note: i.note, nfiles: (i.files || []).length, consult: !!i.consult })),
       stage: stageOf(status, isPaid), canceled: status === "キャンセル", done: status === "完了",
       pay: isPaid ? { state: "paid", amount: PD[sfx].amount } : py.waiting ? { state: "waiting" } : py.failed ? { state: "failed" } : { state: stripe ? "due" : "none" },
       track: (m.track || {})[k] || null,
@@ -239,6 +239,8 @@ async function submit(b: any, ip: string) {
     if (!it || it.hidden) fail(409, `「${str(li.name, 60)}」は現在ご注文いただけません`);
     const vi = it.v ? it.v.findIndex((v: any) => v[0] === li.variant) : -1;
     if (it.v && vi < 0) fail(409, `「${it.name}」の仕様が変更されています。ページを読み込み直してください`);
+    const colors: string[] = Array.isArray(it.colors) ? it.colors : [];
+    if (colors.length && !colors.includes(li.color)) fail(409, `「${it.name}」のカラーを選び直してください`);
     const qty = Math.floor(+li.qty), qe = P.qtyError(it, qty, st);
     if (qe) fail(400, qe);
     const unit = P.unitPrice(it, vi, qty, st);
@@ -250,17 +252,18 @@ async function submit(b: any, ip: string) {
       return { key: `asv_ofile_${sfx}_${n}`, name, type, path: `${sfx}/f${n}_${safeName(name)}` };
     });
     if (nf > 40) fail(400, "添付が多すぎます（40点まで）");
-    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: it.consult ? "ご相談" : P.leadText(it, st), qty, unit, listCost: P.listCost(it, vi), note: str(li.note, 2000), files, ...(it.consult ? { consult: true } : {}) };
+    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", ...(colors.length ? { color: li.color } : {}), lead: it.consult ? "ご相談" : P.leadText(it, st), qty, unit, listCost: P.listCost(it, vi), note: str(li.note, 2000), files, ...(it.consult ? { consult: true } : {}) };
   });
   const consult = items.some((i: any) => i.consult);
   // クーポン・紹介コード（オーダー相談は、お見積もりのときに値引きする）
   const coupon = b.coupon ? await resolveCoupon(String(b.coupon), email, st) : null;
-  const T = P.totals(total, coupon ? P.couponDiscount(total, coupon, st) : 0, st);
+  const boxLines = items.map((i: any) => ({ qty: i.qty, box: all.find((x) => x.id === i.id)?.box }));
+  const T = P.totals(total, coupon ? P.couponDiscount(total, coupon, st) : 0, st, P.shipFee(boxLines, st));
   const fee = T.ship, tax = T.tax;
   const ship = shipOf(b.ship);
   const cust = { name: str(c.name, 200), email, ship, kumi: str(c.kumi, 50), contact: str(c.contact, 300), due: str(c.due, 20), use: str(c.use, 500), memo: str(c.memo, 4000) };
-  const lines = items.map((i: any) => `・${i.name}${i.variant ? "（" + i.variant + "）" : ""}　${i.qty}個 × ${i.consult ? "お見積もり" : yen(i.unit) + " = " + yen(i.unit * i.qty)}\n　納期目安：${i.lead}\n　添付：${i.files.length}点${i.note ? "\n　ご要望：" + i.note : ""}`);
-  const summary = [`【${st.brand} 小ロットグッズ ご注文】`, "", `受付番号：${no}`, `お名前：${cust.name}`, `所属：${cust.kumi || "—"}`, `メール：${email}`, `お受け取り希望日：${cust.due || "未定"}`, "", "■お届け先", shipText(ship), `用途：${cust.use || "—"}`, "", "■ご注文アイテム", ...lines, "", ...(consult ? ["※オーダー相談を含むため、金額はお見積もりのあとに確定します"] : []), `小計：${yen(total)}`, ...(coupon ? [`${coupon.label}：${consult ? `お見積もりから${coupon.pct}%引き` : "−" + yen(T.discount)}`] : []), ...(fee ? [`送料：${yen(fee)}`] : []), `消費税：${yen(tax)}`, `合計：${yen(T.total)}（税込・デザイン費・OPP袋込み）`, "", "■全体のご要望", cust.memo || "—"].join("\n");
+  const lines = items.map((i: any) => `・${P.lineName(i)}　${i.qty}個 × ${i.consult ? "お見積もり" : yen(i.unit) + " = " + yen(i.unit * i.qty)}\n　納期目安：${i.lead}\n　添付：${i.files.length}点${i.note ? "\n　ご要望：" + i.note : ""}`);
+  const summary = [`【${st.brand} 小ロットグッズ ご注文】`, "", `受付番号：${no}`, `お名前：${cust.name}`, `所属：${cust.kumi || "—"}`, `メール：${email}`, `お受け取り希望日：${cust.due || "未定"}`, "", "■お届け先", shipText(ship), `用途：${cust.use || "—"}`, "", "■ご注文アイテム", ...lines, "", ...(consult ? ["※オーダー相談を含むため、金額はお見積もりのあとに確定します"] : []), `小計：${yen(total)}`, ...(coupon ? [`${coupon.label}：${consult ? `お見積もりから${coupon.pct}%引き` : "−" + yen(T.discount)}`] : []), ...(fee ? [`送料：${yen(fee)}（${P.boxes(boxLines, st)}箱）`] : []), `消費税：${yen(tax)}`, `合計：${yen(T.total)}（税込・デザイン費・OPP袋込み）`, "", "■全体のご要望", cust.memo || "—"].join("\n");
   if (coupon && coupon.kind !== "referral") await claimCoupon(coupon.code, no);
   await kvPut(oid, { no, at: new Date().toISOString(), brand: st.brand, customer: cust, items, total, discount: T.discount, ship: fee, tax, summary, v: 2, ...(consult ? { consult: { state: "asking" } } : {}),
     ...(coupon ? { coupon: { code: coupon.code, kind: coupon.kind, pct: coupon.pct, cap: coupon.cap ?? null, label: coupon.label } } : {}),
@@ -377,11 +380,11 @@ async function quote(b: any) {
   }
   if (o.items.some((i: any) => i.consult && !i.quoted)) fail(400, "すべての相談アイテムに金額を入れてください");
   o.total = o.items.reduce((a: number, i: any) => a + i.unit * i.qty, 0);
-  const T = P.totals(o.total, o.coupon ? P.couponDiscount(o.total, o.coupon, st) : 0, st);
+  const T = P.totals(o.total, o.coupon ? P.couponDiscount(o.total, o.coupon, st) : 0, st, P.shipFee(o.items.map((i: any) => ({ qty: i.qty, box: (shop?.items || []).find((x: any) => x.id === i.id)?.box })), st));
   o.discount = T.discount; o.ship = T.ship; o.tax = T.tax;
   o.consult = { ...o.consult, state: "quoted", at: new Date().toISOString() };
   await kvPut(order, o);
-  const detail = o.items.map((i: any) => `・${i.name}　${i.qty}個 × ${yen(i.unit)} = ${yen(i.unit * i.qty)}`).join("\n");
+  const detail = o.items.map((i: any) => `・${P.lineName(i)}　${i.qty}個 × ${yen(i.unit)} = ${yen(i.unit * i.qty)}`).join("\n");
   await postMsg(order, "a", `お見積もりをお送りします。\n\n${detail}${o.discount ? `\n${o.coupon.label}：−${yen(o.discount)}` : ""}${o.ship ? `\n送料：${yen(o.ship)}` : ""}\n消費税：${yen(o.tax)}\n合計：${yen(T.total)}（税込）${str(b.message, 2000) ? "\n\n" + str(b.message, 2000) : ""}\n\nこの内容でよろしければ、マイページの「この内容で注文する」を押してください。`, o);
   return { ok: true };
 }

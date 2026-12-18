@@ -3,8 +3,10 @@
    サーバー側へは、反映のときに supabase/functions/_shared/ へ写して使う（.github/workflows/supabase-functions.yml） */
 (function (root) {
   "use strict";
-  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180,
+  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 1, shipping: 1200, feeRate: 3.6, leadDays: 30, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180,
     // 経理：デザイン費（1個あたり）、分配の割合（%）、実際の原価が未入力のときの見込み（サイトの原価×costRatio%）
+    // 送料：100サイズ1箱あたり shipping 円。商品ごとの「1箱に入る数」（item.box）がなければ boxPer 個
+    boxPer: 300,
     designFee: 800, sharePool: 30, shareYuki: 35, shareMitsui: 35, costRatio: 50 };
 
   // 設定の初期値を補う
@@ -41,9 +43,16 @@
     return cap > 0 ? Math.min(d, cap) : d;
   }
 
-  // 合計：商品の小計−値引き＋送料、に消費税
-  function totals(subtotal, discount, st) {
-    var ship = Math.max(0, Math.floor(+st.shipping || 0)), base = Math.max(0, subtotal - discount) + ship;
+  // 箱の数：商品ごとに「1箱に入る数」で割って足し、切り上げ（違う商品も同じ箱に詰める見立て）。lines: [{ qty, box }]
+  function boxes(lines, st) {
+    var f = 0; (lines || []).forEach(function (l) { f += (+l.qty || 0) / Math.max(1, +l.box || +st.boxPer || 300); });
+    return f > 0 ? Math.ceil(f - 1e-9) : 0;
+  }
+  function shipFee(lines, st) { return boxes(lines, st) * Math.max(0, Math.floor(+st.shipping || 0)); }
+
+  // 合計：商品の小計−値引き＋送料、に消費税。ship を省くと1箱分
+  function totals(subtotal, discount, st, ship) {
+    ship = ship != null ? ship : Math.max(0, Math.floor(+st.shipping || 0)); var base = Math.max(0, subtotal - discount) + ship;
     var tax = Math.floor((base * (+st.taxRate || 0)) / 100);
     return { subtotal: subtotal, discount: discount, ship: ship, tax: tax, total: base + tax };
   }
@@ -70,10 +79,13 @@
     return { qty: qty, sales: sales, fee: fee, cost: cost, design: design, outsource: outsource, base: base, pool: pool, yuki: yuki, mitsui: mitsui, mitsuiTotal: mitsui + design - outsource, estimated: estimated };
   }
 
+  // 注文の行の表示名：「アクスタ（両面印刷・ホワイト）」
+  function lineName(i) { var o = [i.variant, i.color].filter(function (x) { return x; }); return i.name + (o.length ? "（" + o.join("・") + "）" : ""); }
+
   function leadText(item, st) {
     var d = +(item.days || st.leadDays || 30);
     return d >= 28 && d <= 31 ? "約1ヶ月" : d % 30 === 0 ? "約" + d / 30 + "ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日";
   }
 
-  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText, listCost: listCost, split: split };
+  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText, listCost: listCost, split: split, lineName: lineName, boxes: boxes, shipFee: shipFee };
 })(typeof window !== "undefined" ? window : globalThis);

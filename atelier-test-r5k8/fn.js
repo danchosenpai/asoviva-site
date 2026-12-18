@@ -6,7 +6,7 @@
       brand: "GOODS LIST Atelier",
       margin: 800,
       min: 50,
-      step: 10,
+      step: 1,
       shipping: 1200,
       feeRate: 3.6,
       leadDays: 30,
@@ -19,6 +19,8 @@
       refPct: 5,
       refDays: 180,
       // 経理：デザイン費（1個あたり）、分配の割合（%）、実際の原価が未入力のときの見込み（サイトの原価×costRatio%）
+      // 送料：100サイズ1箱あたり shipping 円。商品ごとの「1箱に入る数」（item.box）がなければ boxPer 個
+      boxPer: 300,
       designFee: 800,
       sharePool: 30,
       shareYuki: 35,
@@ -61,8 +63,19 @@
       var d = Math.floor(subtotal * Math.min(100, coupon.pct) / 100);
       return cap > 0 ? Math.min(d, cap) : d;
     }
-    function totals(subtotal, discount, st) {
-      var ship = Math.max(0, Math.floor(+st.shipping || 0)), base = Math.max(0, subtotal - discount) + ship;
+    function boxes(lines, st) {
+      var f = 0;
+      (lines || []).forEach(function(l) {
+        f += (+l.qty || 0) / Math.max(1, +l.box || +st.boxPer || 300);
+      });
+      return f > 0 ? Math.ceil(f - 1e-9) : 0;
+    }
+    function shipFee(lines, st) {
+      return boxes(lines, st) * Math.max(0, Math.floor(+st.shipping || 0));
+    }
+    function totals(subtotal, discount, st, ship) {
+      ship = ship != null ? ship : Math.max(0, Math.floor(+st.shipping || 0));
+      var base = Math.max(0, subtotal - discount) + ship;
       var tax = Math.floor(base * (+st.taxRate || 0) / 100);
       return { subtotal, discount, ship, tax, total: base + tax };
     }
@@ -86,11 +99,17 @@
       var mitsui = base - pool - yuki;
       return { qty, sales, fee, cost, design, outsource, base, pool, yuki, mitsui, mitsuiTotal: mitsui + design - outsource, estimated };
     }
+    function lineName(i) {
+      var o = [i.variant, i.color].filter(function(x) {
+        return x;
+      });
+      return i.name + (o.length ? "\uFF08" + o.join("\u30FB") + "\uFF09" : "");
+    }
     function leadText(item, st) {
       var d = +(item.days || st.leadDays || 30);
       return d >= 28 && d <= 31 ? "\u7D041\u30F6\u6708" : d % 30 === 0 ? "\u7D04" + d / 30 + "\u30F6\u6708" : d % 7 === 0 ? "\u7D04" + d / 7 + "\u9031\u9593" : "\u7D04" + d + "\u65E5";
     }
-    root.GLPricing = { DEF, settings, basePrice, volumeDiscount, unitPrice, qtyError, couponDiscount, totals, leadText, listCost, split };
+    root.GLPricing = { DEF, settings, basePrice, volumeDiscount, unitPrice, qtyError, couponDiscount, totals, leadText, listCost, split, lineName, boxes, shipFee };
   })(typeof window !== "undefined" ? window : globalThis);
 
   // supabase/functions/order-api/index.ts
@@ -318,7 +337,7 @@ ${a.name} \u69D8\u3000TEL ${a.tel}`;
         name: v.customer?.name || "",
         due: v.customer?.due || "",
         dest: v.customer?.ship || null,
-        items: (v.items || []).map((i) => ({ id: i.id, name: i.name, variant: i.variant, qty: i.qty, unit: i.unit, lead: i.lead, note: i.note, nfiles: (i.files || []).length, consult: !!i.consult })),
+        items: (v.items || []).map((i) => ({ id: i.id, name: i.name, variant: i.variant, color: i.color || "", qty: i.qty, unit: i.unit, lead: i.lead, note: i.note, nfiles: (i.files || []).length, consult: !!i.consult })),
         stage: stageOf(status, isPaid),
         canceled: status === "\u30AD\u30E3\u30F3\u30BB\u30EB",
         done: status === "\u5B8C\u4E86",
@@ -355,6 +374,8 @@ ${a.name} \u69D8\u3000TEL ${a.tel}`;
       if (!it || it.hidden) fail(409, `\u300C${str(li.name, 60)}\u300D\u306F\u73FE\u5728\u3054\u6CE8\u6587\u3044\u305F\u3060\u3051\u307E\u305B\u3093`);
       const vi = it.v ? it.v.findIndex((v) => v[0] === li.variant) : -1;
       if (it.v && vi < 0) fail(409, `\u300C${it.name}\u300D\u306E\u4ED5\u69D8\u304C\u5909\u66F4\u3055\u308C\u3066\u3044\u307E\u3059\u3002\u30DA\u30FC\u30B8\u3092\u8AAD\u307F\u8FBC\u307F\u76F4\u3057\u3066\u304F\u3060\u3055\u3044`);
+      const colors = Array.isArray(it.colors) ? it.colors : [];
+      if (colors.length && !colors.includes(li.color)) fail(409, `\u300C${it.name}\u300D\u306E\u30AB\u30E9\u30FC\u3092\u9078\u3073\u76F4\u3057\u3066\u304F\u3060\u3055\u3044`);
       const qty = Math.floor(+li.qty), qe = P.qtyError(it, qty, st);
       if (qe) fail(400, qe);
       const unit = P.unitPrice(it, vi, qty, st);
@@ -366,18 +387,19 @@ ${a.name} \u69D8\u3000TEL ${a.tel}`;
         return { key: `asv_ofile_${sfx}_${n}`, name, type, path: `${sfx}/f${n}_${safeName(name)}` };
       });
       if (nf > 40) fail(400, "\u6DFB\u4ED8\u304C\u591A\u3059\u304E\u307E\u3059\uFF0840\u70B9\u307E\u3067\uFF09");
-      return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: it.consult ? "\u3054\u76F8\u8AC7" : P.leadText(it, st), qty, unit, listCost: P.listCost(it, vi), note: str(li.note, 2e3), files, ...it.consult ? { consult: true } : {} };
+      return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", ...colors.length ? { color: li.color } : {}, lead: it.consult ? "\u3054\u76F8\u8AC7" : P.leadText(it, st), qty, unit, listCost: P.listCost(it, vi), note: str(li.note, 2e3), files, ...it.consult ? { consult: true } : {} };
     });
     const consult = items.some((i) => i.consult);
     const coupon = b.coupon ? await resolveCoupon(String(b.coupon), email, st) : null;
-    const T = P.totals(total, coupon ? P.couponDiscount(total, coupon, st) : 0, st);
+    const boxLines = items.map((i) => ({ qty: i.qty, box: all.find((x) => x.id === i.id)?.box }));
+    const T = P.totals(total, coupon ? P.couponDiscount(total, coupon, st) : 0, st, P.shipFee(boxLines, st));
     const fee = T.ship, tax = T.tax;
     const ship = shipOf(b.ship);
     const cust = { name: str(c.name, 200), email, ship, kumi: str(c.kumi, 50), contact: str(c.contact, 300), due: str(c.due, 20), use: str(c.use, 500), memo: str(c.memo, 4e3) };
-    const lines = items.map((i) => `\u30FB${i.name}${i.variant ? "\uFF08" + i.variant + "\uFF09" : ""}\u3000${i.qty}\u500B \xD7 ${i.consult ? "\u304A\u898B\u7A4D\u3082\u308A" : yen(i.unit) + " = " + yen(i.unit * i.qty)}
+    const lines = items.map((i) => `\u30FB${P.lineName(i)}\u3000${i.qty}\u500B \xD7 ${i.consult ? "\u304A\u898B\u7A4D\u3082\u308A" : yen(i.unit) + " = " + yen(i.unit * i.qty)}
 \u3000\u7D0D\u671F\u76EE\u5B89\uFF1A${i.lead}
 \u3000\u6DFB\u4ED8\uFF1A${i.files.length}\u70B9${i.note ? "\n\u3000\u3054\u8981\u671B\uFF1A" + i.note : ""}`);
-    const summary = [`\u3010${st.brand} \u5C0F\u30ED\u30C3\u30C8\u30B0\u30C3\u30BA \u3054\u6CE8\u6587\u3011`, "", `\u53D7\u4ED8\u756A\u53F7\uFF1A${no}`, `\u304A\u540D\u524D\uFF1A${cust.name}`, `\u6240\u5C5E\uFF1A${cust.kumi || "\u2014"}`, `\u30E1\u30FC\u30EB\uFF1A${email}`, `\u304A\u53D7\u3051\u53D6\u308A\u5E0C\u671B\u65E5\uFF1A${cust.due || "\u672A\u5B9A"}`, "", "\u25A0\u304A\u5C4A\u3051\u5148", shipText(ship), `\u7528\u9014\uFF1A${cust.use || "\u2014"}`, "", "\u25A0\u3054\u6CE8\u6587\u30A2\u30A4\u30C6\u30E0", ...lines, "", ...consult ? ["\u203B\u30AA\u30FC\u30C0\u30FC\u76F8\u8AC7\u3092\u542B\u3080\u305F\u3081\u3001\u91D1\u984D\u306F\u304A\u898B\u7A4D\u3082\u308A\u306E\u3042\u3068\u306B\u78BA\u5B9A\u3057\u307E\u3059"] : [], `\u5C0F\u8A08\uFF1A${yen(total)}`, ...coupon ? [`${coupon.label}\uFF1A${consult ? `\u304A\u898B\u7A4D\u3082\u308A\u304B\u3089${coupon.pct}%\u5F15\u304D` : "\u2212" + yen(T.discount)}`] : [], ...fee ? [`\u9001\u6599\uFF1A${yen(fee)}`] : [], `\u6D88\u8CBB\u7A0E\uFF1A${yen(tax)}`, `\u5408\u8A08\uFF1A${yen(T.total)}\uFF08\u7A0E\u8FBC\u30FB\u30C7\u30B6\u30A4\u30F3\u8CBB\u30FBOPP\u888B\u8FBC\u307F\uFF09`, "", "\u25A0\u5168\u4F53\u306E\u3054\u8981\u671B", cust.memo || "\u2014"].join("\n");
+    const summary = [`\u3010${st.brand} \u5C0F\u30ED\u30C3\u30C8\u30B0\u30C3\u30BA \u3054\u6CE8\u6587\u3011`, "", `\u53D7\u4ED8\u756A\u53F7\uFF1A${no}`, `\u304A\u540D\u524D\uFF1A${cust.name}`, `\u6240\u5C5E\uFF1A${cust.kumi || "\u2014"}`, `\u30E1\u30FC\u30EB\uFF1A${email}`, `\u304A\u53D7\u3051\u53D6\u308A\u5E0C\u671B\u65E5\uFF1A${cust.due || "\u672A\u5B9A"}`, "", "\u25A0\u304A\u5C4A\u3051\u5148", shipText(ship), `\u7528\u9014\uFF1A${cust.use || "\u2014"}`, "", "\u25A0\u3054\u6CE8\u6587\u30A2\u30A4\u30C6\u30E0", ...lines, "", ...consult ? ["\u203B\u30AA\u30FC\u30C0\u30FC\u76F8\u8AC7\u3092\u542B\u3080\u305F\u3081\u3001\u91D1\u984D\u306F\u304A\u898B\u7A4D\u3082\u308A\u306E\u3042\u3068\u306B\u78BA\u5B9A\u3057\u307E\u3059"] : [], `\u5C0F\u8A08\uFF1A${yen(total)}`, ...coupon ? [`${coupon.label}\uFF1A${consult ? `\u304A\u898B\u7A4D\u3082\u308A\u304B\u3089${coupon.pct}%\u5F15\u304D` : "\u2212" + yen(T.discount)}`] : [], ...fee ? [`\u9001\u6599\uFF1A${yen(fee)}\uFF08${P.boxes(boxLines, st)}\u7BB1\uFF09`] : [], `\u6D88\u8CBB\u7A0E\uFF1A${yen(tax)}`, `\u5408\u8A08\uFF1A${yen(T.total)}\uFF08\u7A0E\u8FBC\u30FB\u30C7\u30B6\u30A4\u30F3\u8CBB\u30FBOPP\u888B\u8FBC\u307F\uFF09`, "", "\u25A0\u5168\u4F53\u306E\u3054\u8981\u671B", cust.memo || "\u2014"].join("\n");
     if (coupon && coupon.kind !== "referral") await claimCoupon(coupon.code, no);
     await kvPut(oid, {
       no,
@@ -540,13 +562,13 @@ ${MYPAGE}${FOOT}`);
     }
     if (o.items.some((i) => i.consult && !i.quoted)) fail(400, "\u3059\u3079\u3066\u306E\u76F8\u8AC7\u30A2\u30A4\u30C6\u30E0\u306B\u91D1\u984D\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044");
     o.total = o.items.reduce((a, i) => a + i.unit * i.qty, 0);
-    const T = P.totals(o.total, o.coupon ? P.couponDiscount(o.total, o.coupon, st) : 0, st);
+    const T = P.totals(o.total, o.coupon ? P.couponDiscount(o.total, o.coupon, st) : 0, st, P.shipFee(o.items.map((i) => ({ qty: i.qty, box: (shop?.items || []).find((x) => x.id === i.id)?.box })), st));
     o.discount = T.discount;
     o.ship = T.ship;
     o.tax = T.tax;
     o.consult = { ...o.consult, state: "quoted", at: (/* @__PURE__ */ new Date()).toISOString() };
     await kvPut(order, o);
-    const detail = o.items.map((i) => `\u30FB${i.name}\u3000${i.qty}\u500B \xD7 ${yen(i.unit)} = ${yen(i.unit * i.qty)}`).join("\n");
+    const detail = o.items.map((i) => `\u30FB${P.lineName(i)}\u3000${i.qty}\u500B \xD7 ${yen(i.unit)} = ${yen(i.unit * i.qty)}`).join("\n");
     await postMsg(order, "a", `\u304A\u898B\u7A4D\u3082\u308A\u3092\u304A\u9001\u308A\u3057\u307E\u3059\u3002
 
 ${detail}${o.discount ? `

@@ -93,7 +93,7 @@
         [["所属", c.kumi], ["お届け先", c.ship ? "〒" + c.ship.zip + " " + c.ship.addr + "\n" + c.ship.name + " 様　TEL " + c.ship.tel : ""], ["メール", c.email], ["ご連絡先（以前の注文）", c.contact], ["お受け取り希望日", c.due ? c.due.replace(/-/g, "/") : "未定"], ["用途", c.use], ["全体のご要望", c.memo]].filter(function (x) { return x[0].indexOf("以前") < 0 || x[1]; }).map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>" +
         "<table class='mini' style='margin-top:12px;width:100%'><tr><th style='text-align:left'>アイテム</th><th>数量</th><th>単価</th><th>小計</th></tr>" +
         (v.items || []).map(function (i) {
-          return "<tr><td style='text-align:left;white-space:normal'><b>" + esc(i.name) + "</b>" + (i.variant ? "（" + esc(i.variant) + "）" : "") + "<br><span class='muted small'>納期目安 " + esc(i.lead || "") + "</span>" + (i.note ? "<br><span class='small'>ご要望：" + esc(i.note).replace(/\n/g, "<br>") + "</span>" : "") +
+          return "<tr><td style='text-align:left;white-space:normal'><b>" + esc(window.GLPricing.lineName(i)) + "</b><br><span class='muted small'>納期目安 " + esc(i.lead || "") + "</span>" + (i.note ? "<br><span class='small'>ご要望：" + esc(i.note).replace(/\n/g, "<br>") + "</span>" : "") +
             ((i.files || []).length ? "<div class='ofiles' style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'>" + i.files.map(function (f) { return "<a href='#' data-a='file' data-f='" + esc(f.key) + "' data-n='" + esc(f.name) + "' style='display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--line);border-radius:6px;font-size:10px;overflow:hidden;text-align:center;text-decoration:none' id='f_" + esc(f.key) + "'>" + esc(f.name.slice(-14)) + "</a>"; }).join("") + "</div>" : "") +
             "</td><td>" + i.qty + "</td><td>" + (i.consult && !i.quoted ? "相談中" : yen(i.unit)) + "</td><td>" + (i.consult && !i.quoted ? "—" : yen(i.unit * i.qty)) + "</td></tr>";
         }).join("") + (v.discount ? "<tr><td>" + esc(v.coupon ? v.coupon.label : "値引き") + (v.referral ? "<br><span class='muted small'>紹介者：" + esc(v.referral.by) + "　" + (v.referral.rewarded ? "お礼クーポン " + esc(v.referral.rewarded) + " 発行済み" : "入金確認でお礼クーポンを自動発行") + "</span>" : "") + "</td><td></td><td></td><td>−" + yen(v.discount) + "</td></tr>" : "") +
@@ -168,7 +168,8 @@
       field("ブランド名（注文内容に入る名前）", "brand", s.brand) + field("連絡先メール（送信できなかったときの案内）", "mail", s.mail, "email") +
       field("原価に乗せる金額（1個あたり・円）", "margin", s.margin, "number") + field("最小ロット（個）", "min", s.min, "number") + field("追加の単位（個）", "step", s.step, "number") +
       field("製作の納期（日）※商品ごとに指定がないとき", "leadDays", s.leadDays, "number") + field("デザイン確定までの目安（日）", "designDays", s.designDays, "number") +
-      field("送料（1注文あたり・税別・円）0なら送料なし", "shipping", s.shipping || 0, "number") +
+      field("送料（100サイズ1箱あたり・税別・円）0なら送料なし", "shipping", s.shipping || 0, "number") +
+      field("1箱に入る数（商品ごとの指定がないとき・個）", "boxPer", s.boxPer == null ? 300 : s.boxPer, "number") +
       field("まとめ割：何個ごとに安くするか（個）", "volStep", s.volStep == null ? 50 : s.volStep, "number") + field("まとめ割：1回ごとに1個あたり何円引くか（0ならなし）", "volDisc", s.volDisc == null ? 10 : s.volDisc, "number") +
       field("この個数以上はオーダー相談にする（個）0なら上限なし", "consultFrom", s.consultFrom == null ? 300 : s.consultFrom, "number") +
       field("クーポン・紹介の値引きの上限（1注文あたり・円）", "couponCap", s.couponCap == null ? 5000 : s.couponCap, "number") +
@@ -188,7 +189,7 @@
   function acctBox(r) {
     var k = r.key, a = M.acct[k] || {}, x = splitOf(r), s2 = window.GLPricing.settings(SH.settings), I2 = "width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;text-align:right";
     return "<form data-f='acct' data-k='" + esc(k) + "' style='margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px'><p class='small' style='margin:0 0 8px'><b>経理</b>　実際の原価（1個あたり）を入れると確定します。空のときはサイトの原価の" + s2.costRatio + "%で見込み計算</p>" +
-      (r.value.items || []).map(function (i, n) { return "<label class='small' style='display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px'><span>" + esc(i.name) + (i.variant ? "（" + esc(i.variant) + "）" : "") + "　" + i.qty + "個</span><input name='c" + n + "' type='number' min='0' value='" + esc(a.cost && a.cost[n] != null ? a.cost[n] : "") + "' placeholder='原価' style='" + I2 + "'></label>"; }).join("") +
+      (r.value.items || []).map(function (i, n) { return "<label class='small' style='display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px'><span>" + esc(window.GLPricing.lineName(i)) + "　" + i.qty + "個</span><input name='c" + n + "' type='number' min='0' value='" + esc(a.cost && a.cost[n] != null ? a.cost[n] : "") + "' placeholder='原価' style='" + I2 + "'></label>"; }).join("") +
       "<label class='small' style='display:flex;gap:6px;align-items:center;margin:8px 0'><input type='checkbox' name='noFee'" + (a.noFee ? " checked" : "") + "> Stripe以外（銀行振込など）で支払われた（決済手数料を引かない）</label>" +
       "<div class='small' style='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0'>外部デザイナー<input name='designer' value='" + esc(a.designer || "") + "' placeholder='名前（いなければ空）' style='" + I2 + ";width:170px;text-align:left'>1個あたり<input name='rate' type='number' min='0' value='" + esc(a.rate || "") + "' placeholder='300' style='" + I2 + "'>円</div>" +
       "<table class='small' style='width:100%;margin:6px 0 10px'>" + [["売上（税別・値引き後）", x.sales], ["決済手数料（Stripe " + s2.feeRate + "%）", -x.fee], ["原価" + (x.estimated ? "（見込み）" : ""), -x.cost], ["デザイン費（" + s2.designFee + "円×" + x.qty + "個）", -x.design], ["分配額", x.base, 1], ["会社プール " + s2.sharePool + "%", x.pool], ["優希 " + s2.shareYuki + "%", x.yuki], ["三井 " + s2.shareMitsui + "%", x.mitsui], ["三井の受け取り（＋デザイン費" + (x.outsource ? "−外注" : "") + "）", x.mitsuiTotal, 1]].concat(x.outsource ? [["外部デザイナー（" + a.designer + "）", x.outsource, 1]] : []).map(function (t) {
@@ -241,11 +242,12 @@
     A.openModal("<div class='mh'><h2>" + (i < 0 ? "商品を追加" : "商品を編集") + "</h2></div><form data-f='item' data-i='" + i + "'>" +
       field("商品名", "name", it.name, "text", "required") +
       "<div class='g2' style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>" + field("カテゴリ", "cat", it.cat, "text", "list='catlist' required") + field("マーク（例：人気。空でなし）", "badge", it.badge || "") +
-      field("原価（50個時・1個あたり）", "cost", it.cost, "number", "required") + field("納期（日）空なら基本の" + SH.settings.leadDays + "日", "days", it.days || "", "number") + "</div>" +
+      field("原価（50個時・1個あたり）", "cost", it.cost, "number", "required") + field("1箱（100サイズ）に入る数　空なら基本の" + (SH.settings.boxPer || 300) + "個", "box", it.box || "", "number") + field("納期（日）空なら基本の" + SH.settings.leadDays + "日", "days", it.days || "", "number") + "</div>" +
       "<datalist id='catlist'>" + cats.map(function (c) { return "<option value='" + esc(c) + "'>"; }).join("") + "</datalist>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>説明文</span><textarea name='desc' style='" + IN + ";min-height:80px'>" + esc(it.desc || "") + "</textarea></label>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>仕様の表（1行に「項目：内容」）</span><textarea name='spec' style='" + IN + ";min-height:80px' placeholder='サイズ：約25cm角'>" + esc((it.spec || []).map(function (r) { return r[0] + "：" + r[1]; }).join("\n")) + "</textarea></label>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>選べる仕様（1行に「名前：原価の増減」。卸値にそのまま足すときは「名前：価格+50」）。なければ空</span><textarea name='v' style='" + IN + ";min-height:70px' placeholder='片面印刷：0&#10;両面印刷：価格+50'>" + esc((it.v || []).map(function (r) { return r[0] + "：" + (r[2] ? "価格+" + r[2] : r[1]); }).join("\n")) + "</textarea></label>" +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>カラー（1行に1つ。お客様が選べます。価格は変わりません）。なければ空</span><textarea name='colors' style='" + IN + ";min-height:70px' placeholder='ホワイト&#10;ブラック'>" + esc((it.colors || []).join("\n")) + "</textarea></label>" +
       "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:0 0 10px'><input type='checkbox' name='consult'" + (it.consult ? " checked" : "") + "> オーダー相談の商品にする（金額は「お見積もり」と表示し、メッセージで相談してから確定）</label>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>写真がないときのアイコン</span><select name='ic' style='" + IN + "'>" + ICONS.map(function (x) { return "<option value='" + x[0] + "'" + ((it.ic || it.id) === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" +
       "<div style='margin:0 0 10px'><span class='muted small'>商品写真（正方形で表示されます）</span><div style='display:flex;gap:10px;align-items:center;margin-top:4px'>" + (it.id && IMG[it.id] ? "<img src='" + IMG[it.id] + "' alt='' style='width:72px;height:72px;object-fit:cover;border-radius:6px'><button type='button' class='ghost' data-a='rmimg' data-id='" + esc(it.id) + "'>写真を外す</button>" : "") + "<input type='file' name='img' accept='image/*'></div></div>" +
@@ -353,7 +355,7 @@
     if (kind === "settings") {
       var s = SH.settings; s.brand = f.brand.value.trim(); s.mail = f.mail.value.trim();
       s.stripe = f.stripe.checked; s.feeRate = Math.min(20, Math.max(0, parseFloat(f.feeRate.value) || 0));
-      ["margin", "min", "step", "leadDays", "designDays", "shipping", "volStep", "volDisc", "consultFrom", "couponCap", "refPct", "refDays", "designFee", "sharePool", "shareYuki", "shareMitsui", "costRatio"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
+      ["margin", "min", "step", "leadDays", "designDays", "shipping", "volStep", "volDisc", "consultFrom", "boxPer", "couponCap", "refPct", "refDays", "designFee", "sharePool", "shareYuki", "shareMitsui", "costRatio"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
       if (s.sharePool + s.shareYuki + s.shareMitsui !== 100) return A.toast("分配の割合は合計100%にしてください（いま" + (s.sharePool + s.shareYuki + s.shareMitsui) + "%）");
       if (!s.min) s.min = 1; if (!s.step) s.step = 1; if (!s.volStep) s.volStep = 50; s.refPct = Math.min(50, s.refPct); if (!s.refDays) s.refDays = 180;
       save("設定を保存しました");
@@ -384,7 +386,9 @@
       var i = +f.getAttribute("data-i"), it = i < 0 ? {} : SH.items[i];
       it.name = f.name.value.trim(); it.cat = f.cat.value.trim(); it.badge = f.badge.value.trim(); it.cost = A.toInt(f.cost.value);
       var d = A.toInt(f.days.value); if (d) it.days = d; else delete it.days;
+      var bx = A.toInt(f.box.value); if (bx) it.box = bx; else delete it.box;
       it.desc = f.desc.value.trim(); it.spec = lines(f.spec.value); it.v = lines(f.v.value).map(function (r) { return /価格/.test(r[1]) ? [r[0], 0, A.toInt(r[1])] : [r[0], A.toInt(r[1])]; }); if (!it.v.length) delete it.v;
+      it.colors = f.colors.value.split(/\n|,|、/).map(function (x) { return x.trim(); }).filter(function (x, j, a) { return x && a.indexOf(x) === j; }).slice(0, 30); if (!it.colors.length) delete it.colors;
       if (f.consult.checked) it.consult = true; else delete it.consult;
       it.ic = f.ic.value; it.hidden = f.hidden.checked; if (!it.badge) delete it.badge; if (!it.hidden) delete it.hidden;
       if (i < 0) { it.id = "i" + A.newId(); SH.items.push(it); }

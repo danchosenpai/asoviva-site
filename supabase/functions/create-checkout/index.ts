@@ -2,6 +2,8 @@
 // 金額は、注文の受付（order-api）が pricing.js で計算して注文に保存した値を使う（値引きは Stripe のクーポンとして渡す）。
 // 必要な秘密の値：STRIPE_SECRET_KEY（SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY は自動で入る）
 
+import "../_shared/pricing.js"; // 表示名などの共通ルール（gl-order-r7m2/pricing.js を写したもの）
+const P = (globalThis as any).GLPricing;
 const TABLE = "kv_store_c6e4d527";
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -44,7 +46,7 @@ Deno.serve(async (req) => {
     if (o.consult && o.consult.state !== "accepted") return json({ error: "お見積もりの確定後にお支払いいただけます" }, 409, h);
     // 金額は、注文の受付（order-api）が pricing.js で計算して保存したものを使う。注文データはサーバーしか書けない（非公開化済み）
     if (o.v !== 2) return json({ error: "この注文はお支払いページに対応していません。ご連絡ください" }, 409, h);
-    const lines = o.items.map((li: any) => ({ name: li.name + (li.variant ? `（${li.variant}）` : ""), unit: Math.round(+li.unit), qty: Math.floor(+li.qty) }));
+    const lines = o.items.map((li: any) => ({ name: P.lineName(li), unit: Math.round(+li.unit), qty: Math.floor(+li.qty) }));
     const discount = Math.max(0, Math.round(+o.discount || 0)), ship = Math.max(0, Math.round(+o.ship || 0)), tax = Math.max(0, Math.round(+o.tax || 0));
     const sub = lines.reduce((a: number, l: any) => a + l.unit * l.qty, 0);
     const total = sub - discount + ship + tax;

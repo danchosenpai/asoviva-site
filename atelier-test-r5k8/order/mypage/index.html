@@ -122,6 +122,7 @@ dialog button{display:block;margin:10px auto 0;background:#fff;border:0;border-r
 <div class="toast" id="toast" hidden></div>
 
 <script src="/atelier-test-r5k8/config.js"></script>
+<script src="../pricing.js?v=6"></script>
 <script>
 {
 const C=window.LEDGER_CONFIG,FN=C.supabaseUrl+"/functions/v1/order-api",HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
@@ -278,7 +279,7 @@ function card(o,i){
   if(o.track&&o.track.no){const u=TRACK[o.track.carrier];h+=`<div class="blk ship"><h3>配送</h3><p>${esc(o.track.carrier||"")}　お問い合わせ番号 <b>${esc(o.track.no)}</b>${u?`<br><a href="${esc(u(encodeURIComponent(o.track.no)))}" target="_blank" rel="noopener noreferrer">配送状況を見る</a>`:""}</p></div>`}
   if(o.dest)h+=`<div class="blk ship"><h3>お届け先</h3><p>〒${esc(o.dest.zip.slice(0,3))}-${esc(o.dest.zip.slice(3))} ${esc(o.dest.addr)}<br>${esc(o.dest.name)} 様</p></div>`;
   // 内容
-  h+=`<div class="blk"><h3>ご注文内容</h3><table class="items">${o.items.map(it=>{const q=it.consult&&!(it.unit>0);return `<tr><td>${esc(it.name)}${it.variant?`（${esc(it.variant)}）`:""}<br><small>${it.qty}個${q?"（ご希望）":" × "+yen(it.unit)}　${it.consult&&q?"お見積もり中":"納期目安 "+esc(it.lead||"")}${it.nfiles?`　添付${it.nfiles}点`:""}</small>${it.note?`<br><small>${esc(it.note).replace(/\n/g,"<br>")}</small>`:""}</td><td>${q?"—":yen(it.unit*it.qty)}</td></tr>`}).join("")}${cs==="asking"||cs==="declined"?"":`${o.discount?`<tr><td>${esc(o.coupon?o.coupon.label:"値引き")}</td><td>−${yen(o.discount)}</td></tr>`:""}${o.ship?`<tr><td>送料</td><td>${yen(o.ship)}</td></tr>`:""}<tr><td>消費税</td><td>${yen(o.tax)}</td></tr>`}</table></div>`;
+  h+=`<div class="blk"><h3>ご注文内容</h3><table class="items">${o.items.map(it=>{const q=it.consult&&!(it.unit>0);return `<tr><td>${esc(window.GLPricing.lineName(it))}<br><small>${it.qty}個${q?"（ご希望）":" × "+yen(it.unit)}　${it.consult&&q?"お見積もり中":"納期目安 "+esc(it.lead||"")}${it.nfiles?`　添付${it.nfiles}点`:""}</small>${it.note?`<br><small>${esc(it.note).replace(/\n/g,"<br>")}</small>`:""}</td><td>${q?"—":yen(it.unit*it.qty)}</td></tr>`}).join("")}${cs==="asking"||cs==="declined"?"":`${o.discount?`<tr><td>${esc(o.coupon?o.coupon.label:"値引き")}</td><td>−${yen(o.discount)}</td></tr>`:""}${o.ship?`<tr><td>送料</td><td>${yen(o.ship)}</td></tr>`:""}<tr><td>消費税</td><td>${yen(o.tax)}</td></tr>`}</table></div>`;
   h+=`<div class="blk"><h3>メッセージ</h3><div class="chat" data-chat="${esc(o.id)}"><p class="note" style="margin:0">読み込み中…</p></div><div class="send"><textarea id="mt${i}" placeholder="${cs==="asking"?"作りたいものの詳細や、ご質問など":"ご質問・ご要望など"}"></textarea><button class="btn sm" data-msg="${i}">送る</button></div></div>`;
   h+=`<div class="of"><button class="btn ghost sm" data-re="${i}">同じ内容でもう一度注文</button></div></article>`;
   return h;
@@ -302,7 +303,7 @@ app.addEventListener("click",e=>{
     api("msg_send",{order:o.id,text:t}).then(j=>{ta.value="";drawChat(document.querySelector(`[data-chat="${CSS.escape(o.id)}"]`),j.m||[]);toast("送りました")}).catch(x=>toast(x.message)).finally(()=>busy(b,false))}
   if(b.dataset.acc){const o=ORD[+b.dataset.acc];if(!confirm(`${yen(grand(o))}（税込）で注文を確定します。よろしいですか？`))return;busy(b,true);
     api("accept",{order:o.id}).then(()=>{toast("ご注文を確定しました");home()}).catch(x=>{toast(x.message);busy(b,false)})}
-  if(b.dataset.re){const o=ORD[+b.dataset.re];set("gl_reorder",JSON.stringify({items:o.items.map(x=>({id:x.id,variant:x.variant,qty:x.qty,note:x.note}))}));location.href="../"}
+  if(b.dataset.re){const o=ORD[+b.dataset.re];set("gl_reorder",JSON.stringify({items:o.items.map(x=>({id:x.id,variant:x.variant,color:x.color,qty:x.qty,note:x.note}))}));location.href="../"}
 });
 function answer(o,ok,comment){api("approve",{order:o.id,v:o.proof.v,ok,comment}).then(()=>{toast(ok?"お返事を送りました。製作の準備に入ります":"修正のお願いを送りました");home()}).catch(x=>{toast(x.message);home()})}
 $("zclose").onclick=()=>$("zoom").close();$("zoom").onclick=e=>{if(e.target===$("zoom"))$("zoom").close()};
