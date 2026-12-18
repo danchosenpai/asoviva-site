@@ -45,7 +45,7 @@
   var PAID_ST = ["入金確認", "デザイン中", "製作中", "発送済み", "完了"];
   function splitOf(r) {
     var v = r.value, G = window.GLPricing, stt = G.settings(SH.settings);
-    var o = { discount: v.discount, items: (v.items || []).map(function (i) {
+    var o = { discount: v.discount, ship: v.ship, tax: v.tax, items: (v.items || []).map(function (i) {
       if (i.listCost != null) return i;
       var it = SH.items.filter(function (x) { return x.id === i.id; })[0], vi = it && it.v ? it.v.map(function (x) { return x[0]; }).indexOf(i.variant) : -1;
       return { unit: i.unit, qty: i.qty, listCost: it ? G.listCost(it, vi) : 0 };
@@ -189,8 +189,9 @@
     var k = r.key, a = M.acct[k] || {}, x = splitOf(r), s2 = window.GLPricing.settings(SH.settings), I2 = "width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;text-align:right";
     return "<form data-f='acct' data-k='" + esc(k) + "' style='margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px'><p class='small' style='margin:0 0 8px'><b>経理</b>　実際の原価（1個あたり）を入れると確定します。空のときはサイトの原価の" + s2.costRatio + "%で見込み計算</p>" +
       (r.value.items || []).map(function (i, n) { return "<label class='small' style='display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px'><span>" + esc(i.name) + (i.variant ? "（" + esc(i.variant) + "）" : "") + "　" + i.qty + "個</span><input name='c" + n + "' type='number' min='0' value='" + esc(a.cost && a.cost[n] != null ? a.cost[n] : "") + "' placeholder='原価' style='" + I2 + "'></label>"; }).join("") +
+      "<label class='small' style='display:flex;gap:6px;align-items:center;margin:8px 0'><input type='checkbox' name='noFee'" + (a.noFee ? " checked" : "") + "> Stripe以外（銀行振込など）で支払われた（決済手数料を引かない）</label>" +
       "<div class='small' style='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0'>外部デザイナー<input name='designer' value='" + esc(a.designer || "") + "' placeholder='名前（いなければ空）' style='" + I2 + ";width:170px;text-align:left'>1個あたり<input name='rate' type='number' min='0' value='" + esc(a.rate || "") + "' placeholder='300' style='" + I2 + "'>円</div>" +
-      "<table class='small' style='width:100%;margin:6px 0 10px'>" + [["売上（税別・値引き後）", x.sales], ["原価" + (x.estimated ? "（見込み）" : ""), -x.cost], ["デザイン費（" + s2.designFee + "円×" + x.qty + "個）", -x.design], ["分配額", x.base, 1], ["会社プール " + s2.sharePool + "%", x.pool], ["優希 " + s2.shareYuki + "%", x.yuki], ["三井 " + s2.shareMitsui + "%", x.mitsui], ["三井の受け取り（＋デザイン費" + (x.outsource ? "−外注" : "") + "）", x.mitsuiTotal, 1]].concat(x.outsource ? [["外部デザイナー（" + a.designer + "）", x.outsource, 1]] : []).map(function (t) {
+      "<table class='small' style='width:100%;margin:6px 0 10px'>" + [["売上（税別・値引き後）", x.sales], ["決済手数料（Stripe " + s2.feeRate + "%）", -x.fee], ["原価" + (x.estimated ? "（見込み）" : ""), -x.cost], ["デザイン費（" + s2.designFee + "円×" + x.qty + "個）", -x.design], ["分配額", x.base, 1], ["会社プール " + s2.sharePool + "%", x.pool], ["優希 " + s2.shareYuki + "%", x.yuki], ["三井 " + s2.shareMitsui + "%", x.mitsui], ["三井の受け取り（＋デザイン費" + (x.outsource ? "−外注" : "") + "）", x.mitsuiTotal, 1]].concat(x.outsource ? [["外部デザイナー（" + a.designer + "）", x.outsource, 1]] : []).map(function (t) {
         return "<tr" + (t[2] ? " style='font-weight:700'" : "") + "><td>" + esc(t[0]) + "</td><td style='text-align:right" + (t[1] < 0 && t[2] ? ";color:var(--red)" : "") + "'>" + (t[1] < 0 ? "−" + yen(-t[1]) : yen(t[1])) + "</td></tr>"; }).join("") + "</table>" +
       "<button type='submit' class='ghost'>経理を保存</button></form>";
   }
@@ -198,18 +199,18 @@
     var y = S.ay || String(new Date().getFullYear()), m = S.am || "";
     var years = O.map(function (r) { return String(r.value.at).slice(0, 4); }).concat([y]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().reverse();
     var rows = O.filter(function (r) { var at = String(r.value.at); return PAID_ST.indexOf(st(r.key)) >= 0 && at.slice(0, 4) === y && (!m || at.slice(5, 7) === m); });
-    var T = { sales: 0, cost: 0, design: 0, outsource: 0, base: 0, pool: 0, yuki: 0, mitsui: 0, mitsuiTotal: 0 }, est = 0;
+    var T = { sales: 0, fee: 0, cost: 0, design: 0, outsource: 0, base: 0, pool: 0, yuki: 0, mitsui: 0, mitsuiTotal: 0 }, est = 0;
     var body = rows.map(function (r) {
       var x = splitOf(r); Object.keys(T).forEach(function (k) { T[k] += x[k]; }); if (x.estimated) est++;
-      return "<tr><td style='text-align:left'>" + esc(r.value.no || "") + "<br><span class='muted small'>" + dt(r.value.at) + "　" + esc((r.value.customer || {}).name || "") + "</span></td><td>" + yen(x.sales) + "</td><td>" + yen(x.cost) + (x.estimated ? "<br><span class='muted small'>見込み</span>" : "") + "</td><td>" + yen(x.design) + "</td><td><b>" + yen(x.base) + "</b></td><td>" + yen(x.pool) + "</td><td>" + yen(x.yuki) + "</td><td>" + yen(x.mitsui) + "</td><td><b>" + yen(x.mitsuiTotal) + "</b>" + (x.outsource ? "<br><span class='muted small'>外注 " + yen(x.outsource) + "</span>" : "") + "</td></tr>";
+      return "<tr><td style='text-align:left'>" + esc(r.value.no || "") + "<br><span class='muted small'>" + dt(r.value.at) + "　" + esc((r.value.customer || {}).name || "") + "</span></td><td>" + yen(x.sales) + "</td><td>" + yen(x.fee) + "</td><td>" + yen(x.cost) + (x.estimated ? "<br><span class='muted small'>見込み</span>" : "") + "</td><td>" + yen(x.design) + "</td><td><b>" + yen(x.base) + "</b></td><td>" + yen(x.pool) + "</td><td>" + yen(x.yuki) + "</td><td>" + yen(x.mitsui) + "</td><td><b>" + yen(x.mitsuiTotal) + "</b>" + (x.outsource ? "<br><span class='muted small'>外注 " + yen(x.outsource) + "</span>" : "") + "</td></tr>";
     }).join("");
     var s2 = window.GLPricing.settings(SH.settings);
     return "<div style='display:flex;gap:8px;align-items:center;margin:0 0 12px'><select data-a='ay' style='padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + years.map(function (v) { return "<option" + (v === y ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select>" +
       "<select data-a='am' style='padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'><option value=''>1年分</option>" + ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"].map(function (v) { return "<option value='" + v + "'" + (v === m ? " selected" : "") + ">" + (+v) + "月</option>"; }).join("") + "</select></div>" +
       "<div class='kpi' style='margin-bottom:12px'><div class='hl'><p>分配額</p><b>" + yen(T.base) + "</b></div><div><p>会社プール " + s2.sharePool + "%</p><b>" + yen(T.pool) + "</b></div><div><p>優希 " + s2.shareYuki + "%</p><b>" + yen(T.yuki) + "</b></div><div><p>三井（" + s2.shareMitsui + "%＋デザイン費）</p><b>" + yen(T.mitsuiTotal) + "</b></div></div>" +
-      "<p class='muted small' style='margin:0 0 10px'>入金確認以降の注文だけを数えています（キャンセルは除く）。分配額＝売上（税別・値引き後）−原価−デザイン費（1個" + s2.designFee + "円）。送料・消費税は含めません。" + (est ? "<br><b style='color:var(--red)'>原価が未入力の注文が" + est + "件あり、見込み（サイトの原価の" + s2.costRatio + "%）で計算しています。注文の「経理」欄で実際の原価を入れると確定します。</b>" : "") + "</p>" +
-      (rows.length ? "<div style='overflow-x:auto'><table class='tbl' style='width:100%'><tr><th style='text-align:left'>注文</th><th>売上（税別）</th><th>原価</th><th>デザイン費</th><th>分配額</th><th>会社プール</th><th>優希</th><th>三井</th><th>三井の受け取り</th></tr>" + body +
-        "<tr style='font-weight:700'><td style='text-align:left'>合計（" + rows.length + "件）</td><td>" + yen(T.sales) + "</td><td>" + yen(T.cost) + "</td><td>" + yen(T.design) + "</td><td>" + yen(T.base) + "</td><td>" + yen(T.pool) + "</td><td>" + yen(T.yuki) + "</td><td>" + yen(T.mitsui) + "</td><td>" + yen(T.mitsuiTotal) + (T.outsource ? "<br><span class='muted small'>外注 " + yen(T.outsource) + "</span>" : "") + "</td></tr></table></div>" : "<p class='muted small'>この期間に入金確認以降の注文はありません。</p>");
+      "<p class='muted small' style='margin:0 0 10px'>入金確認以降の注文だけを数えています（キャンセルは除く）。分配額＝売上（税別・値引き後）−決済手数料（経費）−原価−デザイン費（1個" + s2.designFee + "円）。送料・消費税は売上に含めません。" + (est ? "<br><b style='color:var(--red)'>原価が未入力の注文が" + est + "件あり、見込み（サイトの原価の" + s2.costRatio + "%）で計算しています。注文の「経理」欄で実際の原価を入れると確定します。</b>" : "") + "</p>" +
+      (rows.length ? "<div style='overflow-x:auto'><table class='tbl' style='width:100%'><tr><th style='text-align:left'>注文</th><th>売上（税別）</th><th>決済手数料</th><th>原価</th><th>デザイン費</th><th>分配額</th><th>会社プール</th><th>優希</th><th>三井</th><th>三井の受け取り</th></tr>" + body +
+        "<tr style='font-weight:700'><td style='text-align:left'>合計（" + rows.length + "件）</td><td>" + yen(T.sales) + "</td><td>" + yen(T.fee) + "</td><td>" + yen(T.cost) + "</td><td>" + yen(T.design) + "</td><td>" + yen(T.base) + "</td><td>" + yen(T.pool) + "</td><td>" + yen(T.yuki) + "</td><td>" + yen(T.mitsui) + "</td><td>" + yen(T.mitsuiTotal) + (T.outsource ? "<br><span class='muted small'>外注 " + yen(T.outsource) + "</span>" : "") + "</td></tr></table></div>" : "<p class='muted small'>この期間に入金確認以降の注文はありません。</p>");
   }
 
   /* ---------- クーポン・入場パスワード ---------- */
@@ -360,7 +361,7 @@
     if (kind === "acct") {
       var ak = f.getAttribute("data-k"), ac = {}, nItems = (O.filter(function (r) { return r.key === ak; })[0].value.items || []).length;
       for (var n = 0; n < nItems; n++) if (f["c" + n].value !== "") ac[n] = Math.max(0, A.toInt(f["c" + n].value));
-      var acc = { cost: ac }; if (f.designer.value.trim()) { acc.designer = f.designer.value.trim().slice(0, 40); acc.rate = Math.max(0, A.toInt(f.rate.value)); }
+      var acc = { cost: ac }; if (f.noFee.checked) acc.noFee = true; if (f.designer.value.trim()) { acc.designer = f.designer.value.trim().slice(0, 40); acc.rate = Math.max(0, A.toInt(f.rate.value)); }
       A.mutate(META, initM, function (mm) { mm.acct[ak] = acc; }).then(function (mm) { M = mm; view(); A.toast("経理を保存しました"); }).catch(function (x) { A.toast(x.message); });
     }
     if (kind === "gate") {

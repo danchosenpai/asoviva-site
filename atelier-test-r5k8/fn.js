@@ -80,10 +80,11 @@
         cost += real * q;
       });
       sales -= +order.discount || 0;
+      var fee = acct.noFee ? 0 : Math.round((sales + (+order.ship || 0) + (+order.tax || 0)) * Math.max(0, +st.feeRate || 0) / 100);
       var design = (+st.designFee || 0) * qty, outsource = acct.designer ? Math.min(design, (+acct.rate || 0) * qty) : 0;
-      var base = sales - cost - design, pool = Math.round(base * (+st.sharePool || 0) / 100), yuki = Math.round(base * (+st.shareYuki || 0) / 100);
+      var base = sales - fee - cost - design, pool = Math.round(base * (+st.sharePool || 0) / 100), yuki = Math.round(base * (+st.shareYuki || 0) / 100);
       var mitsui = base - pool - yuki;
-      return { qty, sales, cost, design, outsource, base, pool, yuki, mitsui, mitsuiTotal: mitsui + design - outsource, estimated };
+      return { qty, sales, fee, cost, design, outsource, base, pool, yuki, mitsui, mitsuiTotal: mitsui + design - outsource, estimated };
     }
     function leadText(item, st) {
       var d = +(item.days || st.leadDays || 30);

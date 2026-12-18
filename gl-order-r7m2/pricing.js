@@ -49,11 +49,12 @@
   }
 
   /* 経理：1件の注文の分け方
-     分配額 ＝ 売上（税別・値引き後）− 原価 − デザイン費（1個あたり designFee × 個数）
+     分配額 ＝ 売上（税別・値引き後）− 経費（決済手数料）− 原価 − デザイン費（1個あたり designFee × 個数）
+     決済手数料 ＝ お客様が実際に払った額（税込・送料込み）× feeRate%（Stripe以外で払われた注文は acct.noFee で0）
      分配額を 会社プール sharePool% ／ 優希 shareYuki% ／ 三井 shareMitsui% に分ける（端数は三井）
      デザイン費は三井。外部デザイナーに振った分（1個あたり rate）だけ差し引く。送料・消費税は分配に含めない
      order: 注文データ（items[].unit/qty/listCost, discount）
-     acct:  管理画面で入れる { cost: {行番号: 実際の原価(1個)}, designer: 名前, rate: 外注費(1個) } */
+     acct:  管理画面で入れる { cost: {行番号: 実際の原価(1個)}, designer: 名前, rate: 外注費(1個), noFee: Stripe以外の支払い } */
   function split(order, acct, st) {
     acct = acct || {}; var cost = 0, qty = 0, sales = 0, estimated = false;
     (order.items || []).forEach(function (it, i) {
@@ -62,10 +63,11 @@
       qty += q; sales += (+it.unit || 0) * q; cost += real * q;
     });
     sales -= +order.discount || 0;
+    var fee = acct.noFee ? 0 : Math.round(((sales + (+order.ship || 0) + (+order.tax || 0)) * Math.max(0, +st.feeRate || 0)) / 100);
     var design = (+st.designFee || 0) * qty, outsource = acct.designer ? Math.min(design, (+acct.rate || 0) * qty) : 0;
-    var base = sales - cost - design, pool = Math.round((base * (+st.sharePool || 0)) / 100), yuki = Math.round((base * (+st.shareYuki || 0)) / 100);
+    var base = sales - fee - cost - design, pool = Math.round((base * (+st.sharePool || 0)) / 100), yuki = Math.round((base * (+st.shareYuki || 0)) / 100);
     var mitsui = base - pool - yuki;
-    return { qty: qty, sales: sales, cost: cost, design: design, outsource: outsource, base: base, pool: pool, yuki: yuki, mitsui: mitsui, mitsuiTotal: mitsui + design - outsource, estimated: estimated };
+    return { qty: qty, sales: sales, fee: fee, cost: cost, design: design, outsource: outsource, base: base, pool: pool, yuki: yuki, mitsui: mitsui, mitsuiTotal: mitsui + design - outsource, estimated: estimated };
   }
 
   function leadText(item, st) {
