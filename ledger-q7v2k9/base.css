@@ -320,7 +320,3 @@ table.c32 tr.tot th,table.c32 tr.tot td{border-top:2px solid var(--ink)}
 .asv-seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .asv-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .asv-acts button{width:100%}
-
-/* ちゃんみつ：収益の表の「個人案件」列（自動で入る値） */
-table.c32 td.jb{text-align:right;padding-right:16px;font:500 14px "Inter","Noto Sans JP",sans-serif}
-table.c32 td.jb a{color:inherit}
