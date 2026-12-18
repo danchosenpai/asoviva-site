@@ -483,7 +483,7 @@ async function rewardOne(k: string, st: any) {
   await kvPut(k, o); // 先に「出した」と記録して、二重に出さない
   await kvPut("asv_ocoupon_" + code, { code, pct: +st.refPct, owner: o.referral.by, expires, kind: "reward", note: `紹介のお礼（${o.no}）`, at: new Date().toISOString() });
   try {
-    await sendMail(o.referral.by, `【${BRAND}】ご紹介ありがとうございます（${+st.refPct}%オフクーポン）`, `ご紹介いただいた方のご注文を確認しました。ありがとうございます。\n\nお礼として、次回のご注文で使える${+st.refPct}%オフのクーポンをお送りします。\n\nクーポンコード：${code}\n有効期限：${expires.slice(0, 10)}\n（1回限り・このメールアドレスでのご注文のみ・値引きは最大${yen(+st.couponCap)}）\nマイページの「クーポン」にも表示されます。\n\n${SITE}/gl-order-r7m2/${FOOT}`);
+    await sendMail(o.referral.by, `【${BRAND}】ご紹介ありがとうございます（${+st.refPct}%オフクーポン）`, `ご紹介いただいた方のご注文を確認しました。ありがとうございます。\n\nお礼として、次回のご注文で使える${+st.refPct}%オフのクーポンをお送りします。\n\nクーポンコード：${code}\n有効期限：${expires.slice(0, 10)}\n（1回限り・このメールアドレスでのご注文のみ・最大${yen(+st.couponCap)}引き）\nマイページの「クーポン」にも表示されます。\n\n${SITE}/gl-order-r7m2/${FOOT}`);
   } catch (e) { console.error(e); }
   return true;
 }
