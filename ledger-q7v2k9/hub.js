@@ -41,7 +41,9 @@
     if (!C32) return null;
     var ms = []; for (var i = 1; i <= 12; i++) ms.push(y + "-" + pad(i));
     var f = function (k) { return sum(ms, function (m) { return +((C32.months || {})[m] || {})[k] || 0; }); };
-    var r = { tc: f("tunecore") + f("tunecore_voice"), vo: f("voice"), me: f("chan32"), tw: f("twitch") }; r.total = r.tc + r.vo + r.me + r.tw; return r;
+    // 個人案件は入金日の年の利益（金額−外注費など）
+    var jb = sum((C32.jobs || []).filter(function (j) { return (j.paidAt || "").slice(0, 4) === String(y); }), function (j) { return (+j.amount || 0) - (+j.cost || 0); });
+    var r = { tc: f("tunecore") + f("tunecore_voice"), vo: f("voice"), me: f("chan32"), tw: f("twitch"), jb: jb }; r.total = r.tc + r.vo + r.me + r.tw + r.jb; return r;
   }
   // アトリエ：入金確認以降の注文を、注文日の年で集計（計算は order/acct.js）
   function atelier(y) { return OR && A.atelier ? A.atelier.report(OR, OM, SH, y, "") : null; }
@@ -62,7 +64,7 @@
       card("goods", "goods/", "GOODS LIST", gd ? "<div class='hk'><span>売上</span><b>" + yen(gd.sales) + "</b><span>経費（記録分）</span><b>" + yen(gd.cost) + "</b><span>粗利</span><b>" + yen(gd.sales - gd.cost) + "</b></div><p class='muted small'>進行中の案件 " + gd.open + "件（全期間）</p>" : "<p class='muted'>読み込めませんでした</p>") +
       card("video", "video/", "映像部門", vd ? "<div class='hk'><span>売上</span><b>" + yen(vd.rev) + "</b><span>支払い（外注）</span><b>" + yen(vd.pay) + "</b><span>残り</span><b>" + yen(vd.profit) + "</b></div><p class='muted small'>最新の各費用：" + (vd.last ? A.ymLabel(vd.last) + "の収益" : "なし") + "</p>" : "<p class='muted'>読み込めませんでした</p>") +
       card("music", "music/", "音楽部門", mu ? "<div class='hk'><span>案件の売上</span><b>" + yen(mu.total) + "</b><span>案件数</span><b>" + mu.n + "件</b><span>未集計</span><b>" + mu.open + "件</b></div>" : "<p class='muted'>読み込めませんでした</p>") +
-      card("chan32", "chan32/", "ちゃんみつ（個人）", cm ? "<div class='hk'><span>TuneCore（2アカウント）</span><b>" + yen(cm.tc) + "</b><span>voice軍団 YouTube</span><b>" + yen(cm.vo) + "</b><span>ちゃんみつ YouTube</span><b>" + yen(cm.me) + "</b><span>Twitch</span><b>" + yen(cm.tw) + "</b></div><p class='muted small'>合計 " + yen(cm.total) + "</p>" : "<p class='muted'>まだ記録がありません</p>") +
+      card("chan32", "chan32/", "ちゃんみつ（個人）", cm ? "<div class='hk'><span>TuneCore（2アカウント）</span><b>" + yen(cm.tc) + "</b><span>voice軍団 YouTube</span><b>" + yen(cm.vo) + "</b><span>ちゃんみつ YouTube</span><b>" + yen(cm.me) + "</b><span>Twitch</span><b>" + yen(cm.tw) + "</b><span>個人案件（利益）</span><b>" + yen(cm.jb) + "</b></div><p class='muted small'>合計 " + yen(cm.total) + "</p>" : "<p class='muted'>まだ記録がありません</p>") +
       "<div class='hcard'><div class='hh'><h2>アトリエ（GOODS LIST Atelier）</h2><a href='order/'>開く →</a></div>" + (OR ? (function () {
         var stt = function (k) { return ((OM || {}).status || {})[k] || "新規"; }, nw = OR.filter(function (r) { return stt(r.key) === "新規"; }), op = OR.filter(function (r) { var s2 = stt(r.key); return s2 !== "完了" && s2 !== "キャンセル"; });
         var T = at.total, s3 = at.settings;
