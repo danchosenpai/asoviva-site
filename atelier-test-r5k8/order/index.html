@@ -29,6 +29,11 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="icA" gradientUnits="userSpaceOnUse" x1="6" y1="6" x2="42" y2="42"><stop offset="0" stop-color="#e8452c"/><stop offset="1" stop-color="#f08a32"/></linearGradient>
+<linearGradient id="icB" gradientUnits="userSpaceOnUse" x1="6" y1="6" x2="42" y2="42"><stop offset="0" stop-color="#f08a32"/><stop offset="1" stop-color="#8f9a86"/></linearGradient>
+<linearGradient id="icC" gradientUnits="userSpaceOnUse" x1="6" y1="6" x2="42" y2="42"><stop offset="0" stop-color="#8f9a86"/><stop offset="1" stop-color="#3f8fe0"/></linearGradient>
+</defs></svg>
 
 <style>
 .cartbtn{position:fixed;top:14px;right:16px;z-index:25;width:46px;height:46px;border-radius:50%;border:0;background:var(--bg);display:grid;place-items:center}
@@ -100,6 +105,10 @@ nav a:hover{opacity:.6}
 .pd{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:start}
 @media(max-width:760px){.pd{grid-template-columns:1fr;gap:22px}}
 .gal .ph svg{width:52%}
+/* 商品アイコンはブランドのグラデーションで（3色を順番に） */
+.grid .tile .ph svg,.gal .ph svg{stroke:url(#icA);stroke-width:1.5}
+.grid .tile:nth-child(3n+2) .ph svg{stroke:url(#icB)}
+.grid .tile:nth-child(3n) .ph svg{stroke:url(#icC)}
 .thumbs{display:flex;gap:8px;margin-top:10px}
 .thumbs button{width:64px;height:64px;border:1px solid var(--line);background:var(--tint);padding:0;display:grid;place-items:center;overflow:hidden}
 .thumbs button[aria-current=true]{border-color:var(--ink)}
