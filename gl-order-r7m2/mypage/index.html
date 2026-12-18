@@ -123,7 +123,8 @@ dialog button{display:block;margin:10px auto 0;background:#fff;border:0;border-r
 <div class="toast" id="toast" hidden></div>
 
 <script src="/ledger-q7v2k9/config.js?v=24"></script>
-<script src="../pricing.js?v=6"></script>
+<script src="../pricing.js?v=7"></script>
+<script src="../zip.js?v=1"></script>
 <script>
 {
 const C=window.LEDGER_CONFIG,FN=C.supabaseUrl+"/functions/v1/order-api",HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
@@ -205,7 +206,7 @@ function profile(first){
       <h2 style="margin-top:24px">お届け先</h2><p class="note" style="margin:-8px 0 12px">5件まで保存できます。注文のときに選ぶだけになります。</p>
       <div id="addrs"></div>
       <div id="addNew" hidden><div class="g2"><div class="f"><label for="an">宛名</label><input id="an" autocomplete="shipping name"></div><div class="f"><label for="at">電話番号</label><input id="at" type="tel" inputmode="tel" autocomplete="shipping tel"></div></div>
-        <div class="f"><label for="az">郵便番号</label><input id="az" inputmode="numeric" autocomplete="shipping postal-code" placeholder="1234567" style="max-width:200px"></div>
+        <div class="f"><label for="az">郵便番号</label><input id="az" data-zip="aa" inputmode="numeric" autocomplete="shipping postal-code" placeholder="1234567" style="max-width:200px"></div>
         <div class="f"><label for="aa">住所</label><input id="aa" autocomplete="shipping street-address" placeholder="都道府県から建物名・部屋番号まで"></div></div>
       <p style="margin:0 0 20px"><button class="btn ghost sm" type="button" id="addBtn">＋ お届け先を追加</button></p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">${first?"登録する":"保存する"}</button>${first?`<button class="btn ghost" type="button" id="skip">あとで</button>`:`<button class="btn ghost" type="button" id="back">戻る</button>`}</div><p class="err" id="pe" hidden></p></form>`;

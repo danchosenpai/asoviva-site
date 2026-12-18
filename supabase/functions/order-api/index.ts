@@ -262,6 +262,12 @@ async function submit(b: any, ip: string) {
   const fee = T.ship, tax = T.tax;
   const ship = shipOf(b.ship);
   const cust = { name: str(c.name, 200), email, ship, kumi: str(c.kumi, 50), contact: str(c.contact, 300), due: str(c.due, 20), use: str(c.use, 500), memo: str(c.memo, 4000) };
+  // お受け取り希望日は、お届け目安の日（日本時間）より前は受け付けない。1日だけ余裕を持たせる
+  if (cust.due) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cust.due)) fail(400, "お受け取り希望日が正しくありません");
+    const earliest = new Date(Date.now() + 9 * 3600000 + (P.readyDays(items.map((i: any) => all.find((x) => x.id === i.id)), st) - 1) * DAY).toISOString().slice(0, 10);
+    if (cust.due < earliest) fail(400, `お受け取り希望日は${+earliest.slice(5, 7)}月${+earliest.slice(8, 10)}日以降を選んでください`);
+  }
   const lines = items.map((i: any) => `・${P.lineName(i)}　${i.qty}個 × ${i.consult ? "お見積もり" : yen(i.unit) + " = " + yen(i.unit * i.qty)}\n　納期目安：${i.lead}\n　添付：${i.files.length}点${i.note ? "\n　ご要望：" + i.note : ""}`);
   const summary = [`【${st.brand} 小ロットグッズ ご注文】`, "", `受付番号：${no}`, `お名前：${cust.name}`, `所属：${cust.kumi || "—"}`, `メール：${email}`, `お受け取り希望日：${cust.due || "未定"}`, "", "■お届け先", shipText(ship), `用途：${cust.use || "—"}`, "", "■ご注文アイテム", ...lines, "", ...(consult ? ["※オーダー相談を含むため、金額はお見積もりのあとに確定します"] : []), `小計：${yen(total)}`, ...(coupon ? [`${coupon.label}：${consult ? `お見積もりから${coupon.pct}%引き` : "−" + yen(T.discount)}`] : []), ...(fee ? [`送料：${yen(fee)}（${P.boxes(boxLines, st)}箱）`] : []), `消費税：${yen(tax)}`, `合計：${yen(T.total)}（税込・デザイン費・OPP袋込み）`, "", "■全体のご要望", cust.memo || "—"].join("\n");
   if (coupon && coupon.kind !== "referral") await claimCoupon(coupon.code, no);

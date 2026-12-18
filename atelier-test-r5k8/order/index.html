@@ -208,7 +208,7 @@ footer p{margin:4px 0}
         <div class="full shipH"><h3>お届け先</h3><select id="shipSel" hidden aria-label="お届け先を選ぶ"></select></div>
         <div class="sn"><label for="sName">宛名<em>必須</em></label><input type="text" id="sName" autocomplete="shipping name"></div>
         <div class="sn"><label for="sTel">電話番号<em>必須</em></label><input type="tel" id="sTel" autocomplete="shipping tel" inputmode="tel" placeholder="配送会社からの連絡用"></div>
-        <div class="sn"><label for="sZip">郵便番号<em>必須</em></label><input type="text" id="sZip" autocomplete="shipping postal-code" inputmode="numeric" placeholder="1234567"></div>
+        <div class="sn"><label for="sZip">郵便番号<em>必須</em></label><input type="text" id="sZip" data-zip="sAddr" autocomplete="shipping postal-code" inputmode="numeric" placeholder="1234567"></div>
         <div class="full sn"><label for="sAddr">住所<em>必須</em></label><input type="text" id="sAddr" autocomplete="shipping street-address" placeholder="都道府県から建物名・部屋番号まで"></div>
         <label class="full sn chk" id="saveRow" hidden><input type="checkbox" id="saveShip" checked> このお届け先を会員情報に保存する（次回から選ぶだけになります）</label>
         <div><label for="due">お受け取り希望日</label><input type="date" id="due"></div>
@@ -267,8 +267,9 @@ dialog::backdrop{background:rgb(10 4 12/.55)}
 
 <script src="/atelier-test-r5k8/config.js"></script>
 <script src="/lib/aiview/aiview.js?v=1"></script>
-<script src="/gl-order-r7m2/shop-default.js?v=13"></script>
-<script src="/gl-order-r7m2/pricing.js?v=6"></script>
+<script src="/gl-order-r7m2/shop-default.js?v=14"></script>
+<script src="/gl-order-r7m2/pricing.js?v=7"></script>
+<script src="/gl-order-r7m2/zip.js?v=1"></script>
 <script>
 {
 /* 商品・価格・納期は、総合管理の「小ロット注文」で編集します（Supabase のキー asv_shop） */
@@ -368,7 +369,7 @@ function detail(it){
         <label for="dQ">${it.consult?"ご希望の数量":"数量"}</label><div class="qrow"><button data-dq="-10" class="x10" aria-label="10個減らす">−10</button><button data-dq="-1" aria-label="1個減らす">−</button><input id="dQ" inputmode="numeric" value="${MIN}"><button data-dq="1" aria-label="1個増やす">＋</button><button data-dq="10" class="x10" aria-label="10個増やす">＋10</button></div></div>
       <div class="sub">${it.consult?"金額はお見積もりのあとに確定します":`<p style="margin:0">小計 <b id="dSub"></b>（税別）</p><p class="calc" id="dCalc"></p>`}</div>
       <button class="btn" id="dAdd">${it.consult?"相談内容をカートに入れる":"カートに入れる"}</button>
-      <p class="note">イメージ画像・使いたいお写真・ご要望は、カートの中でアイテムごとに添付できます。<br>デザイン・製造サポート：ASOVIVA Group.</p>
+      <p class="note">イメージ画像・使いたいお写真・ご要望は、カートの中でアイテムごとに添付できます。</p>
     </div>
   </div>
   ${same.length?`<section class="sec"><p class="sh">同じカテゴリの商品</p><div class="row6">${same.map(tile).join("")}</div></section>`:""}
@@ -508,14 +509,16 @@ function drawCart(){
 }
 drawCart();
 
+// お受け取り希望日：お届け目安の日より前は選べない（選べると、その日に届くと思われてしまうため）
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function dueCheck(){
-  const m=$("dueMsg");if(!cart.length){m.textContent="";return}
-  const mx=Math.max(...cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id);return it.consult?0:days(it)}));
-  const a=addD(DESIGN_DAYS+mx),b=addD(DESIGN_DAYS+mx+7);
-  let t=`このご注文のお届け目安：${md(a)}ごろ（デザイン確定までの期間を含む目安です）`,ng=false;
-  const v=$("due").value;
-  if(v){const d=new Date(v+"T00:00:00");if(d<a){ng=true;t+=`\nご希望日（${md(d)}）までの製作は難しい可能性があります。お急ぎの場合はご要望欄にご記入ください。`}else if(d<b){t+=`\nご希望日はぎりぎりのため、早めのデザイン確定をおすすめします。`}}
-  m.textContent=t;m.style.whiteSpace="pre-line";m.classList.toggle("ng",ng);
+  const m=$("dueMsg"),due=$("due");if(!cart.length){m.textContent="";due.removeAttribute("min");return}
+  const a=addD(P.readyDays(cart.map(l=>ITEMS.find(x=>x.id===l.id)),ST)),b=addD(P.readyDays(cart.map(l=>ITEMS.find(x=>x.id===l.id)),ST)+7);
+  due.min=ymd(a);
+  let t=`このご注文のお届け目安：${md(a)}ごろ（デザイン確定までの期間を含む目安です）。お受け取り希望日は${md(a)}以降から選べます。`;
+  if(due.value&&due.value<due.min){due.value="";t+=`\nカートの内容が変わったため、お受け取り希望日を選び直してください。`}
+  else if(due.value&&new Date(due.value+"T00:00:00")<b)t+=`\nご希望日はぎりぎりのため、早めのデザイン確定をおすすめします。`;
+  m.textContent=t;m.style.whiteSpace="pre-line";m.classList.remove("ng");
 }
 $("due").addEventListener("change",dueCheck);
 const L=$("lines");

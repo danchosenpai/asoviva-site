@@ -3,7 +3,7 @@
    サーバー側へは、反映のときに supabase/functions/_shared/ へ写して使う（.github/workflows/supabase-functions.yml） */
 (function (root) {
   "use strict";
-  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 1, shipping: 1200, feeRate: 3.6, leadDays: 30, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180,
+  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 1, shipping: 1200, feeRate: 3.6, leadDays: 60, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180,
     // 経理：デザイン費（1個あたり）、分配の割合（%）、実際の原価が未入力のときの見込み（サイトの原価×costRatio%）
     // 送料：100サイズ1箱あたり shipping 円。商品ごとの「1箱に入る数」（item.box）がなければ boxPer 個
     boxPer: 300,
@@ -82,10 +82,16 @@
   // 注文の行の表示名：「アクスタ（両面印刷・ホワイト）」
   function lineName(i) { var o = [i.variant, i.color].filter(function (x) { return x; }); return i.name + (o.length ? "（" + o.join("・") + "）" : ""); }
 
+  // お届けまでの日数の目安：デザイン確定まで（designDays）＋いちばん時間のかかる商品の製作日数（オーダー相談は0）
+  function readyDays(items, st) {
+    var mx = 0; (items || []).forEach(function (it) { if (it && !it.consult) mx = Math.max(mx, +(it.days || st.leadDays || 60)); });
+    return (+st.designDays || 0) + mx;
+  }
+
   function leadText(item, st) {
-    var d = +(item.days || st.leadDays || 30);
+    var d = +(item.days || st.leadDays || 60);
     return d >= 28 && d <= 31 ? "約1ヶ月" : d % 30 === 0 ? "約" + d / 30 + "ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日";
   }
 
-  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText, listCost: listCost, split: split, lineName: lineName, boxes: boxes, shipFee: shipFee };
+  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText, listCost: listCost, split: split, lineName: lineName, boxes: boxes, shipFee: shipFee, readyDays: readyDays };
 })(typeof window !== "undefined" ? window : globalThis);

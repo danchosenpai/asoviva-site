@@ -9,7 +9,7 @@
       step: 1,
       shipping: 1200,
       feeRate: 3.6,
-      leadDays: 30,
+      leadDays: 60,
       designDays: 7,
       volStep: 50,
       volDisc: 10,
@@ -105,11 +105,18 @@
       });
       return i.name + (o.length ? "\uFF08" + o.join("\u30FB") + "\uFF09" : "");
     }
+    function readyDays(items, st) {
+      var mx = 0;
+      (items || []).forEach(function(it) {
+        if (it && !it.consult) mx = Math.max(mx, +(it.days || st.leadDays || 60));
+      });
+      return (+st.designDays || 0) + mx;
+    }
     function leadText(item, st) {
-      var d = +(item.days || st.leadDays || 30);
+      var d = +(item.days || st.leadDays || 60);
       return d >= 28 && d <= 31 ? "\u7D041\u30F6\u6708" : d % 30 === 0 ? "\u7D04" + d / 30 + "\u30F6\u6708" : d % 7 === 0 ? "\u7D04" + d / 7 + "\u9031\u9593" : "\u7D04" + d + "\u65E5";
     }
-    root.GLPricing = { DEF, settings, basePrice, volumeDiscount, unitPrice, qtyError, couponDiscount, totals, leadText, listCost, split, lineName, boxes, shipFee };
+    root.GLPricing = { DEF, settings, basePrice, volumeDiscount, unitPrice, qtyError, couponDiscount, totals, leadText, listCost, split, lineName, boxes, shipFee, readyDays };
   })(typeof window !== "undefined" ? window : globalThis);
 
   // supabase/functions/order-api/index.ts
@@ -396,6 +403,11 @@ ${a.name} \u69D8\u3000TEL ${a.tel}`;
     const fee = T.ship, tax = T.tax;
     const ship = shipOf(b.ship);
     const cust = { name: str(c.name, 200), email, ship, kumi: str(c.kumi, 50), contact: str(c.contact, 300), due: str(c.due, 20), use: str(c.use, 500), memo: str(c.memo, 4e3) };
+    if (cust.due) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cust.due)) fail(400, "\u304A\u53D7\u3051\u53D6\u308A\u5E0C\u671B\u65E5\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093");
+      const earliest = new Date(Date.now() + 9 * 36e5 + (P.readyDays(items.map((i) => all.find((x) => x.id === i.id)), st) - 1) * DAY).toISOString().slice(0, 10);
+      if (cust.due < earliest) fail(400, `\u304A\u53D7\u3051\u53D6\u308A\u5E0C\u671B\u65E5\u306F${+earliest.slice(5, 7)}\u6708${+earliest.slice(8, 10)}\u65E5\u4EE5\u964D\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044`);
+    }
     const lines = items.map((i) => `\u30FB${P.lineName(i)}\u3000${i.qty}\u500B \xD7 ${i.consult ? "\u304A\u898B\u7A4D\u3082\u308A" : yen(i.unit) + " = " + yen(i.unit * i.qty)}
 \u3000\u7D0D\u671F\u76EE\u5B89\uFF1A${i.lead}
 \u3000\u6DFB\u4ED8\uFF1A${i.files.length}\u70B9${i.note ? "\n\u3000\u3054\u8981\u671B\uFF1A" + i.note : ""}`);
