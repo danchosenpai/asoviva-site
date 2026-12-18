@@ -156,7 +156,7 @@ async function sendMail(to: string, subject: string, text: string) {
   if (!r.ok) console.error("mail fallback", r.status, await r.text());
   return r.ok;
 }
-const FOOT = `\n\n――――――――\n${BRAND}（デザイン込みの小ロットグッズ）\nデザイン・製造サポート：ASOVIVA Group.\nこのメールは送信専用です。`;
+const FOOT = `\n\n――――――――\n${BRAND}（デザイン込みの小ロットグッズ）\nデザイン・製造サポート：ASOVIVA Group.\n\n※このメールは送信専用のアドレスからお送りしています。返信いただいても、こちらには届きません。\nご連絡は、マイページのメッセージからお送りください。\n${MYPAGE}`;
 
 /* ---------- 回数制限 ---------- */
 async function limit(key: string, max: number, windowMs: number) {
