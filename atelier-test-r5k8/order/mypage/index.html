@@ -250,8 +250,8 @@ function home(){
 function coupons(){
   api("my_coupons").then(j=>{
     const url=location.origin+"/gl-order-r7m2/?ref="+encodeURIComponent(j.refCode||"");
-    $("cpns").innerHTML=`<div class="blk"><h3>お友だち紹介</h3>
-      <p style="font-size:14px;margin:0 0 10px">このコードをお友だちに教えると、お友だちは初めての注文が<b>${j.refPct}%オフ</b>。お友だちのお支払いが済むと、あなたにも同じ割引のクーポン（最大${yen(j.cap)}）が届きます。</p>
+    $("cpns").innerHTML=`<div class="blk"><h3>ご紹介</h3>
+      <p style="font-size:14px;margin:0 0 10px">ご紹介した方がこのコードで初めてご注文されると、<b>${j.refPct}%オフ</b>になります。お支払いの確認後、ご紹介のお礼として同じ割引のクーポン（最大${yen(j.cap)}）をお送りします。</p>
       <div class="refc"><b>${esc(j.refCode||"")}</b><button type="button" class="btn ghost sm" id="refCopy">紹介用のリンクをコピー</button></div>
       <p class="note">注文ページは招待制なので、入場パスワードも一緒にお伝えください。</p>
       ${j.coupons.length?`<h3 style="margin-top:18px">使えるクーポン</h3><table class="items">${j.coupons.map(c=>`<tr><td><b>${esc(c.code)}</b><br><small>${esc(c.note||"")}${c.expires?`　${day(c.expires)}まで`:""}</small></td><td>${c.pct}%オフ</td></tr>`).join("")}</table><p class="note">注文ページの「クーポン・紹介コード」に入れて使えます（1回の注文に1つまで）。</p>`:""}</div>`;
