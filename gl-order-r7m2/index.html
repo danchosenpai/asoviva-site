@@ -43,12 +43,12 @@ nav li{border-left:1px solid var(--ink);padding:0 18px;line-height:1.2;margin:6p
 nav li:last-child{border-right:1px solid var(--ink)}
 nav a{font:700 13px/1 "Inter","Noto Sans JP",sans-serif;letter-spacing:.06em;text-decoration:none;cursor:pointer}
 nav a:hover{opacity:.6}
-@media(max-width:560px){nav li{padding:0 10px}nav a{font-size:12px}}
+@media(max-width:560px){nav ul{flex-wrap:nowrap}nav li{padding:0 clamp(5px,1.8vw,10px);white-space:nowrap}nav a{font-size:clamp(10px,2.9vw,12px);letter-spacing:0}nav .pc{display:none}}
 </style>
 <button class="cartbtn" id="openCart" aria-label="カートを開く"><svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.4 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L21 8H7"/><circle cx="10" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/></svg><b id="badge" data-n="0">0</b></button>
 <header class="hd wrap">
   <a class="logo" href="#top" id="brand">GOODS LIST<span class="at">Atelier</span></a>
-  <nav><ul><li><a href="#top">HOME</a></li><li><a href="#all">ALL ITEM</a></li><li><a href="#category">CATEGORY</a></li><li><a href="#guide">ご注文の流れ</a></li><li><a href="mypage/" id="myLink">ログイン・会員登録</a></li></ul></nav>
+  <nav><ul><li><a href="#top">HOME</a></li><li><a href="#all">ALL ITEM</a></li><li><a href="#category">CATEGORY</a></li><li><a href="#guide">ご注文の流れ</a></li><li><a href="mypage/" id="myLink">ログイン<span class="pc">・会員登録</span></a></li></ul></nav>
 </header>
 
 <style>
@@ -436,7 +436,7 @@ $("cpn").addEventListener("input",()=>{if(COUPON&&$("cpn").value.trim().toUpperC
 /* ---- 会員（マイページでログイン済みなら自動入力） ---- */
 const isMember=()=>tokInfo(ss("gl_token"))?.k==="s";
 function member(){
-  $("myLink").textContent=isMember()?"マイページ":"ログイン・会員登録";
+  $("myLink").innerHTML=isMember()?"マイページ":`ログイン<span class="pc">・会員登録</span>`;
   const t=ss("gl_token"),p=tokInfo(t),m=$("member");
   if(!p||p.k!=="s"){shipMode();m.innerHTML=`<a href="mypage/#signup">会員登録</a>すると、次回からお名前などの入力が不要になり、ご注文の状況もまとめて確認できます（登録しなくてもご注文いただけます）`;return}
   $("email").value=p.e;$("email").readOnly=true;
