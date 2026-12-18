@@ -136,7 +136,7 @@ footer{margin-top:70px;border-top:1px solid var(--line);padding:24px 0 40px;text
 footer p{margin:4px 0}
 </style>
 
-<footer><p>招待された方専用のページです　<a href="/gl-order-r7m2/law.html">特定商取引法に基づく表記</a></p><p>© GOODS LIST Atelier　supported by ASOVIVA Group.</p></footer>
+<footer><p>招待された方専用のページです　<a href="/gl-order-r7m2/law.html">特定商取引法に基づく表記</a>　<a href="privacy.html">プライバシーポリシー</a></p><p>© GOODS LIST Atelier　supported by ASOVIVA Group.</p></footer>
 <div class="toast" id="toast"><span id="toastT">カートに追加しました</span><button id="toastB">カートを見る</button></div>
 
 <style>
@@ -516,9 +516,9 @@ function dueCheck(){
   const m=$("dueMsg"),due=$("due");if(!cart.length){m.textContent="";due.removeAttribute("min");return}
   const a=addD(P.readyDays(cart.map(l=>ITEMS.find(x=>x.id===l.id)),ST)),b=addD(P.readyDays(cart.map(l=>ITEMS.find(x=>x.id===l.id)),ST)+7);
   due.min=ymd(a);
-  let t=`このご注文のお届け目安：${md(a)}ごろ（デザイン確定までの期間を含む目安です）。お受け取り希望日は${md(a)}以降から選べます。`;
+  let t=`このご注文のお届け目安：${md(a)}ごろ（デザイン確定までの期間を含む目安です）。お受け取り希望日は${md(a)}以降から選べます。\nご希望日はお伺いするもので、お届け日のお約束ではありません。デザインの確定やお支払いが遅れると間に合わないことがあるため、余裕をもってお選びください。`;
   if(due.value&&due.value<due.min){due.value="";t+=`\nカートの内容が変わったため、お受け取り希望日を選び直してください。`}
-  else if(due.value&&new Date(due.value+"T00:00:00")<b)t+=`\nご希望日はぎりぎりのため、早めのデザイン確定をおすすめします。`;
+  else if(due.value&&new Date(due.value+"T00:00:00")<b)t+=`\nご希望日はぎりぎりのため、間に合わない可能性があります。早めのデザイン確定をお願いします。`;
   m.textContent=t;m.style.whiteSpace="pre-line";m.classList.remove("ng");
 }
 $("due").addEventListener("change",dueCheck);
