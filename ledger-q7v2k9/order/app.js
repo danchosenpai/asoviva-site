@@ -74,6 +74,7 @@
   function orders() {
     var rows = S.show === "open" ? O.filter(function (r) { return isOpen(r.key); }) : O;
     var h = "<div class='tabs' style='padding-left:0;margin-bottom:14px;font-size:13px'><a href='#' data-a='show' data-v='open'" + (S.show === "open" ? " class='on'" : "") + ">対応中（" + O.filter(function (r) { return isOpen(r.key); }).length + "）</a><a href='#' data-a='show' data-v='all'" + (S.show === "all" ? " class='on'" : "") + ">すべて（" + O.length + "）</a></div>";
+    h += manualForm();
     if (!rows.length) return h + "<p class='muted'>" + (S.show === "open" ? "対応中の注文はありません。" : "まだ注文はありません。") + "</p>";
     return h + rows.map(function (r) {
       var v = r.value, c = v.customer || {}, s = st(r.key), nf = sum(v.items || [], function (i) { return (i.files || []).length; });
@@ -174,6 +175,49 @@
       "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:4px 0 16px'><input type='checkbox' name='stripe'" + (s.stripe ? " checked" : "") + "> 注文時にStripeで支払ってもらう（Stripeの設定が終わってからオンにする）</label>" +
       "<button type='submit' class='btn'>保存する</button></form>" +
       "<p class='note'>お届け目安の日付は「デザイン確定までの日数＋製作の納期」で注文ページに表示されます。</p>";
+  }
+
+  /* ---------- 手で追加する注文（Discordなど、サイトの外で受けた注文） ----------
+     金額はサイトと同じ計算（pricing.js）。単価だけは取り決めた金額に変えられる */
+  function manualForm() {
+    var its = SH.items.filter(function (i) { return !i.consult; }), s2 = window.GLPricing.settings(SH.settings);
+    return "<details class='hcard' style='margin-bottom:14px'><summary style='cursor:pointer;font-weight:700'>＋ 注文を手で追加（Discordなどで受けた注文）</summary>" +
+      "<form data-f='manual' style='margin-top:12px'><div style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>" +
+      field("お客様のお名前", "name", "", "text", "required") + field("メールアドレス（なければ空）", "email", "", "email") +
+      field("所属（組など・なければ空）", "kumi", "") + "<label style='display:block;margin:0 0 10px'><span class='muted small'>アイテム</span><select name='item' style='" + IN + "'>" + its.map(function (i) { return "<option value='" + esc(i.id) + "'>" + esc(i.name) + "</option>"; }).join("") + "</select></label>" +
+      "<label style='display:block;margin:0 0 10px'><span class='muted small'>仕様</span><select name='vi' style='" + IN + "'></select></label>" + field("カラー（なければ空）", "color", "") +
+      field("個数", "qty", s2.min, "number", "min='1' required") + field("単価（税別・空ならサイトの価格）", "unit", "", "number") +
+      field("値引き（税別・円）", "discount", 0, "number") + "<label style='display:block;margin:0 0 10px'><span class='muted small'>お支払い</span><select name='pay' style='" + IN + "'><option value='bank'>銀行振込・請求書（決済手数料なし）</option><option value='stripe'>Stripe</option></select></label>" +
+      field("お受け取り希望日（なければ空）", "due", "", "date") + field("メモ（デザインの希望など）", "note", "") +
+      "</div><p class='muted small' id='mPrev' style='margin:4px 0 12px'></p><button type='submit' class='btn'>この内容で追加</button></form></details>";
+  }
+  function manualCalc(f) {
+    var G = window.GLPricing, s2 = G.settings(SH.settings), it = SH.items.filter(function (i) { return i.id === f.item.value; })[0]; if (!it) return null;
+    var vi = it.v ? +f.vi.value || 0 : -1, q = Math.max(1, A.toInt(f.qty.value)), u = A.toInt(f.unit.value) || G.unitPrice(it, Math.max(0, vi), q, s2);
+    var sub = u * q, d = Math.min(sub, Math.max(0, A.toInt(f.discount.value))), T = G.totals(sub, d, s2, G.shipFee([{ qty: q, box: it.box }], s2));
+    return { it: it, vi: vi, q: q, u: u, T: T, s2: s2 };
+  }
+  function manualPrev(f) {
+    var it = SH.items.filter(function (i) { return i.id === f.item.value; })[0];
+    if (it && f.vi.getAttribute("data-for") !== it.id) { f.vi.innerHTML = (it.v || [["—"]]).map(function (v, i) { return "<option value='" + i + "'>" + esc(v[0]) + "</option>"; }).join(""); f.vi.setAttribute("data-for", it.id); }
+    var c = manualCalc(f); if (!c) return;
+    var site = window.GLPricing.unitPrice(c.it, Math.max(0, c.vi), c.q, c.s2);
+    f.querySelector("#mPrev").textContent = "サイトの価格 " + yen(site) + " / 個　→　小計 " + yen(c.T.subtotal) + (c.T.discount ? "　値引き −" + yen(c.T.discount) : "") + "　送料 " + yen(c.T.ship) + "　消費税 " + yen(c.T.tax) + "　合計 " + yen(c.T.total) + "（税込）";
+  }
+  function manualSave(f) {
+    var c = manualCalc(f), G = window.GLPricing; if (!c) return;
+    var now = new Date(Date.now() + 9 * 3600000), p2 = function (n) { return String(n).padStart(2, "0"); }, al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = "";
+    for (var j = 0; j < 4; j++) rnd += al[Math.floor(Math.random() * 32)];
+    var stamp = String(now.getUTCFullYear()).slice(2) + p2(now.getUTCMonth() + 1) + p2(now.getUTCDate()), key = "asv_order_" + stamp + p2(now.getUTCHours()) + p2(now.getUTCMinutes()) + p2(now.getUTCSeconds()) + "_" + rnd;
+    var item = { id: c.it.id, name: c.it.name, variant: c.vi >= 0 ? c.it.v[c.vi][0] : "", qty: c.q, unit: c.u, listCost: G.listCost(c.it, c.vi), lead: G.leadText(c.it, c.s2), files: [], note: f.note.value.trim() };
+    if (f.color.value.trim()) item.color = f.color.value.trim();
+    var o = { no: "GL-" + stamp + "-" + rnd, at: new Date().toISOString(), brand: c.s2.brand, v: 2, manual: true,
+      customer: { name: f.name.value.trim(), email: f.email.value.trim().toLowerCase(), kumi: f.kumi.value.trim(), due: f.due.value || "" },
+      items: [item], total: c.T.subtotal, discount: c.T.discount, ship: c.T.ship, tax: c.T.tax,
+      summary: ["【手で追加した注文】", "・" + G.lineName(item) + "　" + c.q + "個 × " + yen(c.u), "小計：" + yen(c.T.subtotal)].concat(c.T.discount ? ["値引き：−" + yen(c.T.discount)] : []).concat(["送料：" + yen(c.T.ship), "消費税：" + yen(c.T.tax), "合計：" + yen(c.T.total) + "（税込）"]).join("\n") };
+    A.save(key, o).then(function () {
+      return A.mutate(META, initM, function (mm) { mm.status[key] = "新規"; if (f.pay.value === "bank") mm.acct[key] = { noFee: true }; });
+    }).then(function (mm) { M = mm; O.unshift({ key: key, value: o }); view(); A.toast(o.no + " を追加しました"); }).catch(function (x) { A.toast(x.message || "追加できませんでした"); });
   }
 
   /* ---------- 経理 ---------- */
@@ -351,6 +395,7 @@
       if (!s.min) s.min = 1; if (!s.step) s.step = 1; if (!s.volStep) s.volStep = 50; s.refPct = Math.min(50, s.refPct); if (!s.refDays) s.refDays = 180;
       save("設定を保存しました");
     }
+    if (kind === "manual") { manualSave(f); return; }
     if (kind === "acct") {
       var ak = f.getAttribute("data-k"), ac = {}, nItems = (O.filter(function (r) { return r.key === ak; })[0].value.items || []).length;
       for (var n = 0; n < nItems; n++) if (f["c" + n].value !== "") ac[n] = Math.max(0, A.toInt(f["c" + n].value));
@@ -387,6 +432,9 @@
       (file ? shrinkImg(file).then(function (url) { return A.save("asv_shopimg_" + it.id, { data: url }).then(function () { IMG[it.id] = url; }); }) : Promise.resolve()).then(function () { A.closeModal(); return save(i < 0 ? "商品を追加しました" : "保存しました"); }).catch(function () { A.toast("写真を保存できませんでした"); });
     }
   });
+  // 手で追加する注文：入力のたびに金額を出し直す
+  ["input", "change"].forEach(function (ev) { document.addEventListener(ev, function (e) { var f = e.target.form; if (f && f.getAttribute("data-f") === "manual") manualPrev(f); }); });
+  document.addEventListener("toggle", function (e) { var f = e.target.querySelector && e.target.querySelector("form[data-f=manual]"); if (f) manualPrev(f); }, true);
   document.addEventListener("change", function (e) {
     var t = e.target, a = t.getAttribute && t.getAttribute("data-a"), k = t.getAttribute && t.getAttribute("data-k"); if (!a || !k) return;
     if (a === "email") {
