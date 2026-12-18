@@ -105,6 +105,6 @@ jobs:
           SQL
           # 確認：公開の鍵では注文を読めず、商品データは読める
           n=$(curl -sf "https://$PROJECT.supabase.co/rest/v1/$TABLE?key=like.asv_order_*&select=key&limit=5" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')
-          s=$(curl -sf "https://$PROJECT.supabase.co/rest/v1/$TABLE?key=eq.asv_shop&select=key" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')
-          echo "公開の鍵で読める注文：$n 件（0 が正しい）／商品データ：$s 件（1 が正しい）"
+          s=$(curl -sf "https://$PROJECT.supabase.co/rest/v1/$TABLE?key=eq.asv_ledger&select=key" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')
+          echo "公開の鍵で読める注文：$n 件（0 が正しい）／収支表のデータ：$s 件（1 が正しい）"
           [ "$n" = 0 ] && [ "$s" = 1 ]
