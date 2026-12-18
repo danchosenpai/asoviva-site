@@ -105,6 +105,11 @@
       });
       return i.name + (o.length ? "\uFF08" + o.join("\u30FB") + "\uFF09" : "");
     }
+    function addrLine(a) {
+      return a ? [a.addr, a.bldg].filter(function(x) {
+        return x;
+      }).join(" ") : "";
+    }
     function readyDays(items, st) {
       var mx = 0;
       (items || []).forEach(function(it) {
@@ -116,7 +121,7 @@
       var d = +(item.days || st.leadDays || 60);
       return d >= 28 && d <= 31 ? "\u7D041\u30F6\u6708" : d % 30 === 0 ? "\u7D04" + d / 30 + "\u30F6\u6708" : d % 7 === 0 ? "\u7D04" + d / 7 + "\u9031\u9593" : "\u7D04" + d + "\u65E5";
     }
-    root.GLPricing = { DEF, settings, basePrice, volumeDiscount, unitPrice, qtyError, couponDiscount, totals, leadText, listCost, split, lineName, boxes, shipFee, readyDays };
+    root.GLPricing = { DEF, settings, basePrice, volumeDiscount, unitPrice, qtyError, couponDiscount, totals, leadText, listCost, split, lineName, boxes, shipFee, readyDays, addrLine };
   })(typeof window !== "undefined" ? window : globalThis);
 
   // supabase/functions/order-api/index.ts
@@ -303,13 +308,15 @@ ${BRAND}\uFF08\u30C7\u30B6\u30A4\u30F3\u8FBC\u307F\u306E\u5C0F\u30ED\u30C3\u30C8
   }
   function shipOf(x) {
     const z = String(x?.zip || "").replace(/[^0-9]/g, ""), tel = String(x?.tel || "").replace(/[^0-9]/g, "");
-    const a = { name: str(x?.name, 100), zip: z, addr: str(x?.addr, 300), tel };
+    const a = { name: str(x?.name, 100), zip: z, addr: str(x?.addr, 200), tel };
+    const bldg = str(x?.bldg, 100);
+    if (bldg) a.bldg = bldg;
     if (!a.name || !a.addr) fail(400, "\u304A\u5C4A\u3051\u5148\u306E\u304A\u540D\u524D\u3068\u4F4F\u6240\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");
     if (z.length !== 7) fail(400, "\u90F5\u4FBF\u756A\u53F7\u30927\u6841\u3067\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");
     if (tel.length < 10 || tel.length > 11) fail(400, "\u304A\u5C4A\u3051\u5148\u306E\u96FB\u8A71\u756A\u53F7\u3092\u6B63\u3057\u304F\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");
     return a;
   }
-  var shipText = (a) => `\u3012${a.zip.slice(0, 3)}-${a.zip.slice(3)} ${a.addr}
+  var shipText = (a) => `\u3012${a.zip.slice(0, 3)}-${a.zip.slice(3)} ${P.addrLine(a)}
 ${a.name} \u69D8\u3000TEL ${a.tel}`;
   var NOTICE = "\u203B\u88FD\u9020\u306F\u65E5\u672C\u306E\u81EA\u793E\u5DE5\u5834\u3068\u4E2D\u56FD\u306E\u63D0\u643A\u5DE5\u5834\u3067\u884C\u3063\u3066\u3044\u307E\u3059\u3002\u4E2D\u56FD\u306E\u5DE5\u5834\u3067\u88FD\u9020\u3059\u308B\u30A2\u30A4\u30C6\u30E0\u306F\u3001\u7A0E\u95A2\u30FB\u8F38\u5165\u306E\u624B\u7D9A\u304D\u306B\u3088\u308A\u304A\u5C4A\u3051\u304C\u9045\u308C\u308B\u5834\u5408\u304C\u3042\u308A\u307E\u3059\u3002\u65E5\u7A0B\u306B\u306F\u4F59\u88D5\u3092\u3082\u3063\u3066\u3054\u6CE8\u6587\u304F\u3060\u3055\u3044\u3002";
   function stageOf(status, paid) {
@@ -712,7 +719,7 @@ ${SITE}/gl-order-r7m2/${FOOT}`);
   }
   async function addAddress(email, a) {
     const k = await custKey(email), v = await kvGet(k) || { email, name: "", at: (/* @__PURE__ */ new Date()).toISOString() };
-    const same2 = (x) => x.zip === a.zip && x.addr === a.addr && x.name === a.name;
+    const same2 = (x) => x.zip === a.zip && x.addr === a.addr && (x.bldg || "") === (a.bldg || "") && x.name === a.name;
     v.addresses = [a, ...(v.addresses || []).filter((x) => !same2(x))].slice(0, 5);
     v.email = email;
     await kvPut(k, v);

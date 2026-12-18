@@ -170,13 +170,14 @@ async function limit(key: string, max: number, windowMs: number) {
 /* ---------- 発送先 ---------- */
 function shipOf(x: any) {
   const z = String(x?.zip || "").replace(/[^0-9]/g, ""), tel = String(x?.tel || "").replace(/[^0-9]/g, "");
-  const a = { name: str(x?.name, 100), zip: z, addr: str(x?.addr, 300), tel };
+  const a: any = { name: str(x?.name, 100), zip: z, addr: str(x?.addr, 200), tel };
+  const bldg = str(x?.bldg, 100); if (bldg) a.bldg = bldg; // 建物名・部屋番号（任意）
   if (!a.name || !a.addr) fail(400, "お届け先のお名前と住所を入力してください");
   if (z.length !== 7) fail(400, "郵便番号を7桁で入力してください");
   if (tel.length < 10 || tel.length > 11) fail(400, "お届け先の電話番号を正しく入力してください");
   return a;
 }
-const shipText = (a: any) => `〒${a.zip.slice(0, 3)}-${a.zip.slice(3)} ${a.addr}\n${a.name} 様　TEL ${a.tel}`;
+const shipText = (a: any) => `〒${a.zip.slice(0, 3)}-${a.zip.slice(3)} ${P.addrLine(a)}\n${a.name} 様　TEL ${a.tel}`;
 const NOTICE = "※製造は日本の自社工場と中国の提携工場で行っています。中国の工場で製造するアイテムは、税関・輸入の手続きによりお届けが遅れる場合があります。日程には余裕をもってご注文ください。";
 
 /* ---------- お客様向けの表示用データ ---------- */
@@ -503,7 +504,7 @@ async function profileSave(email: string, b: any) {
 
 async function addAddress(email: string, a: any) {
   const k = await custKey(email), v = (await kvGet(k)) || { email, name: "", at: new Date().toISOString() };
-  const same = (x: any) => x.zip === a.zip && x.addr === a.addr && x.name === a.name;
+  const same = (x: any) => x.zip === a.zip && x.addr === a.addr && (x.bldg || "") === (a.bldg || "") && x.name === a.name;
   v.addresses = [a, ...(v.addresses || []).filter((x: any) => !same(x))].slice(0, 5);
   v.email = email;
   await kvPut(k, v);

@@ -82,6 +82,9 @@
   // 注文の行の表示名：「アクスタ（両面印刷・ホワイト）」
   function lineName(i) { var o = [i.variant, i.color].filter(function (x) { return x; }); return i.name + (o.length ? "（" + o.join("・") + "）" : ""); }
 
+  // お届け先の住所を1行で：住所（番地まで）＋建物名・部屋番号。伝票では2つの欄に分けて使う
+  function addrLine(a) { return a ? [a.addr, a.bldg].filter(function (x) { return x; }).join(" ") : ""; }
+
   // お届けまでの日数の目安：デザイン確定まで（designDays）＋いちばん時間のかかる商品の製作日数（オーダー相談は0）
   function readyDays(items, st) {
     var mx = 0; (items || []).forEach(function (it) { if (it && !it.consult) mx = Math.max(mx, +(it.days || st.leadDays || 60)); });
@@ -93,5 +96,5 @@
     return d >= 28 && d <= 31 ? "約1ヶ月" : d % 30 === 0 ? "約" + d / 30 + "ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日";
   }
 
-  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText, listCost: listCost, split: split, lineName: lineName, boxes: boxes, shipFee: shipFee, readyDays: readyDays };
+  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText, listCost: listCost, split: split, lineName: lineName, boxes: boxes, shipFee: shipFee, readyDays: readyDays, addrLine: addrLine };
 })(typeof window !== "undefined" ? window : globalThis);

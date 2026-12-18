@@ -38,7 +38,7 @@
         addr.value = cur && prev && cur.indexOf(prev) === 0 ? a + cur.slice(prev.length) : a;
         addr.dataset.auto = a;
         addr.dispatchEvent(new Event("input", { bubbles: true }));
-        hint(addr, "住所を入れました。続けて番地・建物名・部屋番号を入力してください");
+        hint(addr, "住所を入れました。続けて番地を入力してください（建物名・部屋番号は下の欄へ）");
         addr.focus(); try { addr.setSelectionRange(addr.value.length, addr.value.length); } catch (x) {}
       } else hint(addr, "郵便番号の住所：" + a + "（入力中の住所はそのままにしています）");
     }).catch(function () { z.dataset.looked = ""; hint(addr, "住所を自動で入れられませんでした。直接入力してください"); });
