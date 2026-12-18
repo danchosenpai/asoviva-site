@@ -91,7 +91,8 @@ nav a:hover{opacity:.6}
 .notice b{display:block;font-size:17px}
 .sec{margin-top:56px}
 .ttl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px}
-.ttl .sh{margin:0}.ttl span{font-size:12px;color:var(--sub)}
+.ttl .sh{margin:0;white-space:nowrap}.ttl span{font-size:12px;color:var(--sub)}
+@media(max-width:700px){.ttl{flex-direction:column;align-items:flex-start;gap:6px}}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--ink)}
 .steps div{padding:16px 12px 0 0}
 .steps b{font:900 26px/1 "Inter",sans-serif;display:block;margin-bottom:8px}
@@ -137,9 +138,10 @@ nav a:hover{opacity:.6}
 .toast button{height:40px;padding:0 16px;border:0;border-radius:4px;background:var(--red);color:#fff;font-weight:700;font-size:13px}
 footer{margin-top:70px;border-top:1px solid var(--line);padding:24px 0 40px;text-align:center;font-size:12px;color:var(--sub)}
 footer p{margin:4px 0}
+footer .fl{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:0 0 6px}footer .fl>*{white-space:nowrap}
 </style>
 
-<footer><p>招待された方専用のページです　<a href="/gl-order-r7m2/law.html">特定商取引法に基づく表記</a>　<a href="privacy.html">プライバシーポリシー</a></p><p>© GOODS LIST Atelier　supported by ASOVIVA Group.</p></footer>
+<footer><p>招待された方専用のページです</p><p class="fl"><a href="/gl-order-r7m2/law.html">特定商取引法に基づく表記</a><a href="privacy.html">プライバシーポリシー</a></p><p>© GOODS LIST Atelier　supported by ASOVIVA Group.</p></footer>
 <div class="toast" id="toast"><span id="toastT">カートに追加しました</span><button id="toastB">カートを見る</button></div>
 
 <style>
