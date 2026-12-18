@@ -448,6 +448,7 @@ async function resolveCoupon(raw: string, email: string, st: any) {
   const r = await kvGet("asv_oref_" + code);
   if (r && r.email) {
     if (r.email === email) fail(400, "ご自身の紹介コードは使えません");
+    if ((await refUsed(r.email, +st.refMax)) >= +st.refMax) fail(400, "この紹介コードは、ご紹介できる上限に達しています");
     const prev = await kvList("asv_order_", `&value->customer->>email=eq.${encodeURIComponent(email)}`, "key", 1);
     if (prev.length) fail(400, "紹介コードは、初めてのご注文でのみ使えます");
     return { code, kind: "referral", by: r.email, pct: +st.refPct, cap: null, label: `紹介割引（${+st.refPct}%引き）` };
@@ -459,6 +460,10 @@ async function claimCoupon(code: string, no: string) {
   const r = await fetch(`${SB}/rest/v1/${TABLE}?key=eq.${encodeURIComponent("asv_ocoupon_" + code)}&value->>used=is.null`, { method: "PATCH", headers: { ...H, "Content-Type": "application/json", Prefer: "return=representation" },
     body: JSON.stringify({ value: { ...(await kvGet("asv_ocoupon_" + code)), used: 1, usedBy: no, usedAt: new Date().toISOString() } }) });
   if (!r.ok || !(await r.json()).length) fail(400, "このクーポンは使用済みです");
+}
+// 紹介コードを使って注文された件数（1人がご紹介できるのは refMax 組まで）
+async function refUsed(email: string, max: number) {
+  return (await kvList("asv_order_", `&value->referral->>by=eq.${encodeURIComponent(email)}`, "key", Math.max(1, max))).length;
 }
 async function refCodeFor(email: string) {
   const k = await custKey(email), v = (await kvGet(k)) || { email, at: new Date().toISOString() };
@@ -584,7 +589,7 @@ Deno.serve(async (req) => {
       if (isGuest) return out({ refCode: null, coupons: [] });
       const st = settingsOf(await loadShop()), all = await kvList("asv_ocoupon_", `&value->>owner=eq.${encodeURIComponent(email)}`, "key,value", 50);
       const now = new Date().toISOString();
-      return out({ refCode: await refCodeFor(email), refPct: +st.refPct, cap: +st.couponCap,
+      return out({ refCode: await refCodeFor(email), refPct: +st.refPct, cap: +st.couponCap, refMax: +st.refMax, refLeft: Math.max(0, +st.refMax - (await refUsed(email, +st.refMax))),
         coupons: all.map((r) => r.value).filter((c) => !c.off && !c.used && !(c.expires && c.expires < now)).map((c) => ({ code: c.code, pct: c.pct, expires: c.expires, note: c.note })) });
     }
     if (a === "profile_save") { if (isGuest) fail(403, "会員登録してください"); return out({ profile: await profileSave(email, b) }); }

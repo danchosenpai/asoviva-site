@@ -18,6 +18,7 @@
       couponCap: 5e3,
       refPct: 5,
       refDays: 180,
+      refMax: 5,
       // 経理：デザイン費（1個あたり）、分配の割合（%）、実際の原価が未入力のときの見込み（サイトの原価×costRatio%）
       // 送料：100サイズ1箱あたり shipping 円。商品ごとの「1箱に入る数」（item.box）がなければ boxPer 個
       boxPer: 300,
@@ -655,6 +656,7 @@ ${o.coupon.label}\uFF1A\u2212${yen(o.discount)}` : ""}${o.ship ? `
     const r = await kvGet("asv_oref_" + code);
     if (r && r.email) {
       if (r.email === email) fail(400, "\u3054\u81EA\u8EAB\u306E\u7D39\u4ECB\u30B3\u30FC\u30C9\u306F\u4F7F\u3048\u307E\u305B\u3093");
+      if (await refUsed(r.email, +st.refMax) >= +st.refMax) fail(400, "\u3053\u306E\u7D39\u4ECB\u30B3\u30FC\u30C9\u306F\u3001\u3054\u7D39\u4ECB\u3067\u304D\u308B\u4E0A\u9650\u306B\u9054\u3057\u3066\u3044\u307E\u3059");
       const prev = await kvList("asv_order_", `&value->customer->>email=eq.${encodeURIComponent(email)}`, "key", 1);
       if (prev.length) fail(400, "\u7D39\u4ECB\u30B3\u30FC\u30C9\u306F\u3001\u521D\u3081\u3066\u306E\u3054\u6CE8\u6587\u3067\u306E\u307F\u4F7F\u3048\u307E\u3059");
       return { code, kind: "referral", by: r.email, pct: +st.refPct, cap: null, label: `\u7D39\u4ECB\u5272\u5F15\uFF08${+st.refPct}%\u5F15\u304D\uFF09` };
@@ -668,6 +670,9 @@ ${o.coupon.label}\uFF1A\u2212${yen(o.discount)}` : ""}${o.ship ? `
       body: JSON.stringify({ value: { ...await kvGet("asv_ocoupon_" + code), used: 1, usedBy: no, usedAt: (/* @__PURE__ */ new Date()).toISOString() } })
     });
     if (!r.ok || !(await r.json()).length) fail(400, "\u3053\u306E\u30AF\u30FC\u30DD\u30F3\u306F\u4F7F\u7528\u6E08\u307F\u3067\u3059");
+  }
+  async function refUsed(email, max) {
+    return (await kvList("asv_order_", `&value->referral->>by=eq.${encodeURIComponent(email)}`, "key", Math.max(1, max))).length;
   }
   async function refCodeFor(email) {
     const k = await custKey(email), v = await kvGet(k) || { email, at: (/* @__PURE__ */ new Date()).toISOString() };
@@ -813,6 +818,8 @@ ${MYPAGE}${FOOT}`;
           refCode: await refCodeFor(email),
           refPct: +st.refPct,
           cap: +st.couponCap,
+          refMax: +st.refMax,
+          refLeft: Math.max(0, +st.refMax - await refUsed(email, +st.refMax)),
           coupons: all.map((r) => r.value).filter((c) => !c.off && !c.used && !(c.expires && c.expires < now)).map((c) => ({ code: c.code, pct: c.pct, expires: c.expires, note: c.note }))
         });
       }

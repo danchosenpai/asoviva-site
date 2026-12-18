@@ -167,6 +167,7 @@
       field("クーポン・紹介の値引きの上限（1注文あたり・円）", "couponCap", s.couponCap == null ? 5000 : s.couponCap, "number") +
       field("紹介の割引（%）紹介された人の初回・紹介した人へのお礼の両方", "refPct", s.refPct == null ? 5 : s.refPct, "number") +
       field("紹介のお礼クーポンの有効期限（日）", "refDays", s.refDays == null ? 180 : s.refDays, "number") +
+      field("1人がご紹介できる組数", "refMax", s.refMax == null ? 5 : s.refMax, "number") +
       "<h3 style='margin:18px 0 8px'>経理</h3>" +
       field("デザイン費（1個あたり・円）三井の分", "designFee", s.designFee == null ? 800 : s.designFee, "number") +
       "<div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px'>" + field("会社プール（%）", "sharePool", s.sharePool == null ? 30 : s.sharePool, "number") + field("優希（%）", "shareYuki", s.shareYuki == null ? 35 : s.shareYuki, "number") + field("三井（%）", "shareMitsui", s.shareMitsui == null ? 35 : s.shareMitsui, "number") + "</div>" +
@@ -390,9 +391,9 @@
     if (kind === "settings") {
       var s = SH.settings; s.brand = f.brand.value.trim(); s.mail = f.mail.value.trim();
       s.stripe = f.stripe.checked; s.feeRate = Math.min(20, Math.max(0, parseFloat(f.feeRate.value) || 0));
-      ["margin", "min", "step", "leadDays", "designDays", "shipping", "volStep", "volDisc", "consultFrom", "boxPer", "couponCap", "refPct", "refDays", "designFee", "sharePool", "shareYuki", "shareMitsui", "costRatio"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
+      ["margin", "min", "step", "leadDays", "designDays", "shipping", "volStep", "volDisc", "consultFrom", "boxPer", "couponCap", "refPct", "refDays", "refMax", "designFee", "sharePool", "shareYuki", "shareMitsui", "costRatio"].forEach(function (n) { s[n] = Math.max(0, A.toInt(f[n].value)); });
       if (s.sharePool + s.shareYuki + s.shareMitsui !== 100) return A.toast("分配の割合は合計100%にしてください（いま" + (s.sharePool + s.shareYuki + s.shareMitsui) + "%）");
-      if (!s.min) s.min = 1; if (!s.step) s.step = 1; if (!s.volStep) s.volStep = 50; s.refPct = Math.min(50, s.refPct); if (!s.refDays) s.refDays = 180;
+      if (!s.min) s.min = 1; if (!s.step) s.step = 1; if (!s.volStep) s.volStep = 50; s.refPct = Math.min(50, s.refPct); if (!s.refDays) s.refDays = 180; if (!s.refMax) s.refMax = 5;
       save("設定を保存しました");
     }
     if (kind === "manual") { manualSave(f); return; }

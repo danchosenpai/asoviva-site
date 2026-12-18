@@ -3,7 +3,7 @@
    サーバー側へは、反映のときに supabase/functions/_shared/ へ写して使う（.github/workflows/supabase-functions.yml） */
 (function (root) {
   "use strict";
-  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 1, shipping: 1200, feeRate: 3.6, leadDays: 60, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180,
+  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 1, shipping: 1200, feeRate: 3.6, leadDays: 60, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180, refMax: 5,
     // 経理：デザイン費（1個あたり）、分配の割合（%）、実際の原価が未入力のときの見込み（サイトの原価×costRatio%）
     // 送料：100サイズ1箱あたり shipping 円。商品ごとの「1箱に入る数」（item.box）がなければ boxPer 個
     boxPer: 300,
