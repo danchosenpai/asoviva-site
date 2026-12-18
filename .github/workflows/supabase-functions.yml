@@ -53,15 +53,15 @@ jobs:
           [ -n "$RS" ] && args+=("RESEND_API_KEY=$RS")
           [ -n "$MF" ] && args+=("MAIL_FROM=$MF")
           [ -n "$AE" ] && args+=("ADMIN_EMAILS=$AE")
-          if [ ${#args[@]} -gt 0 ]; then supabase secrets set --project-ref "$PROJECT" "${args[@]}"; fi
+          if [ ${#args[@]} -gt 0 ]; then supabase secrets set --yes --project-ref "$PROJECT" "${args[@]}"; fi
       - name: 関数を反映
         if: steps.ready.outputs.go == '1'
         run: |
           # 価格の計算は注文ページと同じファイルを使う（唯一の計算場所 gl-order-r7m2/pricing.js を写す）
           mkdir -p supabase/functions/_shared && cp gl-order-r7m2/pricing.js supabase/functions/_shared/pricing.js
-          supabase functions deploy order-api --project-ref "$PROJECT" --no-verify-jwt
-          supabase functions deploy create-checkout --project-ref "$PROJECT" --no-verify-jwt
-          supabase functions deploy stripe-webhook --project-ref "$PROJECT" --no-verify-jwt
+          supabase functions deploy order-api --project-ref "$PROJECT" --no-verify-jwt --yes
+          supabase functions deploy create-checkout --project-ref "$PROJECT" --no-verify-jwt --yes
+          supabase functions deploy stripe-webhook --project-ref "$PROJECT" --no-verify-jwt --yes
       - name: 注文データを非公開にする（RLS）
         if: steps.ready.outputs.go == '1'
         env:
