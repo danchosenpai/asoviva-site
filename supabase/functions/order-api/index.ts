@@ -344,7 +344,9 @@ async function otpVerify(b: any) {
   if (!same(rec.h, await sha(code + "|" + email))) { rec.tries = (rec.tries || 0) + 1; await kvPut(k, rec); fail(400, "コードが違います"); }
   await kvPut(k, { sent: rec.sent || [] });
   const admin = ADMINS.includes(email);
-  const token = await sign({ k: "s", e: email, r: admin ? "admin" : "c", exp: Date.now() + (admin ? 30 : 60) * DAY });
+  // keep：true＝「30日間ログインしたままにする」、false＝今回だけ（1日で切れる）、指定なし＝今まで通り（管理画面など）
+  const days = b.keep === true ? 30 : b.keep === false ? 1 : admin ? 30 : 60;
+  const token = await sign({ k: "s", e: email, r: admin ? "admin" : "c", exp: Date.now() + days * DAY });
   return { token, email, admin };
 }
 

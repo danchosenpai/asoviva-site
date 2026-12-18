@@ -42,6 +42,7 @@ label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
 .f{margin:0 0 16px}
 .err{color:var(--red);font-size:13px;margin:8px 0 0}
 .note{color:var(--sub);font-size:12px;margin:10px 0 0}
+.keep{display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 14px;cursor:pointer}.keep input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 
 /* 入口 */
 .doors{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding-bottom:60px}
@@ -139,15 +140,17 @@ const grand=o=>o.total-(o.discount||0)+o.ship+o.tax; // お支払い合計（税
 const day=s=>{const d=new Date(s);return isNaN(d)?"":`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`};
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
 const info=t=>{try{const p=JSON.parse(atob((t||"").split(".")[0].replace(/-/g,"+").replace(/_/g,"/")));return p.exp>Date.now()?p:null}catch{return null}};
-// 会員は gl_token、受付番号で入った人は gl_gtoken（ブラウザを閉じると消える）
-const tok=()=>{const t=get("gl_token");if(info(t))return t;try{const g=sessionStorage.getItem("gl_gtoken");if(info(g))return g}catch{}return ""};
+// 会員は gl_token（「ログインしたままにする」ならブラウザに保存、外したらブラウザを閉じると消える）、受付番号で入った人は gl_gtoken（ブラウザを閉じると消える）
+const sget=k=>{try{return sessionStorage.getItem(k)}catch{return null}},sset=(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch{}};
+const mtok=()=>{const t=get("gl_token");if(info(t))return t;const u=sget("gl_token");return info(u)?u:""};
+const tok=()=>{const t=mtok();if(t)return t;const g=sget("gl_gtoken");return info(g)?g:""};
 let tt;const toast=m=>{const e=$("toast");e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)};
 const api=(action,body)=>fetch(FN,{method:"POST",headers:HD,body:JSON.stringify(Object.assign({action,token:tok(),gate:get("gl_gate")||""},body||{}))}).then(async r=>{
   const j=await r.json().catch(()=>({}));
   if(r.status===404&&!j.error)throw new Error("ただいま準備中です。しばらくしてからお試しください");
   if(r.status===401){logout(true);throw new Error("もう一度ログインしてください")}
   if(!r.ok)throw new Error(j.error||"うまくいきませんでした（"+r.status+"）");return j});
-function logout(quiet){set("gl_token","");try{sessionStorage.removeItem("gl_gtoken")}catch{}if(!quiet)start()}
+function logout(quiet){set("gl_token","");sset("gl_token","");sset("gl_gtoken","");if(!quiet)start()}
 function busy(b,on,t){b.disabled=on;if(t)b.textContent=t}
 
 /* ---------- 入場パスワード（注文ページと共通。一度入れば30日間そのまま） ---------- */
@@ -171,7 +174,7 @@ function start(){
   <div class="doors">
     <section class="door"><h2>${sign?"会員登録":"ログイン・会員登録"}</h2><p>メールアドレスに届く6桁のコードで入ります。パスワードは不要です。初めての方はそのまま登録になります。</p>
       <form id="fm"><div class="f"><label for="em">メールアドレス</label><input type="email" id="em" autocomplete="email" inputmode="email" required></div><button class="btn" type="submit">コードを送る</button><p class="err" id="e1" hidden></p></form>
-      <form id="fc" hidden><p style="font-size:13px;margin:0 0 12px"><b id="sentTo"></b> にコードを送りました。メールに書かれた6桁の数字を入力してください。</p><div class="f"><label for="cd">コード</label><input id="cd" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div><button class="btn" type="submit">ログイン</button><p class="err" id="e2" hidden></p><p class="note"><a href="#" id="again">メールアドレスを変えて送り直す</a>　届かない場合は迷惑メールのフォルダもご確認ください</p></form>
+      <form id="fc" hidden><p style="font-size:13px;margin:0 0 12px"><b id="sentTo"></b> にコードを送りました。メールに書かれた6桁の数字を入力してください。</p><div class="f"><label for="cd">コード</label><input id="cd" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div><label class="keep"><input type="checkbox" id="keep" checked> 30日間ログインしたままにする</label><button class="btn" type="submit">ログイン</button><p class="err" id="e2" hidden></p><p class="note"><a href="#" id="again">メールアドレスを変えて送り直す</a>　届かない場合は迷惑メールのフォルダもご確認ください</p></form>
     </section>
     <section class="door sub"><h2>受付番号で確認</h2><p>会員登録せずに、1回分のご注文だけを確認できます。</p>
       <form id="fg"><div class="f"><label for="no">受付番号</label><input id="no" placeholder="GL-000000-XXXX" autocapitalize="characters" required></div><div class="f"><label for="gm">ご注文時のメールアドレス</label><input type="email" id="gm" autocomplete="email" inputmode="email" required></div><button class="btn ghost" type="submit">確認する</button><p class="err" id="e3" hidden></p></form>
@@ -182,7 +185,8 @@ function start(){
   $("fm").onsubmit=e=>{e.preventDefault();em=$("em").value.trim();const b=e.target.querySelector("button");busy(b,true);err("e1","");
     api("otp_send",{email:em}).then(()=>{$("fm").hidden=true;$("fc").hidden=false;$("sentTo").textContent=em;$("cd").focus()}).catch(x=>err("e1",x.message)).finally(()=>busy(b,false))};
   $("fc").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");busy(b,true);err("e2","");
-    api("otp_verify",{email:em,code:$("cd").value}).then(j=>{set("gl_token",j.token);history.replaceState(null,"",location.pathname);j.profile?home():profile(true)}).catch(x=>err("e2",x.message)).finally(()=>busy(b,false))};
+    const keep=$("keep").checked;
+    api("otp_verify",{email:em,code:$("cd").value,keep}).then(j=>{set("gl_token",keep?j.token:"");sset("gl_token",keep?"":j.token);history.replaceState(null,"",location.pathname);j.profile?home():profile(true)}).catch(x=>err("e2",x.message)).finally(()=>busy(b,false))};
   $("again").onclick=e=>{e.preventDefault();$("fc").hidden=true;$("fm").hidden=false;$("em").focus()};
   $("fg").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");busy(b,true);err("e3","");
     api("guest",{no:$("no").value,email:$("gm").value}).then(j=>{try{sessionStorage.setItem("gl_gtoken",j.token)}catch{}home()}).catch(x=>err("e3",x.message)).finally(()=>busy(b,false))};
@@ -310,7 +314,7 @@ app.addEventListener("click",e=>{
 });
 function answer(o,ok,comment){api("approve",{order:o.id,v:o.proof.v,ok,comment}).then(()=>{toast(ok?"お返事を送りました。製作の準備に入ります":"修正のお願いを送りました");home()}).catch(x=>{toast(x.message);home()})}
 $("zclose").onclick=()=>$("zoom").close();$("zoom").onclick=e=>{if(e.target===$("zoom"))$("zoom").close()};
-addEventListener("hashchange",()=>{if(location.hash==="#signup"&&!info(get("gl_token")))start()});
+addEventListener("hashchange",()=>{if(location.hash==="#signup"&&!mtok())start()});
 
 nav(false);gate().then(ok=>{if(ok)tok()&&location.hash!=="#signup"?home():start()});
 }

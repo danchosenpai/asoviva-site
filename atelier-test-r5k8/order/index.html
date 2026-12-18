@@ -289,6 +289,8 @@ const FACTORY="製造は日本の自社工場と中国の提携工場で行っ�
 const FN=C.supabaseUrl+"/functions/v1/order-api";
 const api=(action,body)=>fetch(FN,{method:"POST",headers:HD,body:JSON.stringify(Object.assign({action,gate:ss("gl_gate")||""},body||{}))}).then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===404&&!j.error){const e=new Error("nofn");e.nofn=true;throw e}if(!r.ok)throw new Error(j.error||"送信に失敗しました（"+r.status+"）");return j});
 const ss=k=>{try{return localStorage.getItem(k)}catch{return null}};
+// 会員のログイン（「ログインしたままにする」を外した人はブラウザを閉じるまでの保存）
+const memTok=()=>ss("gl_token")||(()=>{try{return sessionStorage.getItem("gl_token")}catch{return null}})();
 /* ---- 入場パスワード ---- */
 async function gate(){
   const G=$("gateBody");
@@ -441,10 +443,10 @@ $("cpn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();a
 $("cpn").addEventListener("input",()=>{if(COUPON&&$("cpn").value.trim().toUpperCase()!==COUPON.code){COUPON=null;$("cpnMsg").hidden=true;drawCart()}});
 
 /* ---- 会員（マイページでログイン済みなら自動入力） ---- */
-const isMember=()=>tokInfo(ss("gl_token"))?.k==="s";
+const isMember=()=>tokInfo(memTok())?.k==="s";
 function member(){
   $("myLink").innerHTML=isMember()?"マイページ":`ログイン<span class="pc">・会員登録</span>`;
-  const t=ss("gl_token"),p=tokInfo(t),m=$("member");
+  const t=memTok(),p=tokInfo(t),m=$("member");
   if(!p||p.k!=="s"){shipMode();m.innerHTML=`<a href="mypage/#signup">会員登録</a>すると、次回からお名前などの入力が不要になり、ご注文の状況もまとめて確認できます（登録しなくてもご注文いただけます）`;return}
   $("email").value=p.e;$("email").readOnly=true;
   m.innerHTML=`${esc(p.e)} でログイン中（<a href="mypage/">マイページ</a>）`;
@@ -452,7 +454,7 @@ function member(){
   api("profile",{token:t}).then(j=>{const f=j.profile;if(!f)return;fillShip(f.addresses);if(!$("name").value)$("name").value=f.name||"";if(!kumiVal())setKumi(f.kumi||"")}).catch(()=>{});
 }
 let ADDR=[];
-function shipMode(){const sel=$("shipSel"),neu=sel.hidden||sel.value==="new";document.querySelectorAll(".sn").forEach(e=>e.hidden=!neu);$("saveRow").hidden=!(neu&&tokInfo(ss("gl_token"))?.k==="s")}
+function shipMode(){const sel=$("shipSel"),neu=sel.hidden||sel.value==="new";document.querySelectorAll(".sn").forEach(e=>e.hidden=!neu);$("saveRow").hidden=!(neu&&tokInfo(memTok())?.k==="s")}
 function fillShip(list){
   ADDR=list||[];const sel=$("shipSel");
   if(!ADDR.length){sel.hidden=true;shipMode();return}
@@ -609,7 +611,7 @@ function summary(){
   return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`所属：${kumiVal()||"—"}`,`メール：${$("email").value.trim()}`,`お受け取り希望日：${$("due").value||"未定"}`,(a=>`お届け先：〒${a.zip} ${P.addrLine(a)}　${a.name} 様　TEL ${a.tel}`)(getShip()),`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,...(COUPON?[`${COUPON.label}：${hasConsult()?"お見積もりから":"−"+yen(P.couponDiscount(t,COUPON,ST))}`]:[]),...(T.ship?[`送料：${yen(T.ship)}（${T.boxes}箱）`]:[]),`消費税：${yen(T.tax)}`,`合計：${yen(T.total)}（税込${T.ship||STRIPE?"":"・送料別"}）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
 }
 
-const doneMsg=no=>{const p=tokInfo(ss("gl_token"));return `<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>確認のメールをお送りしました。内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><p>ご注文の状況は<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>で確認できます${p&&p.k==="s"?"":"（受付番号とメールアドレスでも確認できます）"}。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`};
+const doneMsg=no=>{const p=tokInfo(memTok());return `<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>確認のメールをお送りしました。内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><p>ご注文の状況は<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>で確認できます${p&&p.k==="s"?"":"（受付番号とメールアドレスでも確認できます）"}。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`};
 async function sendSecure(text,D){
   try{
     $("st").textContent="添付を準備しています";
@@ -617,7 +619,7 @@ async function sendSecure(text,D){
     const items=cart.map(l=>{const it=ITEMS.find(x=>x.id===l.id);return{id:it.id,name:it.name,variant:it.v?it.v[l.vi][0]:"",color:l.color||"",qty:l.qty,note:l.note,files:l.files.map(f=>({name:f.ready.name,type:f.ready.type||"application/octet-stream",size:f.ready.size}))}});
     $("st").textContent="注文を送信しています";
     const sel=$("shipSel"),isNew=sel.hidden||sel.value==="new";
-    const r=await api("submit",{token:ss("gl_token")||"",coupon:COUPON?COUPON.code:"",ship:getShip(),saveShip:isNew&&!$("saveRow").hidden&&$("saveShip").checked,customer:{name:$("name").value.trim(),email:$("email").value.trim(),kumi:kumiVal(),due:$("due").value,use:$("use").value.trim(),memo:$("memo").value.trim()},items});
+    const r=await api("submit",{token:memTok()||"",coupon:COUPON?COUPON.code:"",ship:getShip(),saveShip:isNew&&!$("saveRow").hidden&&$("saveShip").checked,customer:{name:$("name").value.trim(),email:$("email").value.trim(),kumi:kumiVal(),due:$("due").value,use:$("use").value.trim(),memo:$("memo").value.trim()},items});
     const all=cart.flatMap(l=>l.files);let done=0;
     for(let i=0;i<all.length;i++){
       $("st").textContent=`添付を送信しています（${i+1}/${all.length}）`;

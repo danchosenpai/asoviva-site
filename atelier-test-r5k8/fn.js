@@ -528,7 +528,8 @@ ${MYPAGE}
     }
     await kvPut(k, { sent: rec.sent || [] });
     const admin = ADMINS.includes(email);
-    const token = await sign({ k: "s", e: email, r: admin ? "admin" : "c", exp: Date.now() + (admin ? 30 : 60) * DAY });
+    const days = b.keep === true ? 30 : b.keep === false ? 1 : admin ? 30 : 60;
+    const token = await sign({ k: "s", e: email, r: admin ? "admin" : "c", exp: Date.now() + days * DAY });
     return { token, email, admin };
   }
   var msgKey = (order) => "asv_omsg_" + order.slice(10);
