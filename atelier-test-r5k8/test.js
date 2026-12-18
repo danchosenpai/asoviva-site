@@ -19,7 +19,7 @@
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   function ui() {
     var bar = document.createElement("div"); bar.className = "tst-bar";
-    bar.innerHTML = "<span>テスト用のページです（本物の注文・支払い・メールにはなりません）　入場パスワード：atelier</span><span style='display:flex;gap:6px;flex-wrap:wrap'><a href='" + ROOT + "order/'>注文ページ</a><a href='" + ROOT + "order/mypage/'>マイページ</a><a href='" + ROOT + "admin/order/'>管理画面</a><button type='button' id='tstInbox'>受信箱 <span id='tstN'>0</span></button><button type='button' id='tstReset'>テストデータを消す</button></span>";
+    bar.innerHTML = "<span>テスト用のページです（本物の注文・支払い・メールにはなりません）　入場パスワード：atelier</span><span style='display:flex;gap:6px;flex-wrap:wrap'><a href='" + ROOT + "order/'>注文ページ</a><a href='" + ROOT + "order/mypage/'>マイページ</a><a href='" + ROOT + "admin/order/'>管理画面</a><a href='" + ROOT + "admin/'>総合管理</a><button type='button' id='tstInbox'>受信箱 <span id='tstN'>0</span></button><button type='button' id='tstReset'>テストデータを消す</button></span>";
     document.body.insertBefore(bar, document.body.firstChild);
     var box = document.createElement("div"); box.className = "tst-box"; box.hidden = true; document.body.appendChild(box);
     var seen = -1, sig = "";

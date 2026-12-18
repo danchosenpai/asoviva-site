@@ -41,17 +41,8 @@
   function price(it) { return window.GLPricing.basePrice(it, 0, window.GLPricing.settings(SH.settings)); }
   function vtxt(x) { return x[2] ? "価格+" + x[2] : (x[1] ? (x[1] > 0 ? "+" : "") + x[1] : ""); }
   function leadTxt(it) { return window.GLPricing.leadText(it, window.GLPricing.settings(SH.settings)); }
-  // 経理：古い注文にはサイトの原価が記録されていないので、いまの商品データから補う
-  var PAID_ST = ["入金確認", "デザイン中", "製作中", "発送済み", "完了"];
-  function splitOf(r) {
-    var v = r.value, G = window.GLPricing, stt = G.settings(SH.settings);
-    var o = { discount: v.discount, ship: v.ship, tax: v.tax, items: (v.items || []).map(function (i) {
-      if (i.listCost != null) return i;
-      var it = SH.items.filter(function (x) { return x.id === i.id; })[0], vi = it && it.v ? it.v.map(function (x) { return x[0]; }).indexOf(i.variant) : -1;
-      return { unit: i.unit, qty: i.qty, listCost: it ? G.listCost(it, vi) : 0 };
-    }) };
-    return G.split(o, M.acct[r.key], stt);
-  }
+  // 経理の集計は acct.js（A.atelier）。総合管理ページと同じ計算を使う
+  function splitOf(r) { return A.atelier.split(r, M, SH); }
   function save(msg) { return A.mutate(SHOP, initShop, function (v) { v.settings = SH.settings; v.items = SH.items; }).then(function (v) { SH = v; view(); A.toast(msg || "保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
 
   var IN = "width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff";
@@ -199,10 +190,9 @@
   function acctView() {
     var y = S.ay || String(new Date().getFullYear()), m = S.am || "";
     var years = O.map(function (r) { return String(r.value.at).slice(0, 4); }).concat([y]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().reverse();
-    var rows = O.filter(function (r) { var at = String(r.value.at); return PAID_ST.indexOf(st(r.key)) >= 0 && at.slice(0, 4) === y && (!m || at.slice(5, 7) === m); });
-    var T = { sales: 0, fee: 0, cost: 0, design: 0, outsource: 0, base: 0, pool: 0, yuki: 0, mitsui: 0, mitsuiTotal: 0 }, est = 0;
-    var body = rows.map(function (r) {
-      var x = splitOf(r); Object.keys(T).forEach(function (k) { T[k] += x[k]; }); if (x.estimated) est++;
+    var RP = A.atelier.report(O, M, SH, y, m), T = RP.total, est = RP.estimated, rows = RP.rows.map(function (z) { return z.r; });
+    var body = RP.rows.map(function (z) {
+      var r = z.r, x = z.x;
       return "<tr><td style='text-align:left'>" + esc(r.value.no || "") + "<br><span class='muted small'>" + dt(r.value.at) + "　" + esc((r.value.customer || {}).name || "") + "</span></td><td>" + yen(x.sales) + "</td><td>" + yen(x.fee) + "</td><td>" + yen(x.cost) + (x.estimated ? "<br><span class='muted small'>見込み</span>" : "") + "</td><td>" + yen(x.design) + "</td><td><b>" + yen(x.base) + "</b></td><td>" + yen(x.pool) + "</td><td>" + yen(x.yuki) + "</td><td>" + yen(x.mitsui) + "</td><td><b>" + yen(x.mitsuiTotal) + "</b>" + (x.outsource ? "<br><span class='muted small'>外注 " + yen(x.outsource) + "</span>" : "") + "</td></tr>";
     }).join("");
     var s2 = window.GLPricing.settings(SH.settings);
@@ -286,6 +276,7 @@
       view();
     });
   }
+  var H = /^#acct(?:-(\d{4}))?/.exec(location.hash); if (H) { S.tab = "acct"; if (H[1]) S.ay = H[1]; }
   function route() {
     if (!A.loggedIn()) return A.loginView(app, "アトリエ", route);
     A.secure.then(function (on) { if (on && !A.token()) return A.codeLogin(app, "アトリエ", route); load(); });

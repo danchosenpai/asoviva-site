@@ -286,6 +286,11 @@ table.c32 tr.tot th,table.c32 tr.tot td{border-top:2px solid var(--ink)}
 @media (max-width:1000px){.kpi.k6{grid-template-columns:1fr 1fr 1fr}}
 @media (max-width:600px){.kpi.k6{grid-template-columns:1fr 1fr}}
 .kpi.k6 b{font-size:clamp(18px,2vw,24px)}
+.kpi.k7{grid-template-columns:1.3fr repeat(6,1fr)}
+@media (max-width:1100px){.kpi.k7{grid-template-columns:1fr 1fr 1fr 1fr}}
+@media (max-width:600px){.kpi.k7{grid-template-columns:1fr 1fr}}
+.kpi.k7 b{font-size:clamp(18px,2vw,24px)}
+.kpi.k7 .hidamt{font-size:13px;white-space:nowrap}
 .kpi.k6 .hidamt{font-size:13px;white-space:nowrap}
 
 /* 素材（AI・EPSビューア） */
