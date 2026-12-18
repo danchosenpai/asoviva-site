@@ -81,7 +81,10 @@ jobs:
           curl -sf -X POST "https://$PROJECT.supabase.co/functions/v1/order-api" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" -H "Content-Type: application/json" -d '{"action":"ping"}' | grep -q '"ok":true'
           # 新しい注文ページ・管理画面が公開されるまで待つ（古いページは直接保存するため）
           for i in $(seq 1 40); do
-            if curl -sf "https://asoviva.online/gl-order-r7m2/?t=$i" | grep -q 'order-api' && curl -sf "https://asoviva.online/ledger-q7v2k9/core.js?t=$i" | grep -q 'order-api'; then ok=1; break; fi
+            a=$(curl -sL -A "Mozilla/5.0" -o /tmp/a -w '%{http_code}' "https://asoviva.online/gl-order-r7m2/?t=$i" || true)
+            b=$(curl -sL -A "Mozilla/5.0" -o /tmp/b -w '%{http_code}' "https://asoviva.online/ledger-q7v2k9/core.js?t=$i" || true)
+            if grep -q 'order-api' /tmp/a && grep -q 'order-api' /tmp/b; then ok=1; break; fi
+            echo "ページ確認 $i 回目：注文ページ $a ／ 管理画面 $b"
             sleep 15
           done
           [ "${ok:-0}" = 1 ] || { echo "新しいページの公開を確認できないため、非公開化は保留します"; exit 0; }
