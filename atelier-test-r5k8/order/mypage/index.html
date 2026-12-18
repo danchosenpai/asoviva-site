@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="/atelier-test-r5k8/test.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>【テスト】マイページ｜GOODS LIST Atelier</title>
+<link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#252525;--sub:#7a7a7a;--line:#e3e3e3;--tint:#f4f4f2;--red:#e8452c;--ok:#1f7a4d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 "Noto Sans JP","Hiragino Sans",sans-serif}
+h1,h2,h3{margin:0;line-height:1.35}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:22px 0 18px;border-bottom:1.5px solid var(--ink)}
+.logo{text-decoration:none;font:900 22px/1 "Inter",sans-serif;letter-spacing:.16em}
+.logo .at{font-weight:400;color:var(--sub);letter-spacing:.2em}
+.hd nav{display:flex;gap:14px;font-size:13px;font-weight:700;white-space:nowrap}
+@media(max-width:480px){.logo{font-size:17px;letter-spacing:.12em}.hd nav{gap:12px;font-size:12px}}
+.hd nav a,.hd nav button{background:none;border:0;padding:0;text-decoration:none}
+.hd nav a:hover,.hd nav button:hover{opacity:.6}
+.ttl{padding:34px 0 20px}
+.ttl h1{font-size:26px;font-weight:900}
+.ttl p{margin:6px 0 0;color:var(--sub);font-size:13px}
+.btn{height:48px;padding:0 24px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:#fff;font-weight:700;font-size:15px}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sm{height:40px;padding:0 16px;font-size:13px}
+input[type=email],input[type=text],input:not([type]),select,textarea{width:100%;height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:4px;background:#fff}
+textarea{height:auto;min-height:96px;padding:10px 14px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none}
+label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+.f{margin:0 0 16px}
+.err{color:var(--red);font-size:13px;margin:8px 0 0}
+.note{color:var(--sub);font-size:12px;margin:10px 0 0}
+
+/* 入口 */
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding-bottom:60px}
+.door{border:1.5px solid var(--ink);border-radius:4px;padding:24px}
+.door h2{font-size:18px;font-weight:900;margin-bottom:4px}
+.door>p{color:var(--sub);font-size:13px;margin:0 0 18px}
+.door .btn{width:100%}
+.door.sub{border-color:var(--line)}
+@media(max-width:680px){.doors{grid-template-columns:1fr}}
+.code{font:800 28px/1 "Inter",sans-serif;letter-spacing:.5em;text-align:center;padding-left:.5em}
+
+/* 注文 */
+.order{border:1.5px solid var(--ink);border-radius:4px;margin:0 0 24px;overflow:hidden}
+.oh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:18px 20px 0}
+.oh b{font:800 15px/1 "Inter",sans-serif;letter-spacing:.04em}
+.oh span{color:var(--sub);font-size:12px}
+.oh .sum{font:800 18px/1 "Inter",sans-serif}
+.track{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);margin:22px 0 0;padding:0 20px;counter-reset:s}
+.track li{position:relative;text-align:center;font-size:11px;font-weight:700;color:var(--sub);padding-top:22px;line-height:1.4}
+.track li::before{content:"";position:absolute;top:4px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;border:2px solid var(--line);z-index:1}
+.track li::after{content:"";position:absolute;top:9px;left:-50%;width:100%;height:2px;background:var(--line)}
+.track li:first-child::after{display:none}
+.track li.on{color:var(--ink)}
+.track li.on::before{background:var(--ink);border-color:var(--ink)}
+.track li.on::after{background:var(--ink)}
+.track li.now::before{background:var(--red);border-color:var(--red);box-shadow:0 0 0 4px rgb(232 69 44/.18)}
+.now-t{margin:16px 20px 0;padding:14px 16px;background:var(--tint);border-radius:4px;font-size:14px}
+.now-t b{display:block;font-size:15px}
+.cancel{margin:16px 20px 0;padding:14px 16px;border:1.5px solid var(--line);border-radius:4px;color:var(--sub);font-size:14px}
+.blk{margin:18px 20px 0;padding-top:16px;border-top:1px solid var(--line)}
+.blk h3{font-size:14px;font-weight:900;margin:0 0 10px}
+.proofs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.proofs button{aspect-ratio:1;border:1px solid var(--line);border-radius:4px;background:var(--tint);padding:0;overflow:hidden;display:grid;place-items:center;font-size:11px;color:var(--sub)}
+.proofs img{width:100%;height:100%;object-fit:contain;background:#fff}
+.ask{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.ask .btn{flex:1 1 180px}
+.fix{margin-top:12px}
+.done{padding:12px 14px;border-radius:4px;font-size:14px;background:var(--tint)}
+.done.ok b{color:var(--ok)}
+.ship p{margin:0;font-size:14px}.ship a{font-weight:700}
+.items{width:100%;border-collapse:collapse;font-size:13px}
+.items td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.items td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+.items small{color:var(--sub)}
+.of{display:flex;gap:10px;flex-wrap:wrap;padding:18px 20px 20px}
+.empty{padding:40px 0 80px;text-align:center;color:var(--sub)}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto;margin:0 0 10px}
+.chat div{max-width:85%;padding:9px 12px;border-radius:10px;font-size:14px;white-space:pre-wrap;line-height:1.7}
+.chat .a{align-self:flex-start;background:var(--tint)}
+.chat .c{align-self:flex-end;background:var(--ink);color:#fff}
+.chat small{display:block;font-size:10px;opacity:.6;margin-top:2px}
+.send{display:flex;gap:8px;align-items:flex-end}.send textarea{min-height:48px;height:48px}.send .btn{flex-shrink:0}
+.quote{margin:16px 20px 0;padding:16px;border:1.5px solid var(--ink);border-radius:4px;font-size:14px}
+.quote b.big{display:block;font:800 22px/1.3 "Inter",sans-serif;margin:6px 0 12px}
+.box{border:1.5px solid var(--line);border-radius:4px;padding:20px;margin:0 0 60px}
+.box h2{font-size:16px;font-weight:900;margin-bottom:14px}
+[hidden]{display:none!important}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:560px){.g2{grid-template-columns:1fr}}
+.banner{border:1.5px solid var(--ink);border-radius:4px;padding:14px 16px;margin:0 0 24px;font-size:13px}
+.banner a{font-weight:700}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:92vh}
+dialog::backdrop{background:rgb(0 0 0/.8)}
+dialog img{display:block;max-width:96vw;max-height:86vh;object-fit:contain;background:#fff}
+dialog button{display:block;margin:10px auto 0;background:#fff;border:0;border-radius:4px;height:40px;padding:0 20px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:4px;font-size:14px;z-index:50;max-width:90vw}
+.boot{padding:80px 0;text-align:center;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.refc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.refc b{font:700 20px/1 "Inter",sans-serif;letter-spacing:.08em;padding:10px 14px;border:1.5px dashed var(--line);border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hd">
+    <a class="logo" href="../">GOODS LIST <span class="at">Atelier</span></a>
+    <nav id="nav"><a href="../">注文する</a></nav>
+  </header>
+  <main id="app"><p class="boot">読み込み中…</p></main>
+</div>
+<dialog id="zoom"><img id="zimg" alt="デザイン案"><button type="button" id="zclose">閉じる</button></dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script src="/atelier-test-r5k8/config.js"></script>
+<script>
+{
+const C=window.LEDGER_CONFIG,FN=C.supabaseUrl+"/functions/v1/order-api",HD={"Content-Type":"application/json",apikey:C.anonKey,Authorization:"Bearer "+C.anonKey};
+const KUMI=["花組","月組","雪組","星組","宙組","専科"];
+const STAGES=["注文受付","入金確認","デザイン確認中","製作中","発送済み"];
+const NOW_T=["ご注文を受け付けました。内容を確認して、お見積もりとデザインのご相談をご連絡します。","お支払いを確認しました。デザインの準備を進めています。","デザイン案をご確認ください。","デザインが確定し、製作しています。","発送しました。到着までもうしばらくお待ちください。"];
+const TRACK={"ヤマト運輸":n=>"https://jizen.kuronekoyamato.co.jp/jizen/servlet/crjz.b.NQ0010?id="+n,"日本郵便":n=>"https://trackings.post.japanpost.jp/services/srv/search/direct?reqCodeNo1="+n+"&locale=ja","佐川急便":n=>"https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo="+n};
+const $=i=>document.getElementById(i),app=$("app");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen=n=>"¥"+Math.round(n||0).toLocaleString("ja-JP");
+const grand=o=>o.total-(o.discount||0)+o.ship+o.tax; // お支払い合計（税込）
+const day=s=>{const d=new Date(s);return isNaN(d)?"":`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`};
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
+const info=t=>{try{const p=JSON.parse(atob((t||"").split(".")[0].replace(/-/g,"+").replace(/_/g,"/")));return p.exp>Date.now()?p:null}catch{return null}};
+// 会員は gl_token、受付番号で入った人は gl_gtoken（ブラウザを閉じると消える）
+const tok=()=>{const t=get("gl_token");if(info(t))return t;try{const g=sessionStorage.getItem("gl_gtoken");if(info(g))return g}catch{}return ""};
+let tt;const toast=m=>{const e=$("toast");e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)};
+const api=(action,body)=>fetch(FN,{method:"POST",headers:HD,body:JSON.stringify(Object.assign({action,token:tok(),gate:get("gl_gate")||""},body||{}))}).then(async r=>{
+  const j=await r.json().catch(()=>({}));
+  if(r.status===404&&!j.error)throw new Error("ただいま準備中です。しばらくしてからお試しください");
+  if(r.status===401){logout(true);throw new Error("もう一度ログインしてください")}
+  if(!r.ok)throw new Error(j.error||"うまくいきませんでした（"+r.status+"）");return j});
+function logout(quiet){set("gl_token","");try{sessionStorage.removeItem("gl_gtoken")}catch{}if(!quiet)start()}
+function busy(b,on,t){b.disabled=on;if(t)b.textContent=t}
+
+/* ---------- 入場パスワード（注文ページと共通。一度入れば30日間そのまま） ---------- */
+async function gate(){
+  if(tok())return true; // ログイン済みの会員はそのまま
+  const g=info(get("gl_gate"));if(g&&g.k==="gate")return true;
+  let ping;try{ping=await api("ping")}catch{ping=null}
+  if(!ping||!ping.gate){app.innerHTML=`<div class="ttl"><h1>マイページ</h1><p>ただいま準備中です。公開までしばらくお待ちください。</p></div>`;return false}
+  app.innerHTML=`<div class="ttl"><h1>マイページ</h1><p>招待された方専用のページです。お知らせしたパスワードを入れてください。</p></div>
+  <section class="door" style="max-width:420px;margin:0 auto"><form id="gf"><div class="f"><label for="gpw">パスワード</label><input type="password" id="gpw" autocomplete="current-password" required></div><button class="btn" type="submit">入る</button><p class="err" id="ge" hidden></p></form></section>`;
+  $("gpw").focus();
+  return new Promise(res=>{$("gf").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");busy(b,true);
+    api("gate",{password:$("gpw").value}).then(j=>{set("gl_gate",j.gate);res(true)}).catch(x=>{$("ge").textContent=x.message;$("ge").hidden=false;busy(b,false)})}});
+}
+
+/* ---------- 入口：ログイン・会員登録／受付番号で確認 ---------- */
+function start(){
+  nav(false);
+  const sign=location.hash==="#signup";
+  app.innerHTML=`<div class="ttl"><h1>${sign?"会員登録":"マイページ"}</h1><p>ご注文の状況・デザイン案の確認・発送状況がわかります</p></div>
+  <div class="doors">
+    <section class="door"><h2>${sign?"会員登録":"ログイン・会員登録"}</h2><p>メールアドレスに届く6桁のコードで入ります。パスワードは不要です。初めての方はそのまま登録になります。</p>
+      <form id="fm"><div class="f"><label for="em">メールアドレス</label><input type="email" id="em" autocomplete="email" inputmode="email" required></div><button class="btn" type="submit">コードを送る</button><p class="err" id="e1" hidden></p></form>
+      <form id="fc" hidden><p style="font-size:13px;margin:0 0 12px"><b id="sentTo"></b> にコードを送りました。メールに書かれた6桁の数字を入力してください。</p><div class="f"><label for="cd">コード</label><input id="cd" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div><button class="btn" type="submit">ログイン</button><p class="err" id="e2" hidden></p><p class="note"><a href="#" id="again">メールアドレスを変えて送り直す</a>　届かない場合は迷惑メールのフォルダもご確認ください</p></form>
+    </section>
+    <section class="door sub"><h2>受付番号で確認</h2><p>会員登録せずに、1回分のご注文だけを確認できます。</p>
+      <form id="fg"><div class="f"><label for="no">受付番号</label><input id="no" placeholder="GL-000000-XXXX" autocapitalize="characters" required></div><div class="f"><label for="gm">ご注文時のメールアドレス</label><input type="email" id="gm" autocomplete="email" inputmode="email" required></div><button class="btn ghost" type="submit">確認する</button><p class="err" id="e3" hidden></p></form>
+    </section>
+  </div>`;
+  let em="";
+  const err=(id,m)=>{$(id).textContent=m;$(id).hidden=!m};
+  $("fm").onsubmit=e=>{e.preventDefault();em=$("em").value.trim();const b=e.target.querySelector("button");busy(b,true);err("e1","");
+    api("otp_send",{email:em}).then(()=>{$("fm").hidden=true;$("fc").hidden=false;$("sentTo").textContent=em;$("cd").focus()}).catch(x=>err("e1",x.message)).finally(()=>busy(b,false))};
+  $("fc").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");busy(b,true);err("e2","");
+    api("otp_verify",{email:em,code:$("cd").value}).then(j=>{set("gl_token",j.token);history.replaceState(null,"",location.pathname);j.profile?home():profile(true)}).catch(x=>err("e2",x.message)).finally(()=>busy(b,false))};
+  $("again").onclick=e=>{e.preventDefault();$("fc").hidden=true;$("fm").hidden=false;$("em").focus()};
+  $("fg").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");busy(b,true);err("e3","");
+    api("guest",{no:$("no").value,email:$("gm").value}).then(j=>{try{sessionStorage.setItem("gl_gtoken",j.token)}catch{}home()}).catch(x=>err("e3",x.message)).finally(()=>busy(b,false))};
+}
+function nav(on){
+  const p=info(tok());
+  $("nav").innerHTML=`<a href="../">注文する</a>`+(on&&p?(p.k==="s"?`<button type="button" id="prof">会員情報</button>`:"")+`<button type="button" id="out">ログアウト</button>`:"");
+  if($("out"))$("out").onclick=()=>logout();
+  if($("prof"))$("prof").onclick=()=>profile(false);
+}
+
+/* ---------- 会員情報（初回は登録） ---------- */
+function profile(first){
+  nav(true);app.innerHTML=`<p class="boot">読み込み中…</p>`;
+  api("profile").then(j=>{
+    const f=j.profile||{};
+    app.innerHTML=`<div class="ttl"><h1>${first?"会員登録":"会員情報"}</h1><p>${esc(j.email)}${first?"　次のご注文でお名前などが自動で入ります":""}</p></div>
+    <form class="box" id="fp"><div class="g2">
+      <div class="f"><label for="pn">お名前（芸名）</label><input id="pn" value="${esc(f.name||"")}" required></div>
+      <div class="f"><label for="pk">所属</label><select id="pk"><option value="">選択</option><optgroup label="宝塚歌劇団">${KUMI.map(x=>`<option${x===f.kumi?" selected":""}>${x}</option>`).join("")}</optgroup><option value="__other"${f.kumi&&!KUMI.includes(f.kumi)?" selected":""}>その他（入力する）</option></select><input id="pko" ${f.kumi&&!KUMI.includes(f.kumi)?"":"hidden "}value="${esc(f.kumi&&!KUMI.includes(f.kumi)&&f.kumi!=="その他"?f.kumi:"")}" placeholder="劇団・グループ名など" style="margin-top:6px"></div></div>
+      <h2 style="margin-top:24px">お届け先</h2><p class="note" style="margin:-8px 0 12px">5件まで保存できます。注文のときに選ぶだけになります。</p>
+      <div id="addrs"></div>
+      <div id="addNew" hidden><div class="g2"><div class="f"><label for="an">宛名</label><input id="an" autocomplete="shipping name"></div><div class="f"><label for="at">電話番号</label><input id="at" type="tel" inputmode="tel" autocomplete="shipping tel"></div></div>
+        <div class="f"><label for="az">郵便番号</label><input id="az" inputmode="numeric" autocomplete="shipping postal-code" placeholder="1234567" style="max-width:200px"></div>
+        <div class="f"><label for="aa">住所</label><input id="aa" autocomplete="shipping street-address" placeholder="都道府県から建物名・部屋番号まで"></div></div>
+      <p style="margin:0 0 20px"><button class="btn ghost sm" type="button" id="addBtn">＋ お届け先を追加</button></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">${first?"登録する":"保存する"}</button>${first?`<button class="btn ghost" type="button" id="skip">あとで</button>`:`<button class="btn ghost" type="button" id="back">戻る</button>`}</div><p class="err" id="pe" hidden></p></form>`;
+    $("pk").onchange=()=>{$("pko").hidden=$("pk").value!=="__other"};
+    let A=(f.addresses||[]).slice();
+    const draw=()=>{$("addrs").innerHTML=A.length?A.map((a,i)=>`<div class="done" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin:0 0 8px"><span>${esc(a.name)} 様<br><small>〒${esc(a.zip)} ${esc(a.addr)}　TEL ${esc(a.tel)}</small></span><button type="button" class="btn ghost sm" data-rm="${i}" style="height:32px;padding:0 10px;white-space:nowrap;flex-shrink:0">削除</button></div>`).join(""):`<p class="note" style="margin:0 0 12px">まだありません</p>`;$("addBtn").hidden=A.length>=5||!$("addNew").hidden};
+    draw();
+    $("addrs").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){A.splice(+b.dataset.rm,1);draw()}};
+    $("addBtn").onclick=()=>{$("addNew").hidden=false;$("addBtn").hidden=true;$("an").focus()};
+    $("fp").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button[type=submit]");
+      if(!$("addNew").hidden&&($("an").value||$("aa").value)){A.push({name:$("an").value.trim(),tel:$("at").value.replace(/\D/g,""),zip:$("az").value.replace(/\D/g,""),addr:$("aa").value.trim()})}
+      busy(b,true);
+      api("profile_save",{profile:{name:$("pn").value,kumi:$("pk").value==="__other"?$("pko").value.trim():$("pk").value,addresses:A}}).then(()=>{toast(first?"登録しました":"保存しました");home()}).catch(x=>{if(!$("addNew").hidden)A.pop();$("pe").textContent=x.message;$("pe").hidden=false}).finally(()=>busy(b,false))};
+    ($("skip")||$("back")).onclick=home;
+  }).catch(x=>{toast(x.message);start()});
+}
+
+/* ---------- ご注文の状況 ---------- */
+let ORD=[];
+function home(){
+  if(!tok())return start();
+  nav(true);app.innerHTML=`<p class="boot">読み込み中…</p>`;
+  api("my_orders").then(j=>{
+    ORD=j.orders||[];
+    let h=`<div class="ttl"><h1>ご注文の状況</h1><p>${esc(j.email)}</p></div>`;
+    if(j.guest)h+=`<p class="banner">受付番号で確認しています。<a href="#signup" id="toSign">会員登録</a>すると、すべてのご注文をまとめて確認でき、次のご注文も入力が簡単になります。</p>`;
+    if(!j.guest)h+=`<section class="cpns" id="cpns"></section>`;
+    h+=ORD.length?ORD.map(card).join(""):`<p class="empty">まだご注文はありません。<br><a href="../" style="font-weight:700">注文ページへ</a></p>`;
+    app.innerHTML=h;
+    if($("cpns"))coupons();
+    if($("toSign"))$("toSign").onclick=e=>{e.preventDefault();logout(true);location.hash="signup";start()};
+  }).catch(x=>{toast(x.message);if(!tok())start();else app.innerHTML=`<p class="empty">${esc(x.message)}<br><button class="btn ghost sm" onclick="location.reload()" style="margin-top:14px">読み込み直す</button></p>`});
+}
+/* ---------- クーポン・紹介コード ---------- */
+function coupons(){
+  api("my_coupons").then(j=>{
+    const url=location.origin+"/gl-order-r7m2/?ref="+encodeURIComponent(j.refCode||"");
+    $("cpns").innerHTML=`<div class="blk"><h3>お友だち紹介</h3>
+      <p style="font-size:14px;margin:0 0 10px">あなたの紹介コードで初めて注文した方は<b>${j.refPct}%オフ</b>。その方のお支払いが済むと、あなたにも<b>${j.refPct}%オフのクーポン</b>をお送りします（値引きは最大${yen(j.cap)}）。</p>
+      <div class="refc"><b>${esc(j.refCode||"")}</b><button type="button" class="btn ghost sm" id="refCopy">紹介用のリンクをコピー</button></div>
+      <p class="note">注文ページは招待制です。入場パスワードは、紹介する方に直接お伝えください。</p>
+      ${j.coupons.length?`<h3 style="margin-top:18px">使えるクーポン</h3><table class="items">${j.coupons.map(c=>`<tr><td><b>${esc(c.code)}</b><br><small>${esc(c.note||"")}${c.expires?`　${day(c.expires)}まで`:""}</small></td><td>${c.pct}%オフ</td></tr>`).join("")}</table><p class="note">注文ページの「クーポン・紹介コード」に入れると使えます。1回の注文で1つまでです。</p>`:""}</div>`;
+    $("refCopy").onclick=()=>navigator.clipboard.writeText(url).then(()=>toast("紹介用のリンクをコピーしました"),()=>toast(url));
+  }).catch(()=>{$("cpns").remove()});
+}
+function card(o,i){
+  const st=o.stage,canceled=o.canceled;
+  const cs=o.consult&&o.consult.state,asking=cs&&cs!=="accepted";
+  let h=`<article class="order" data-i="${i}"><div class="oh"><div><b>${esc(o.no)}</b><br><span>${day(o.at)} ${cs?"ご相談":"ご注文"}</span></div><div class="sum">${cs==="asking"||cs==="declined"?"お見積もり中":yen(grand(o))+"<span>（税込）</span>"}</div></div>`;
+  if(canceled)h+=`<p class="cancel">このご注文はキャンセルになりました。</p>`;
+  else if(cs==="asking")h+=`<div class="now-t"><b>オーダー相談中</b>内容を確認しています。製作できるかどうかと金額を、下のメッセージでお知らせします。ご不明な点もメッセージでどうぞ。</div>`;
+  else if(cs==="declined")h+=`<p class="cancel">今回のご相談は、お見積もりをお出しできませんでした。詳しくは下のメッセージをご覧ください。</p>`;
+  else if(cs==="quoted")h+=`<div class="quote">お見積もりが届きました<b class="big">${yen(grand(o))}<small style="font-size:12px;font-weight:500">（税込・送料込み）</small></b>内容は下の「ご注文内容」とメッセージをご確認ください。この内容でよろしければ、注文を確定してください。<div class="ask"><button class="btn" data-acc="${i}">この内容で注文する</button></div></div>`;
+  else{
+    h+=`<ol class="track" aria-label="進み具合">${STAGES.map((s,n)=>`<li class="${n<=st?"on":""}${n===st?" now":""}"${n===st?' aria-current="step"':""}>${s}</li>`).join("")}</ol>`;
+    let t=NOW_T[st];if(st===2&&o.approval)t=o.approval.ok?"デザインのご確認ありがとうございます。製作の準備に入ります。":"修正のご依頼を受け取りました。修正したデザイン案をお送りします。";
+    if(o.done)t="お届けが完了しました。ありがとうございました。";
+    h+=`<div class="now-t"><b>${o.done?"完了":STAGES[st]}</b>${t}${st>=3&&!o.done&&st<4?`<br><small style="color:var(--sub)">中国の提携工場で製造するアイテムは、税関・輸入の手続きによりお届けが遅れる場合があります。</small>`:""}</div>`;
+  }
+  // お支払い
+  if(!canceled&&!asking&&o.pay.state==="due")h+=`<div class="blk"><h3>お支払い</h3><p style="font-size:14px;margin:0 0 10px">お支払いがまだ完了していません。</p><button class="btn sm" data-pay="${esc(o.id)}">お支払いへ進む</button></div>`;
+  if(o.pay.state==="waiting")h+=`<div class="blk"><h3>お支払い</h3><p style="font-size:14px;margin:0">コンビニ・銀行振込でのお支払いをお待ちしています。</p></div>`;
+  if(o.pay.state==="failed")h+=`<div class="blk"><h3>お支払い</h3><p style="font-size:14px;margin:0 0 10px">お支払いが完了しませんでした。</p><button class="btn sm" data-pay="${esc(o.id)}">もう一度支払う</button></div>`;
+  // デザイン案
+  if(o.proof){
+    h+=`<div class="blk"><h3>デザイン案（第${o.proof.v}版）</h3>${o.proof.note?`<p style="font-size:14px;margin:0 0 10px">${esc(o.proof.note).replace(/\n/g,"<br>")}</p>`:""}<div class="proofs">${o.proof.files.map(f=>`<button type="button" data-pf="${esc(f.key)}" aria-label="${esc(f.name)}を大きく見る">読み込み中…</button>`).join("")}</div>`;
+    if(o.approval)h+=`<div class="done${o.approval.ok?" ok":""}" style="margin-top:12px"><b>${o.approval.ok?"この内容で進めるとお返事済み":"修正をお願い済み"}</b>（${day(o.approval.at)}）${o.approval.comment?`<br>${esc(o.approval.comment).replace(/\n/g,"<br>")}`:""}</div>`;
+    else if(!canceled&&st<=2)h+=`<div class="ask"><button class="btn" data-ok="${i}">この内容で進める</button><button class="btn ghost" data-ng="${i}">修正をお願いする</button></div><div class="fix" id="fix${i}" hidden><label for="fx${i}">修正してほしいところ</label><textarea id="fx${i}" placeholder="例：文字をもう少し大きく、背景を淡いピンクに"></textarea><button class="btn sm" data-send="${i}" style="margin-top:10px">修正をお願いする</button></div>`;
+    h+=`<p class="note">デザイン案は、お届けから半年後に縮小版になり、1年後に削除されます。</p></div>`;
+  }
+  // 配送
+  if(o.track&&o.track.no){const u=TRACK[o.track.carrier];h+=`<div class="blk ship"><h3>配送</h3><p>${esc(o.track.carrier||"")}　お問い合わせ番号 <b>${esc(o.track.no)}</b>${u?`<br><a href="${esc(u(encodeURIComponent(o.track.no)))}" target="_blank" rel="noopener noreferrer">配送状況を見る</a>`:""}</p></div>`}
+  if(o.dest)h+=`<div class="blk ship"><h3>お届け先</h3><p>〒${esc(o.dest.zip.slice(0,3))}-${esc(o.dest.zip.slice(3))} ${esc(o.dest.addr)}<br>${esc(o.dest.name)} 様</p></div>`;
+  // 内容
+  h+=`<div class="blk"><h3>ご注文内容</h3><table class="items">${o.items.map(it=>{const q=it.consult&&!(it.unit>0);return `<tr><td>${esc(it.name)}${it.variant?`（${esc(it.variant)}）`:""}<br><small>${it.qty}個${q?"（ご希望）":" × "+yen(it.unit)}　${it.consult&&q?"お見積もり中":"納期目安 "+esc(it.lead||"")}${it.nfiles?`　添付${it.nfiles}点`:""}</small>${it.note?`<br><small>${esc(it.note).replace(/\n/g,"<br>")}</small>`:""}</td><td>${q?"—":yen(it.unit*it.qty)}</td></tr>`}).join("")}${cs==="asking"||cs==="declined"?"":`${o.discount?`<tr><td>${esc(o.coupon?o.coupon.label:"値引き")}</td><td>−${yen(o.discount)}</td></tr>`:""}${o.ship?`<tr><td>送料</td><td>${yen(o.ship)}</td></tr>`:""}<tr><td>消費税</td><td>${yen(o.tax)}</td></tr>`}</table></div>`;
+  h+=`<div class="blk"><h3>メッセージ</h3><div class="chat" data-chat="${esc(o.id)}"><p class="note" style="margin:0">読み込み中…</p></div><div class="send"><textarea id="mt${i}" placeholder="${cs==="asking"?"作りたいものの詳細や、ご質問など":"ご質問・ご要望など"}"></textarea><button class="btn sm" data-msg="${i}">送る</button></div></div>`;
+  h+=`<div class="of"><button class="btn ghost sm" data-re="${i}">同じ内容でもう一度注文</button></div></article>`;
+  return h;
+}
+const chatHtml=m=>m.length?m.map(x=>`<div class="${x.f==="a"?"a":"c"}">${esc(x.t)}<small>${x.f==="a"?"GOODS LIST Atelier":"あなた"}　${day(x.at)} ${new Date(x.at).toTimeString().slice(0,5)}</small></div>`).join(""):`<p class="note" style="margin:0">まだメッセージはありません</p>`;
+function drawChat(el,m){el.innerHTML=chatHtml(m);el.scrollTop=el.scrollHeight}
+// デザイン案の画像は表示されたときに読み込む
+const seen=new Set();
+new MutationObserver(()=>{document.querySelectorAll("[data-chat]").forEach(el=>{if(seen.has(el))return;seen.add(el);api("msgs",{order:el.dataset.chat}).then(j=>drawChat(el,j.m||[])).catch(()=>{el.innerHTML=`<p class="note" style="margin:0">読み込めませんでした</p>`})});
+  document.querySelectorAll("[data-pf]").forEach(b=>{const k=b.dataset.pf;if(seen.has(b))return;seen.add(b);
+  api("proof_file",{key:k}).then(f=>{const u=f.url||f.data;b.innerHTML=`<img src="${esc(u)}" alt="${esc(f.name)}">`;b.dataset.url=u;if(f.archived)b.title="縮小版です（原本は保管しています）"}).catch(()=>{b.textContent="保管済み"})})}).observe(app,{childList:true,subtree:true});
+
+app.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.pf&&b.dataset.url){$("zimg").src=b.dataset.url;$("zoom").showModal()}
+  if(b.dataset.pay){busy(b,true,"移動しています…");fetch(C.supabaseUrl+"/functions/v1/create-checkout",{method:"POST",headers:HD,body:JSON.stringify({order:b.dataset.pay})}).then(r=>r.json().then(j=>{if(!r.ok||!j.url)throw new Error(j.error||"お支払いページを開けませんでした");location.href=j.url})).catch(x=>{toast(x.message);busy(b,false,"お支払いへ進む")})}
+  if(b.dataset.ok){const o=ORD[+b.dataset.ok];if(!confirm("このデザインで製作を進めます。よろしいですか？"))return;busy(b,true);answer(o,true,"")}
+  if(b.dataset.ng){const f=$("fix"+b.dataset.ng);f.hidden=false;$("fx"+b.dataset.ng).focus()}
+  if(b.dataset.send){const i=+b.dataset.send,v=$("fx"+i).value.trim();if(!v)return toast("修正してほしいところを書いてください");busy(b,true);answer(ORD[i],false,v)}
+  if(b.dataset.msg){const i=+b.dataset.msg,o=ORD[i],ta=$("mt"+i),t=ta.value.trim();if(!t)return toast("メッセージを入力してください");busy(b,true);
+    api("msg_send",{order:o.id,text:t}).then(j=>{ta.value="";drawChat(document.querySelector(`[data-chat="${CSS.escape(o.id)}"]`),j.m||[]);toast("送りました")}).catch(x=>toast(x.message)).finally(()=>busy(b,false))}
+  if(b.dataset.acc){const o=ORD[+b.dataset.acc];if(!confirm(`${yen(grand(o))}（税込）で注文を確定します。よろしいですか？`))return;busy(b,true);
+    api("accept",{order:o.id}).then(()=>{toast("ご注文を確定しました");home()}).catch(x=>{toast(x.message);busy(b,false)})}
+  if(b.dataset.re){const o=ORD[+b.dataset.re];set("gl_reorder",JSON.stringify({items:o.items.map(x=>({id:x.id,variant:x.variant,qty:x.qty,note:x.note}))}));location.href="../"}
+});
+function answer(o,ok,comment){api("approve",{order:o.id,v:o.proof.v,ok,comment}).then(()=>{toast(ok?"お返事を送りました。製作の準備に入ります":"修正のお願いを送りました");home()}).catch(x=>{toast(x.message);home()})}
+$("zclose").onclick=()=>$("zoom").close();$("zoom").onclick=e=>{if(e.target===$("zoom"))$("zoom").close()};
+addEventListener("hashchange",()=>{if(location.hash==="#signup"&&!info(get("gl_token")))start()});
+
+nav(false);gate().then(ok=>{if(ok)tok()&&location.hash!=="#signup"?home():start()});
+}
+</script>
+</body>
+</html>

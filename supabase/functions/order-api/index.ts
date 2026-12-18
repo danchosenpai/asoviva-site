@@ -250,7 +250,7 @@ async function submit(b: any, ip: string) {
       return { key: `asv_ofile_${sfx}_${n}`, name, type, path: `${sfx}/f${n}_${safeName(name)}` };
     });
     if (nf > 40) fail(400, "添付が多すぎます（40点まで）");
-    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: it.consult ? "ご相談" : P.leadText(it, st), qty, unit, note: str(li.note, 2000), files, ...(it.consult ? { consult: true } : {}) };
+    return { id: it.id, name: it.name, variant: vi >= 0 ? it.v[vi][0] : "", lead: it.consult ? "ご相談" : P.leadText(it, st), qty, unit, listCost: P.listCost(it, vi), note: str(li.note, 2000), files, ...(it.consult ? { consult: true } : {}) };
   });
   const consult = items.some((i: any) => i.consult);
   // クーポン・紹介コード（オーダー相談は、お見積もりのときに値引きする）

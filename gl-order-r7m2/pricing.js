@@ -3,16 +3,20 @@
    サーバー側へは、反映のときに supabase/functions/_shared/ へ写して使う（.github/workflows/supabase-functions.yml） */
 (function (root) {
   "use strict";
-  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180 };
+  var DEF = { brand: "GOODS LIST Atelier", margin: 800, min: 50, step: 10, shipping: 1200, feeRate: 3.6, leadDays: 30, designDays: 7, volStep: 50, volDisc: 10, consultFrom: 300, taxRate: 10, couponCap: 5000, refPct: 5, refDays: 180,
+    // 経理：デザイン費（1個あたり）、分配の割合（%）、実際の原価が未入力のときの見込み（サイトの原価×costRatio%）
+    designFee: 800, sharePool: 30, shareYuki: 35, shareMitsui: 35, costRatio: 50 };
 
   // 設定の初期値を補う
   function settings(st) { var s = {}, k; for (k in DEF) s[k] = DEF[k]; for (k in st || {}) if (st[k] != null && st[k] !== "") s[k] = st[k]; return s; }
 
+  // サイトの「原価」欄（仕様の増減込み）。実際の工場の原価とは別
+  function listCost(item, vi) { var v = item.v && vi >= 0 ? item.v[vi] : null; return (+item.cost || 0) + (v ? +v[1] || 0 : 0); }
   // 1個あたりの卸値（まとめ割の前）：（原価＋仕様の増減＋上乗せ）を決済手数料込みにして10円単位で切り上げ、仕様の「価格の増減」を足す
   function basePrice(item, vi, st) {
     if (item.consult) return 0;
     var v = item.v && vi >= 0 ? item.v[vi] : null;
-    var b = (+item.cost || 0) + (v ? +v[1] || 0 : 0) + (+st.margin || 0);
+    var b = listCost(item, vi) + (+st.margin || 0);
     var fee = Math.min(20, Math.max(0, +st.feeRate || 0));
     return (fee > 0 ? Math.ceil(b / (1 - fee / 100) / 10) * 10 : b) + (v ? Math.round(+v[2] || 0) : 0);
   }
@@ -44,10 +48,30 @@
     return { subtotal: subtotal, discount: discount, ship: ship, tax: tax, total: base + tax };
   }
 
+  /* 経理：1件の注文の分け方
+     分配額 ＝ 売上（税別・値引き後）− 原価 − デザイン費（1個あたり designFee × 個数）
+     分配額を 会社プール sharePool% ／ 優希 shareYuki% ／ 三井 shareMitsui% に分ける（端数は三井）
+     デザイン費は三井。外部デザイナーに振った分（1個あたり rate）だけ差し引く。送料・消費税は分配に含めない
+     order: 注文データ（items[].unit/qty/listCost, discount）
+     acct:  管理画面で入れる { cost: {行番号: 実際の原価(1個)}, designer: 名前, rate: 外注費(1個) } */
+  function split(order, acct, st) {
+    acct = acct || {}; var cost = 0, qty = 0, sales = 0, estimated = false;
+    (order.items || []).forEach(function (it, i) {
+      var q = +it.qty || 0, real = acct.cost && acct.cost[i] != null && acct.cost[i] !== "" ? +acct.cost[i] : null;
+      if (real == null) { estimated = true; real = Math.round(((+it.listCost || 0) * (+st.costRatio || 0)) / 100); }
+      qty += q; sales += (+it.unit || 0) * q; cost += real * q;
+    });
+    sales -= +order.discount || 0;
+    var design = (+st.designFee || 0) * qty, outsource = acct.designer ? Math.min(design, (+acct.rate || 0) * qty) : 0;
+    var base = sales - cost - design, pool = Math.round((base * (+st.sharePool || 0)) / 100), yuki = Math.round((base * (+st.shareYuki || 0)) / 100);
+    var mitsui = base - pool - yuki;
+    return { qty: qty, sales: sales, cost: cost, design: design, outsource: outsource, base: base, pool: pool, yuki: yuki, mitsui: mitsui, mitsuiTotal: mitsui + design - outsource, estimated: estimated };
+  }
+
   function leadText(item, st) {
     var d = +(item.days || st.leadDays || 30);
     return d >= 28 && d <= 31 ? "約1ヶ月" : d % 30 === 0 ? "約" + d / 30 + "ヶ月" : d % 7 === 0 ? "約" + d / 7 + "週間" : "約" + d + "日";
   }
 
-  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText };
+  root.GLPricing = { DEF: DEF, settings: settings, basePrice: basePrice, volumeDiscount: volumeDiscount, unitPrice: unitPrice, qtyError: qtyError, couponDiscount: couponDiscount, totals: totals, leadText: leadText, listCost: listCost, split: split };
 })(typeof window !== "undefined" ? window : globalThis);
