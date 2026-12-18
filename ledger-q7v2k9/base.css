@@ -1,6 +1,6 @@
 :root{--bg:#f4f3f0;--ink:#0a0a0a;--sub:#6b6a66;--line:#dcdad4;--card:#fff;--neg:#c4351f;--inc:#0a0a0a;--soft:#ebe9e4}
 *{box-sizing:border-box;margin:0;padding:0}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;overflow-x:hidden;touch-action:manipulation}
 body{background:var(--bg);color:var(--ink);font:500 14px/1.6 "Noto Sans JP",system-ui,sans-serif;font-feature-settings:"palt","tnum";min-height:100vh}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}

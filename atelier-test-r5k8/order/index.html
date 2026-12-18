@@ -14,6 +14,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111111);--card:light-dark(#ffffff,#1a1a1a);--ink:light-dark(#252525,#f2f2f2);--sub:light-dark(#7a7a7a,#a0a0a0);--line:light-dark(#e3e3e3,#2e2e2e);--tint:light-dark(#f4f4f2,#1f1f1f);--red:#e8452c;--ac:var(--ink);--on:light-dark(#ffffff,#111111);--grad:linear-gradient(90deg,#e8452c,#f08a32 45%,#8f9a86 70%,#3f8fe0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{overflow-x:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%}
+input,select,textarea{font-size:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 "Noto Sans JP","Hiragino Sans",sans-serif;overflow-x:clip}
 h1,h2,h3{margin:0;line-height:1.3}
 .wrap{max-width:1000px;margin:0 auto;padding:0 20px}
@@ -140,8 +142,8 @@ footer p{margin:4px 0}
 <style>
 .scrim{position:fixed;inset:0;background:rgb(10 4 12/.5);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
 .scrim.on{opacity:1;pointer-events:auto}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);z-index:41;transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column}
-.drawer.on{transform:none}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);z-index:41;transform:translateX(100%);visibility:hidden;transition:transform .3s ease,visibility 0s .3s;display:flex;flex-direction:column}
+.drawer.on{transform:none;visibility:visible;transition:transform .3s ease}
 .dh{display:flex;justify-content:space-between;align-items:center;padding:0 20px;height:64px;border-bottom:1px solid var(--line);flex:none}
 .dh h2{font-size:22px;letter-spacing:.2em}
 .x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:20px;line-height:1}
