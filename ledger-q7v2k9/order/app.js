@@ -227,7 +227,7 @@
       (r.value.items || []).map(function (i, n) { return "<label class='small' style='display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px'><span>" + esc(window.GLPricing.lineName(i)) + "　" + i.qty + "個</span><input name='c" + n + "' type='number' min='0' value='" + esc(a.cost && a.cost[n] != null ? a.cost[n] : "") + "' placeholder='原価' style='" + I2 + "'></label>"; }).join("") +
       "<label class='small' style='display:flex;gap:6px;align-items:center;margin:8px 0'><input type='checkbox' name='noFee'" + (a.noFee ? " checked" : "") + "> Stripe以外（銀行振込など）で支払われた（決済手数料を引かない）</label>" +
       "<div class='small' style='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0'>外部デザイナー<input name='designer' value='" + esc(a.designer || "") + "' placeholder='名前（いなければ空）' style='" + I2 + ";width:170px;text-align:left'>1個あたり<input name='rate' type='number' min='0' value='" + esc(a.rate || "") + "' placeholder='300' style='" + I2 + "'>円</div>" +
-      "<table class='small' style='width:100%;margin:6px 0 10px'>" + [["売上（税別・値引き後）", x.sales], ["決済手数料（Stripe " + s2.feeRate + "%）", -x.fee], ["原価" + (x.estimated ? "（見込み）" : ""), -x.cost], ["デザイン費（" + s2.designFee + "円×" + x.qty + "個）", -x.design], ["分配額", x.base, 1], ["会社プール " + s2.sharePool + "%", x.pool], ["優希 " + s2.shareYuki + "%", x.yuki], ["三井 " + s2.shareMitsui + "%", x.mitsui], ["三井の受け取り（＋デザイン費" + (x.outsource ? "−外注" : "") + "）", x.mitsuiTotal, 1]].concat(x.outsource ? [["外部デザイナー（" + a.designer + "）", x.outsource, 1]] : []).map(function (t) {
+      "<table class='small' style='width:100%;margin:6px 0 10px'>" + [["売上（税別・値引き後）", x.sales], [x.feeReal ? "決済手数料（Stripe 実額）" : "決済手数料（Stripe " + s2.feeRate + "%・見込み）", -x.fee], ["原価" + (x.estimated ? "（見込み）" : ""), -x.cost], ["デザイン費（" + s2.designFee + "円×" + x.qty + "個）", -x.design], ["分配額", x.base, 1], ["会社プール " + s2.sharePool + "%", x.pool], ["優希 " + s2.shareYuki + "%", x.yuki], ["三井 " + s2.shareMitsui + "%", x.mitsui], ["三井の受け取り（＋デザイン費" + (x.outsource ? "−外注" : "") + "）", x.mitsuiTotal, 1]].concat(x.outsource ? [["外部デザイナー（" + a.designer + "）", x.outsource, 1]] : []).map(function (t) {
         return "<tr" + (t[2] ? " style='font-weight:700'" : "") + "><td>" + esc(t[0]) + "</td><td style='text-align:right" + (t[1] < 0 && t[2] ? ";color:var(--red)" : "") + "'>" + (t[1] < 0 ? "−" + yen(-t[1]) : yen(t[1])) + "</td></tr>"; }).join("") + "</table>" +
       "<button type='submit' class='ghost'>経理を保存</button></form>";
   }
@@ -399,7 +399,7 @@
     if (kind === "acct") {
       var ak = f.getAttribute("data-k"), ac = {}, nItems = (O.filter(function (r) { return r.key === ak; })[0].value.items || []).length;
       for (var n = 0; n < nItems; n++) if (f["c" + n].value !== "") ac[n] = Math.max(0, A.toInt(f["c" + n].value));
-      var acc = { cost: ac }; if (f.noFee.checked) acc.noFee = true; if (f.designer.value.trim()) { acc.designer = f.designer.value.trim().slice(0, 40); acc.rate = Math.max(0, A.toInt(f.rate.value)); }
+      var acc = { cost: ac }, prev = M.acct[ak] || {}; if (f.noFee.checked) acc.noFee = true; if (prev.stripeFee != null) acc.stripeFee = prev.stripeFee; // 実際の手数料（入金時に自動で記録）は残す if (f.designer.value.trim()) { acc.designer = f.designer.value.trim().slice(0, 40); acc.rate = Math.max(0, A.toInt(f.rate.value)); }
       A.mutate(META, initM, function (mm) { mm.acct[ak] = acc; }).then(function (mm) { M = mm; view(); A.toast("経理を保存しました"); }).catch(function (x) { A.toast(x.message); });
     }
     if (kind === "gate") {
