@@ -674,8 +674,10 @@ ${o.coupon.label}\uFF1A\u2212${yen(o.discount)}` : ""}${o.ship ? `
     });
     if (!r.ok || !(await r.json()).length) fail(400, "\u3053\u306E\u30AF\u30FC\u30DD\u30F3\u306F\u4F7F\u7528\u6E08\u307F\u3067\u3059");
   }
-  async function refUsed(email, max) {
-    return (await kvList("asv_order_", `&value->referral->>by=eq.${encodeURIComponent(email)}`, "key", Math.max(1, max))).length;
+  async function refUsed(email, _max) {
+    const [rows, meta] = await Promise.all([kvList("asv_order_", `&value->referral->>by=eq.${encodeURIComponent(email)}`, "key", 200), kvGet("asv_order_meta")]);
+    const status = meta?.status || {};
+    return rows.filter((r) => status[r.key] !== "\u30AD\u30E3\u30F3\u30BB\u30EB").length;
   }
   async function refCodeFor(email) {
     const k = await custKey(email), v = await kvGet(k) || { email, at: (/* @__PURE__ */ new Date()).toISOString() };

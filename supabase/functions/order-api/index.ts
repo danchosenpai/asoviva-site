@@ -464,9 +464,11 @@ async function claimCoupon(code: string, no: string) {
     body: JSON.stringify({ value: { ...(await kvGet("asv_ocoupon_" + code)), used: 1, usedBy: no, usedAt: new Date().toISOString() } }) });
   if (!r.ok || !(await r.json()).length) fail(400, "このクーポンは使用済みです");
 }
-// 紹介コードを使って注文された件数（1人がご紹介できるのは refMax 組まで）
-async function refUsed(email: string, max: number) {
-  return (await kvList("asv_order_", `&value->referral->>by=eq.${encodeURIComponent(email)}`, "key", Math.max(1, max))).length;
+// 紹介コードを使って注文された件数（1人がご紹介できるのは refMax 組まで。キャンセルになった注文は数えない）
+async function refUsed(email: string, _max: number) {
+  const [rows, meta] = await Promise.all([kvList("asv_order_", `&value->referral->>by=eq.${encodeURIComponent(email)}`, "key", 200), kvGet("asv_order_meta")]);
+  const status = meta?.status || {};
+  return rows.filter((r) => status[r.key] !== "キャンセル").length;
 }
 async function refCodeFor(email: string) {
   const k = await custKey(email), v = (await kvGet(k)) || { email, at: new Date().toISOString() };
