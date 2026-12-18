@@ -52,23 +52,17 @@ nav a:hover{opacity:.6}
 </header>
 
 <style>
-.banner{background:#151515;color:#fff;border-radius:2px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;min-height:300px;margin-bottom:34px}
+.banner{background:#151515;color:#fff;border-radius:2px;overflow:hidden;margin-bottom:34px}
+.banner .t{max-width:720px}
 .banner .t{padding:36px clamp(22px,4vw,48px)}
 .banner .k{font:600 11px/1 "Inter",sans-serif;letter-spacing:.4em;color:#f08a32}
 .banner h2{font:900 clamp(24px,3.2vw,36px)/1.3 "Noto Sans JP",sans-serif;margin:14px 0 10px}
 .banner h2 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .banner p{margin:0;font-size:14px;opacity:.75}
-.banner .art{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:24px}
-.banner .art div{aspect-ratio:1;background:#242424;border-radius:4px;display:grid;place-items:center;color:#f4f4f2}
-.banner .art div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}.banner .art span{font-size:10px;color:#bbb;letter-spacing:.04em}
-.banner .art svg{width:46%;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-.banner .art div:nth-child(2) svg,.banner .art div:nth-child(6) svg{stroke:#f08a32}
-.banner .art div:nth-child(4) svg{stroke:#3f8fe0}
 .mstrip{display:flex;gap:20px;align-items:center;justify-content:space-between;border:1.5px solid var(--ink);border-radius:6px;padding:18px 22px;margin:0 0 28px}
 .mstrip h3{margin:0 0 4px;font-size:16px}.mstrip p{margin:0;font-size:13px;color:var(--sub);line-height:1.7}.mstrip .btn{flex:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 @media(max-width:700px){.mstrip{flex-direction:column;align-items:stretch;text-align:left}.mstrip .btn{text-align:center}}
-@media(max-width:700px){.banner{grid-template-columns:1fr}.banner .art{padding:0 22px 24px}}
-</style>
+@media(max-width:700px){.banner{grid-template-columns:1fr}</style>
 <main class="wrap" id="view"></main>
 
 <style>
@@ -341,7 +335,7 @@ const addD=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);r
 
 function home(cat){
   const list=ITEMS.filter(x=>!cat||x.cat===cat);
-  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費・OPP袋（個包装）込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div><div class="art">${[["tapestry","タペストリー"],["scarf","スカーフ"],["tote","トート"],["towel","タオル"],["acsta","アクスタ"],["opera","オペラグラス"]].map(([i,n])=>`<div>${svg(i)}<span>${n}</span></div>`).join("")}</div></section>${isMember()?"":`<section class="mstrip"><div><h3>会員登録（無料）でもっと簡単に</h3><p>メールアドレスだけで登録できます。次回からお名前・お届け先の入力が不要になり、ご注文の状況やデザイン案をマイページでまとめて確認できます。登録しなくてもご注文いただけます。</p></div><a class="btn" href="mypage/#signup">会員登録・ログイン</a></section>`}`}
+  return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費・OPP袋（個包装）込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div></section>${isMember()?"":`<section class="mstrip"><div><h3>会員登録（無料）でもっと簡単に</h3><p>メールアドレスだけで登録できます。次回からお名前・お届け先の入力が不要になり、ご注文の状況やデザイン案をマイページでまとめて確認できます。登録しなくてもご注文いただけます。</p></div><a class="btn" href="mypage/#signup">会員登録・ログイン</a></section>`}`}
   ${cat?`<p class="crumb"><a href="#top">HOME</a> ／ ${esc(cat)}</p>`:""}
   <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・デザイン費・OPP袋込み・税別</span></div>
   <div class="grid">${list.map(tile).join("")}</div>
