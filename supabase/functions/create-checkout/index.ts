@@ -33,7 +33,10 @@ Deno.serve(async (req) => {
   const h = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   if (req.method !== "POST") return json({ error: "method" }, 405, h);
-  if (!SK) return json({ error: "支払いの準備ができていません（Stripeの鍵が未設定）" }, 503, h);
+  if (!SK) return json({ error: "ただいまお支払いの準備中です" }, 503, h);
+  // order-api（注文したご本人か確かめたあと）からだけ受ける
+  const x = req.headers.get("x-internal") || "";
+  if (!(x.length === SR.length && [...x].every((c, i) => c === SR[i]))) return json({ error: "forbidden" }, 403, h);
   try {
     const { order } = await req.json();
     if (typeof order !== "string" || !/^asv_order_[0-9]{12}_[A-Z0-9]{4}$/.test(order)) return json({ error: "注文が見つかりません" }, 400, h);
@@ -52,10 +55,12 @@ Deno.serve(async (req) => {
     const total = sub - discount + ship + tax;
     if (!(total > 0) || lines.some((l: any) => !(l.unit > 0 && l.qty > 0))) return json({ error: "金額が確定していません" }, 409, h);
 
-    const back = (h["Access-Control-Allow-Origin"]) + "/gl-order-r7m2/";
+    const back = "https://asoviva.online/gl-order-r7m2/";
+    const mail = String(o.customer?.email || "");
     const f = new URLSearchParams();
     f.set("mode", "payment");
     f.set("locale", "ja");
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) f.set("customer_email", mail); // 領収書をご本人に届ける
     f.set("client_reference_id", order);
     f.set("metadata[order]", order);
     f.set("metadata[no]", String(o.no || ""));

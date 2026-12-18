@@ -446,12 +446,13 @@ ${a.name} \u69D8\u3000TEL ${a.tel}`;
       if (t && t.k === "s" && t.e === email) await addAddress(email, ship).catch((e) => console.error(e));
     }
     const ticket = await sign({ k: "up", o: oid, exp: Date.now() + 3 * 36e5 });
+    const payTicket = await sign({ k: "pay", o: oid, exp: Date.now() + 2 * DAY });
     const uploads = [];
     for (const f of items.flatMap((i) => i.files)) uploads.push({ key: f.key, url: await signUpload(f.path) });
     try {
       await sendMail(email, `\u3010${st.brand}\u3011${consult ? "\u3054\u76F8\u8AC7" : "\u3054\u6CE8\u6587"}\u3092\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F\uFF08${no}\uFF09`, `${cust.name} \u69D8
 
-${consult ? "\u30AA\u30FC\u30C0\u30FC\u76F8\u8AC7\u3092\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002\u4EE5\u4E0B\u306E\u5185\u5BB9\u3067\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F\u3002\n\u88FD\u4F5C\u3067\u304D\u308B\u304B\u3069\u3046\u304B\u3068\u91D1\u984D\u3092\u78BA\u8A8D\u3057\u3066\u3001\u30DE\u30A4\u30DA\u30FC\u30B8\u306E\u30E1\u30C3\u30BB\u30FC\u30B8\u3067\u3054\u9023\u7D61\u3057\u307E\u3059\u3002\u304A\u652F\u6255\u3044\u306F\u3001\u304A\u898B\u7A4D\u3082\u308A\u306B\u3054\u7D0D\u5F97\u3044\u305F\u3060\u3044\u3066\u304B\u3089\u3067\u3059\u3002" : "\u3054\u6CE8\u6587\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002\u4EE5\u4E0B\u306E\u5185\u5BB9\u3067\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F\u3002\n\u5185\u5BB9\u3092\u78BA\u8A8D\u306E\u3046\u3048\u3001\u304A\u898B\u7A4D\u3082\u308A\u3068\u30C7\u30B6\u30A4\u30F3\u306E\u3054\u76F8\u8AC7\u3092\u3054\u9023\u7D61\u3057\u307E\u3059\u3002"}
+${consult ? "\u30AA\u30FC\u30C0\u30FC\u76F8\u8AC7\u3092\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002\u4EE5\u4E0B\u306E\u5185\u5BB9\u3067\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F\u3002\n\u88FD\u4F5C\u3067\u304D\u308B\u304B\u3069\u3046\u304B\u3068\u91D1\u984D\u3092\u78BA\u8A8D\u3057\u3066\u3001\u30DE\u30A4\u30DA\u30FC\u30B8\u306E\u30E1\u30C3\u30BB\u30FC\u30B8\u3067\u3054\u9023\u7D61\u3057\u307E\u3059\u3002\u304A\u652F\u6255\u3044\u306F\u3001\u304A\u898B\u7A4D\u3082\u308A\u306B\u3054\u7D0D\u5F97\u3044\u305F\u3060\u3044\u3066\u304B\u3089\u3067\u3059\u3002" : "\u3054\u6CE8\u6587\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002\u4EE5\u4E0B\u306E\u5185\u5BB9\u3067\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F\u3002\n\u5185\u5BB9\u3092\u78BA\u8A8D\u306E\u3046\u3048\u3001\u30C7\u30B6\u30A4\u30F3\u306E\u3054\u76F8\u8AC7\u306B\u3064\u3044\u3066\u3054\u9023\u7D61\u3057\u307E\u3059\u3002"}
 
 ${summary}
 
@@ -466,7 +467,7 @@ ${MYPAGE}
     } catch (e) {
       console.error(e);
     }
-    return { order: oid, no, ticket, files: items.flatMap((i) => i.files.map((f) => f.key)), uploads, total: T.total, consult };
+    return { order: oid, no, ticket, payTicket, files: items.flatMap((i) => i.files.map((f) => f.key)), uploads, total: T.total, consult };
   }
   async function upFile(b) {
     const t = await unsign(b.ticket);
@@ -483,6 +484,7 @@ ${MYPAGE}
     if (!f.path) fail(400, "\u6DFB\u4ED8\u306E\u9001\u308A\u5148\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093");
     const size = await objectSize(f.path);
     if (size < 0) fail(400, "\u6DFB\u4ED8\u304C\u5C4A\u3044\u3066\u3044\u307E\u305B\u3093\u3002\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044");
+    if (size > (/^image\/(jpeg|png|webp|gif)$/.test(f.type || "") ? IMG_MAX : FILE_MAX)) fail(413, `\u300C${f.name}\u300D\u306F\u5927\u304D\u3059\u304E\u307E\u3059\uFF08\u5199\u771F\u4EE5\u5916\u306E\u30C7\u30FC\u30BF\u306F10MB\u307E\u3067\uFF09`);
     await kvPut(f.key, { order: o, name: f.name, type: f.type || "application/octet-stream", path: f.path, size });
     return { ok: true };
   }
@@ -624,6 +626,7 @@ ${o.coupon.label}\uFF1A\u2212${yen(o.discount)}` : ""}${o.ship ? `
   }
   async function gateEnter(b, ip) {
     await limit("asv_otp_rl_gate_" + (await sha(ip)).slice(0, 32), 10, 6e5);
+    await limit("asv_otp_rl_gate_all", 500, 36e5);
     const c = await conf();
     if (!c.gateHash) fail(503, "\u305F\u3060\u3044\u307E\u6E96\u5099\u4E2D\u3067\u3059");
     if (!same(c.gateHash, await sha(c.gateSalt + "|" + String(b.password || "").normalize("NFKC")))) fail(403, "\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u9055\u3044\u307E\u3059");
@@ -695,14 +698,13 @@ ${o.coupon.label}\uFF1A\u2212${yen(o.discount)}` : ""}${o.ship ? `
     await kvPut(k, o);
     await kvPut("asv_ocoupon_" + code, { code, pct: +st.refPct, owner: o.referral.by, expires, kind: "reward", note: `\u7D39\u4ECB\u306E\u304A\u793C\uFF08${o.no}\uFF09`, at: (/* @__PURE__ */ new Date()).toISOString() });
     try {
-      await sendMail(o.referral.by, `\u3010${BRAND}\u3011\u3054\u7D39\u4ECB\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF08${+st.refPct}%\u30AA\u30D5\u30AF\u30FC\u30DD\u30F3\uFF09`, `\u3054\u7D39\u4ECB\u3044\u305F\u3060\u3044\u305F\u65B9\u306E\u3054\u6CE8\u6587\u3092\u78BA\u8A8D\u3057\u307E\u3057\u305F\u3002\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002
-
-\u304A\u793C\u3068\u3057\u3066\u3001\u6B21\u56DE\u306E\u3054\u6CE8\u6587\u3067\u4F7F\u3048\u308B${+st.refPct}%\u30AA\u30D5\u306E\u30AF\u30FC\u30DD\u30F3\u3092\u304A\u9001\u308A\u3057\u307E\u3059\u3002
+      await sendMail(o.referral.by, `\u3010${BRAND}\u3011\u3054\u7D39\u4ECB\u306E\u304A\u793C\u306E\u30AF\u30FC\u30DD\u30F3`, `\u3054\u7D39\u4ECB\u3044\u305F\u3060\u3044\u305F\u65B9\u306E\u304A\u652F\u6255\u3044\u3092\u78BA\u8A8D\u3057\u307E\u3057\u305F\u3002\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002
+\u304A\u793C\u3068\u3057\u3066\u3001\u6B21\u56DE\u306E\u3054\u6CE8\u6587\u3067\u4F7F\u3048\u308B\u30AF\u30FC\u30DD\u30F3\u3092\u304A\u9001\u308A\u3057\u307E\u3059\u3002
 
 \u30AF\u30FC\u30DD\u30F3\u30B3\u30FC\u30C9\uFF1A${code}
+\u5272\u5F15\uFF1A${+st.refPct}%\u30AA\u30D5\uFF08\u6700\u5927${yen(+st.couponCap)}\uFF09
 \u6709\u52B9\u671F\u9650\uFF1A${expires.slice(0, 10)}
-\uFF081\u56DE\u9650\u308A\u30FB\u3053\u306E\u30E1\u30FC\u30EB\u30A2\u30C9\u30EC\u30B9\u3067\u306E\u3054\u6CE8\u6587\u306E\u307F\u30FB\u6700\u5927${yen(+st.couponCap)}\u5F15\u304D\uFF09
-\u30DE\u30A4\u30DA\u30FC\u30B8\u306E\u300C\u30AF\u30FC\u30DD\u30F3\u300D\u306B\u3082\u8868\u793A\u3055\u308C\u307E\u3059\u3002
+\u203B1\u56DE\u9650\u308A\u3002\u3053\u306E\u30E1\u30FC\u30EB\u30A2\u30C9\u30EC\u30B9\u3067\u306E\u3054\u6CE8\u6587\u306B\u4F7F\u3048\u307E\u3059\u3002\u30DE\u30A4\u30DA\u30FC\u30B8\u306B\u3082\u8868\u793A\u3055\u308C\u307E\u3059\u3002
 
 ${SITE}/gl-order-r7m2/${FOOT}`);
     } catch (e) {
@@ -771,12 +773,37 @@ ${MYPAGE}${FOOT}`;
     if (!ok) fail(502, "\u30E1\u30FC\u30EB\u3092\u9001\u308C\u307E\u305B\u3093\u3067\u3057\u305F");
     return { ok: true, to: email };
   }
+  async function keepPaid(meta) {
+    if (!meta || typeof meta !== "object") return meta;
+    const paid = await kvList("asv_opaid_", "", "key,value", 1e3);
+    meta.status = meta.status || {};
+    meta.acct = meta.acct || {};
+    for (const p of paid) {
+      const k = "asv_order_" + p.key.slice(10);
+      if (!p.value?.at) continue;
+      if (!meta.status[k] || meta.status[k] === "\u65B0\u898F") meta.status[k] = "\u5165\u91D1\u78BA\u8A8D";
+      if (p.value.fee != null && meta.acct[k]?.stripeFee == null) meta.acct[k] = { ...meta.acct[k] || {}, stripeFee: p.value.fee };
+    }
+    return meta;
+  }
+  async function checkout(b, s) {
+    const order = String(b.order || "");
+    const t = await unsign(b.ticket);
+    if (!(t && t.k === "pay" && t.o === order)) {
+      if (!s || s.k !== "s" && s.k !== "g" || s.k === "g" && s.o !== order) fail(401, "\u30DE\u30A4\u30DA\u30FC\u30B8\u306B\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304B\u3089\u3001\u304A\u652F\u6255\u3044\u3078\u9032\u3093\u3067\u304F\u3060\u3055\u3044");
+      await ownOrder(s.e, order);
+    }
+    const r = await fetch(`${SB}/functions/v1/create-checkout`, { method: "POST", headers: { "Content-Type": "application/json", apikey: SR, Authorization: `Bearer ${SR}`, "x-internal": SR }, body: JSON.stringify({ order }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.url) fail(r.status >= 400 && r.status < 500 ? r.status : 502, j.error || "\u304A\u652F\u6255\u3044\u30DA\u30FC\u30B8\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F");
+    return j;
+  }
   Deno.serve(async (req) => {
     const h = cors(req.headers.get("origin"));
     const out = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...h, "Content-Type": "application/json" } });
     if (req.method === "OPTIONS") return new Response("ok", { headers: h });
     if (req.method !== "POST") return out({ error: "method" }, 405);
-    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop().trim() || "unknown";
     try {
       const b = await req.json().catch(() => ({}));
       const a = String(b.action || "");
@@ -802,6 +829,7 @@ ${MYPAGE}${FOOT}`;
         return out({ ...v, profile: await profileGet(v.email) });
       }
       if (a === "guest") return out(await guest(b, ip));
+      if (a === "checkout") return out(await checkout(b, await unsign(b.token)));
       const s = await unsign(b.token);
       if (!s || s.k !== "s" && s.k !== "g") fail(401, "\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044");
       const email = s.e, isGuest = s.k === "g";
@@ -888,6 +916,7 @@ ${rec.comment || ""}
           const old = await kvGet(b.key);
           if (old?.used) b.value = { ...b.value, used: old.used, usedBy: old.usedBy, usedAt: old.usedAt };
         }
+        if (b.key === "asv_order_meta") b.value = await keepPaid(b.value);
         await kvPut(b.key, heavy ? await storeHeavy(b.key, b.value) : b.value);
         if (b.key === "asv_order_meta") await rewardReferrals(b.value).catch((e) => console.error(e));
         return out({ ok: true });

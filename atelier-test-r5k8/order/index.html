@@ -336,11 +336,13 @@ const fit=n=>{n=Math.max(MIN,n||MIN);return Math.min(MAXQ(),MIN+Math.ceil((n-MIN
 const disc=q=>P.volumeDiscount(q,ST);
 const volTxt=()=>VDISC?`${MIN+VSTEP}個から、${VSTEP}個ごとに1個${VDISC}円ずつお安くなります${CFROM?`（${CFROM}個以上はオーダー相談でお見積もり）`:""}`:(CFROM?`${CFROM}個以上はオーダー相談でお見積もり`:"");
 const unit=(it,vi,q)=>P.unitPrice(it,vi,q,ST);
+// 総額表示（消費税込みの価格をあわせて出す）
+const wtax=n=>Math.floor(n*(100+(+ST.taxRate||0))/100);
 const hasConsult=()=>cart.some(l=>ITEMS.find(x=>x.id===l.id)?.consult);
 const svg=id=>`<svg viewBox="0 0 48 48">${I[id]||'<rect x="10" y="10" width="28" height="28" rx="4"/>'}</svg>`;
 const icOf=id=>{const it=ITEMS.find(x=>x.id===id);return it?(it.ic||it.id):id};
 const ph=it=>`<div class="ph">${it.img?`<img src="${esc(it.img)}" alt="">`:svg(it.ic||it.id)}${it.badge?`<span class="badge">${it.badge}</span>`:""}</div>`;
-const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜</small><small class="dtag">デザイン費・OPP袋込み</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
+const tile=it=>`<a class="tile" href="#item-${it.id}">${ph(it)}<p class="n">${it.name}</p><p class="p">${it.consult?"お見積もり":`${yen(unit(it,0))}<small>/個〜（税込${yen(wtax(unit(it,0)))}）</small><small class="dtag">デザイン費・OPP袋込み</small>`}</p><p class="lt2">${it.consult?"内容をうかがってから":"納期目安 "+lead(it)}</p></a>`;
 const cart=[];
 const days=it=>+(it.days||ST.leadDays);
 const lead=it=>P.leadText(it,ST);
@@ -351,7 +353,7 @@ function home(cat){
   const list=ITEMS.filter(x=>!cat||x.cat===cat);
   return `${cat?"":`<section class="banner"><div class="t"><p class="k">SMALL LOT ORDER</p><h2>ファンのためのグッズを、<br><span>50個から。</span></h2><p class="dfree">デザイン費・OPP袋（個包装）込みの価格です</p><p>アイテムを選んで、イメージ画像やお写真を添えるだけ。<br>デザインはプロのデザイナーが仕上げます。追加のデザイン料はかかりません。</p></div></section>${isMember()?"":`<section class="mstrip"><div><h3>会員登録（無料）でもっと簡単に</h3><p>メールアドレスだけで登録できます。次回からお名前・お届け先の入力が不要になり、ご注文の状況やデザイン案をマイページでまとめて確認できます。登録しなくてもご注文いただけます。</p></div><a class="btn" href="mypage/#signup">会員登録・ログイン</a></section>`}`}
   ${cat?`<p class="crumb"><a href="#top">HOME</a> ／ ${esc(cat)}</p>`:""}
-  <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・デザイン費・OPP袋込み・税別</span></div>
+  <div class="ttl" id="all"><p class="sh">${cat?esc(cat):"ALL ITEM"}</p><span>各アイテム${MIN}個から・デザイン費・OPP袋込み</span></div>
   <div class="grid">${list.map(tile).join("")}</div>
   <section class="sec" id="category"><p class="sh">CATEGORY</p><ul class="cats">${cats.map(c=>`<li><a href="#cat-${encodeURIComponent(c)}">${c}</a></li>`).join("")}</ul></section>
   <section class="sec" id="guide"><p class="sh">ご注文の流れ</p><div class="steps">
@@ -387,7 +389,7 @@ function detail(it){
 }
 function bindDetail(it){
   const q=()=>{const n=parseInt(($("dQ").value||"").replace(/[^\d]/g,""),10);return it.consult?Math.max(1,n||1):fit(n)},vi=()=>$("dV")?+$("dV").value:0,col=()=>$("dC")?$("dC").value:"";
-  const upd=()=>{if(it.consult){$("dPr").textContent="お見積もり";return}const d=disc(q()),u=unit(it,vi(),q());$("dPr").innerHTML=`${yen(u)}<small>/ 個</small>${d?`<small style="color:var(--red);margin-left:8px">まとめ割 1個−${d}円</small>`:""}`;$("dSub").textContent=yen(u*q());$("dCalc").innerHTML=calcTxt(it,vi(),q())};
+  const upd=()=>{if(it.consult){$("dPr").textContent="お見積もり";return}const d=disc(q()),u=unit(it,vi(),q());$("dPr").innerHTML=`${yen(u)}<small>/ 個（税込${yen(wtax(u))}）</small>${d?`<small style="color:var(--red);margin-left:8px">まとめ割 1個−${d}円</small>`:""}`;$("dSub").textContent=yen(u*q());$("dCalc").innerHTML=calcTxt(it,vi(),q())};
   $("dV")?.addEventListener("change",upd);
   $("dQ").addEventListener("change",()=>{$("dQ").value=q();upd()});
   document.querySelectorAll("[data-dq]").forEach(b=>b.onclick=()=>{const n=q()+(+b.dataset.dq);if(!it.consult&&n>MAXQ()){toast(`${CFROM}個以上は「その他のアイテム（オーダー相談）」からお見積もりします`);return}$("dQ").value=Math.max(it.consult?1:MIN,n);upd()});
@@ -434,7 +436,7 @@ async function applyCoupon(){
   const em=$("email").value.trim();
   if(!em){m.textContent="先にメールアドレスを入れてください（紹介コードは初めてのご注文の方だけ使えます）";m.classList.add("ng");return}
   m.textContent="確認しています…";
-  try{const j=await api("coupon_check",{code,email:em});COUPON=j;m.textContent=`${j.label}を使います（値引きは最大${yen(j.cap)}・1回の注文で1つまで）`;m.classList.add("ok")}
+  try{const j=await api("coupon_check",{code,email:em});COUPON=j;m.textContent=`${j.label}を使います（最大${yen(j.cap)}・1回の注文に1つまで）`;m.classList.add("ok")}
   catch(x){COUPON=null;m.textContent=x.message;m.classList.add("ng")}
   drawCart();
 }
@@ -562,9 +564,10 @@ function addFiles(i,list){
 async function pay(oid){
   const D=$("dlBody");
   try{
-    const r=await fetch(C.supabaseUrl+"/functions/v1/create-checkout",{method:"POST",headers:HD,body:JSON.stringify({order:oid})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok||!j.url)throw new Error(j.error||"お支払いページを開けませんでした");
+    // 注文直後の受付票（2日間）を、Stripeから戻ってきたときのためにこのタブに残しておく
+    let tk="";try{tk=sessionStorage.getItem("gl_pay_"+oid)||""}catch{}
+    const j=await api("checkout",{order:oid,ticket:tk,token:memTok()||""});
+    if(!j.url)throw new Error("お支払いページを開けませんでした");
     location.href=j.url;
   }catch(x){
     D.innerHTML=`<h2>ご注文は受け付けました</h2><p id="em"></p><p>お支払いはまだ完了していません。もう一度お試しいただくか、${esc(MAIL)} までご連絡ください。</p><div class="acts"><button class="btn" id="rp">お支払いへ進む</button><button class="btn ghost" id="cl">閉じる</button></div>`;
@@ -611,7 +614,7 @@ function summary(){
   return [`【${BRAND} 小ロットグッズ ご注文】`,"",`お名前：${$("name").value.trim()}`,`所属：${kumiVal()||"—"}`,`メール：${$("email").value.trim()}`,`お受け取り希望日：${$("due").value||"未定"}`,(a=>`お届け先：〒${a.zip} ${P.addrLine(a)}　${a.name} 様　TEL ${a.tel}`)(getShip()),`用途：${$("use").value.trim()||"—"}`,"","■ご注文アイテム",...rows,"",`小計：${yen(t)}`,...(COUPON?[`${COUPON.label}：${hasConsult()?"お見積もりから":"−"+yen(P.couponDiscount(t,COUPON,ST))}`]:[]),...(T.ship?[`送料：${yen(T.ship)}（${T.boxes}箱）`]:[]),`消費税：${yen(T.tax)}`,`合計：${yen(T.total)}（税込${T.ship||STRIPE?"":"・送料別"}）`,"","■全体のご要望",$("memo").value.trim()||"—"].join("\n");
 }
 
-const doneMsg=no=>{const p=tokInfo(memTok());return `<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>確認のメールをお送りしました。内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。</p><p>ご注文の状況は<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>で確認できます${p&&p.k==="s"?"":"（受付番号とメールアドレスでも確認できます）"}。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`};
+const doneMsg=no=>{const p=tokInfo(memTok());return `<h2>ご注文を受け付けました</h2><p>受付番号：<b id="no"></b><br>確認のメールをお送りしました。内容を確認のうえ、デザインのご相談についてご連絡します。</p><p>ご注文の状況は<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>で確認できます${p&&p.k==="s"?"":"（受付番号とメールアドレスでも確認できます）"}。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`};
 async function sendSecure(text,D){
   try{
     $("st").textContent="添付を準備しています";
@@ -632,7 +635,7 @@ async function sendSecure(text,D){
     D.innerHTML=doneMsg(r.no);$("no").textContent=r.no;
     cart.splice(0);COUPON=null;$("cpn").value="";$("cpnMsg").hidden=true;drawCart();$("f").reset();$("kumiOther").hidden=true;fillShip([]);member();closeCart();$("cl").onclick=()=>$("dlg").close();
     if(r.consult){D.querySelector("h2").textContent="ご相談を受け付けました";D.querySelectorAll("p").forEach((p,i)=>{if(i)p.remove()});D.querySelector("p").innerHTML=`受付番号：<b>${esc(r.no)}</b><br>確認のメールをお送りしました。製作できるかどうかと金額は、<a href="mypage/" style="color:var(--ink);font-weight:700">マイページ</a>のメッセージでお知らせします。お支払いは、お見積もりにご納得いただいてからです。`}
-    else if(STRIPE){D.querySelector("h2").textContent="お支払いページへ移動します";await pay(r.order)}
+    else if(STRIPE){try{sessionStorage.setItem("gl_pay_"+r.order,r.payTicket||"")}catch{}D.querySelector("h2").textContent="お支払いページへ移動します";await pay(r.order)}
   }catch(x){
     D.innerHTML=`<h2>送信できませんでした</h2><p id="em"></p><p>時間をおいてもう一度お試しいただくか、${esc(MAIL)} までご連絡ください。</p><div class="acts"><button class="btn" id="cl">閉じる</button></div>`;
     $("em").textContent=x.message;$("cl").onclick=()=>$("dlg").close();

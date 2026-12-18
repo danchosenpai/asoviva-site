@@ -251,8 +251,8 @@ function coupons(){
   api("my_coupons").then(j=>{
     const url=location.origin+"/gl-order-r7m2/?ref="+encodeURIComponent(j.refCode||"");
     $("cpns").innerHTML=`<div class="blk"><h3>ご紹介特典</h3>
-      <p style="font-size:14px;margin:0 0 8px">あなたのコードで初めてご注文いただくと、お互いに特典があります。</p>
-      <dl class="perk"><dt>紹介された方</dt><dd>初回のご注文が<b>${j.refPct}%オフ</b></dd><dt>紹介した方（あなた）</dt><dd>お支払いの確認後、同じ割引のクーポンをお送りします（最大${yen(j.cap)}）</dd></dl>
+      <p style="font-size:14px;margin:0 0 8px">あなたのコードで初めてご注文いただくと、お互いに<b>${j.refPct}%オフ</b>（最大${yen(j.cap)}）になります。</p>
+      <dl class="perk"><dt>紹介された方</dt><dd>初回のご注文で割引</dd><dt>紹介した方（あなた）</dt><dd>お支払いの確認後、次回使えるクーポンをお送りします</dd></dl>
       <div class="refc"><b>${esc(j.refCode||"")}</b><button type="button" class="btn ghost sm" id="refCopy">紹介用のリンクをコピー</button></div>
       <p class="note">ご紹介は${j.refMax}組までです（残り${j.refLeft}組）。注文ページは招待制なので、リンクかコードと一緒に入場パスワードもお伝えください。</p>
       ${j.coupons.length?`<h3 style="margin-top:18px">使えるクーポン</h3><table class="items">${j.coupons.map(c=>`<tr><td><b>${esc(c.code)}</b><br><small>${esc(c.note||"")}${c.expires?`　${day(c.expires)}まで`:""}</small></td><td>${c.pct}%オフ</td></tr>`).join("")}</table><p class="note">注文ページの「クーポン・紹介コード」に入れて使えます（1回の注文に1つまで）。</p>`:""}</div>`;
@@ -304,7 +304,7 @@ new MutationObserver(()=>{document.querySelectorAll("[data-chat]").forEach(el=>{
 app.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.pf&&b.dataset.url){$("zimg").src=b.dataset.url;$("zoom").showModal()}
-  if(b.dataset.pay){busy(b,true,"移動しています…");fetch(C.supabaseUrl+"/functions/v1/create-checkout",{method:"POST",headers:HD,body:JSON.stringify({order:b.dataset.pay})}).then(r=>r.json().then(j=>{if(!r.ok||!j.url)throw new Error(j.error||"お支払いページを開けませんでした");location.href=j.url})).catch(x=>{toast(x.message);busy(b,false,"お支払いへ進む")})}
+  if(b.dataset.pay){busy(b,true,"移動しています…");api("checkout",{order:b.dataset.pay}).then(j=>{if(!j.url)throw new Error("お支払いページを開けませんでした");location.href=j.url}).catch(x=>{toast(x.message);busy(b,false,"お支払いへ進む")})}
   if(b.dataset.ok){const o=ORD[+b.dataset.ok];if(!confirm("このデザインで製作を進めます。よろしいですか？"))return;busy(b,true);answer(o,true,"")}
   if(b.dataset.ng){const f=$("fix"+b.dataset.ng);f.hidden=false;$("fx"+b.dataset.ng).focus()}
   if(b.dataset.send){const i=+b.dataset.send,v=$("fx"+i).value.trim();if(!v)return toast("修正してほしいところを書いてください");busy(b,true);answer(ORD[i],false,v)}

@@ -279,14 +279,15 @@ async function submit(b: any, ip: string) {
   // 会員なら発送先を保存（チェックがあるとき）
   if (b.saveShip) { const t = await unsign(b.token); if (t && t.k === "s" && t.e === email) await addAddress(email, ship).catch((e) => console.error(e)); }
   const ticket = await sign({ k: "up", o: oid, exp: Date.now() + 3 * 3600000 });
+  const payTicket = await sign({ k: "pay", o: oid, exp: Date.now() + 2 * DAY }); // 注文直後とStripeから戻ったときのお支払い用
   const uploads = [];
   for (const f of items.flatMap((i: any) => i.files)) uploads.push({ key: f.key, url: await signUpload(f.path) });
   // 受付メール（失敗しても注文は受け付け済み）
   try {
-    await sendMail(email, `【${st.brand}】${consult ? "ご相談" : "ご注文"}を受け付けました（${no}）`, `${cust.name} 様\n\n${consult ? "オーダー相談をありがとうございます。以下の内容で受け付けました。\n製作できるかどうかと金額を確認して、マイページのメッセージでご連絡します。お支払いは、お見積もりにご納得いただいてからです。" : "ご注文ありがとうございます。以下の内容で受け付けました。\n内容を確認のうえ、お見積もりとデザインのご相談をご連絡します。"}\n\n${summary}\n\n${NOTICE}\n\n■ご注文の状況はマイページで確認できます\n${MYPAGE}\n（このメールアドレスでログインできます）${FOOT}`);
+    await sendMail(email, `【${st.brand}】${consult ? "ご相談" : "ご注文"}を受け付けました（${no}）`, `${cust.name} 様\n\n${consult ? "オーダー相談をありがとうございます。以下の内容で受け付けました。\n製作できるかどうかと金額を確認して、マイページのメッセージでご連絡します。お支払いは、お見積もりにご納得いただいてからです。" : "ご注文ありがとうございます。以下の内容で受け付けました。\n内容を確認のうえ、デザインのご相談についてご連絡します。"}\n\n${summary}\n\n${NOTICE}\n\n■ご注文の状況はマイページで確認できます\n${MYPAGE}\n（このメールアドレスでログインできます）${FOOT}`);
     if (ADMINS[0]) await sendMail(ADMINS[0], `新しい小ロット${consult ? "のオーダー相談" : "注文"} ${no}（${cust.name}）`, summary + `\n\n管理画面：${SITE}/ledger-q7v2k9/order/`);
   } catch (e) { console.error(e); }
-  return { order: oid, no, ticket, files: items.flatMap((i: any) => i.files.map((f: any) => f.key)), uploads, total: T.total, consult };
+  return { order: oid, no, ticket, payTicket, files: items.flatMap((i: any) => i.files.map((f: any) => f.key)), uploads, total: T.total, consult };
 }
 async function upFile(b: any) {
   const t = await unsign(b.ticket);
@@ -304,6 +305,7 @@ async function fileDone(b: any) {
   if (!f.path) fail(400, "添付の送り先が見つかりません");
   const size = await objectSize(f.path);
   if (size < 0) fail(400, "添付が届いていません。もう一度お試しください");
+  if (size > (/^image\/(jpeg|png|webp|gif)$/.test(f.type || "") ? IMG_MAX : FILE_MAX)) fail(413, `「${f.name}」は大きすぎます（写真以外のデータは10MBまで）`);
   await kvPut(f.key, { order: o, name: f.name, type: f.type || "application/octet-stream", path: f.path, size });
   return { ok: true };
 }
@@ -411,6 +413,7 @@ async function accept(email: string, order: string, mine: (o: unknown) => Promis
 async function conf() { return (await kvGet("asv_oconf")) || {}; }
 async function gateEnter(b: any, ip: string) {
   await limit("asv_otp_rl_gate_" + (await sha(ip)).slice(0, 32), 10, 600000);
+  await limit("asv_otp_rl_gate_all", 500, 3600000); // IPを変えながらの総当たりも止める（全体で1時間500回まで）
   const c = await conf();
   if (!c.gateHash) fail(503, "ただいま準備中です");
   if (!same(c.gateHash, await sha(c.gateSalt + "|" + String(b.password || "").normalize("NFKC")))) fail(403, "パスワードが違います");
@@ -488,7 +491,7 @@ async function rewardOne(k: string, st: any) {
   await kvPut(k, o); // 先に「出した」と記録して、二重に出さない
   await kvPut("asv_ocoupon_" + code, { code, pct: +st.refPct, owner: o.referral.by, expires, kind: "reward", note: `紹介のお礼（${o.no}）`, at: new Date().toISOString() });
   try {
-    await sendMail(o.referral.by, `【${BRAND}】ご紹介ありがとうございます（${+st.refPct}%オフクーポン）`, `ご紹介いただいた方のご注文を確認しました。ありがとうございます。\n\nお礼として、次回のご注文で使える${+st.refPct}%オフのクーポンをお送りします。\n\nクーポンコード：${code}\n有効期限：${expires.slice(0, 10)}\n（1回限り・このメールアドレスでのご注文のみ・最大${yen(+st.couponCap)}引き）\nマイページの「クーポン」にも表示されます。\n\n${SITE}/gl-order-r7m2/${FOOT}`);
+    await sendMail(o.referral.by, `【${BRAND}】ご紹介のお礼のクーポン`, `ご紹介いただいた方のお支払いを確認しました。ありがとうございます。\nお礼として、次回のご注文で使えるクーポンをお送りします。\n\nクーポンコード：${code}\n割引：${+st.refPct}%オフ（最大${yen(+st.couponCap)}）\n有効期限：${expires.slice(0, 10)}\n※1回限り。このメールアドレスでのご注文に使えます。マイページにも表示されます。\n\n${SITE}/gl-order-r7m2/${FOOT}`);
   } catch (e) { console.error(e); }
   return true;
 }
@@ -547,13 +550,41 @@ async function notify(b: any) {
   return { ok: true, to: email };
 }
 
+// 管理画面は状況（meta）を丸ごと保存する。開いている間にStripeの入金が入っていたら、その反映（入金確認・実際の手数料）を残す
+async function keepPaid(meta: any) {
+  if (!meta || typeof meta !== "object") return meta;
+  const paid = await kvList("asv_opaid_", "", "key,value", 1000);
+  meta.status = meta.status || {}; meta.acct = meta.acct || {};
+  for (const p of paid) {
+    const k = "asv_order_" + p.key.slice(10);
+    if (!p.value?.at) continue;
+    if (!meta.status[k] || meta.status[k] === "新規") meta.status[k] = "入金確認";
+    if (p.value.fee != null && meta.acct[k]?.stripeFee == null) meta.acct[k] = { ...(meta.acct[k] || {}), stripeFee: p.value.fee };
+  }
+  return meta;
+}
+// お支払いページ：注文したご本人だけが開ける（注文直後の受付票、またはマイページのログイン）
+async function checkout(b: any, s: any) {
+  const order = String(b.order || "");
+  const t = await unsign(b.ticket);
+  if (!(t && t.k === "pay" && t.o === order)) {
+    if (!s || (s.k !== "s" && s.k !== "g") || (s.k === "g" && s.o !== order)) fail(401, "マイページにログインしてから、お支払いへ進んでください");
+    await ownOrder(s.e, order);
+  }
+  const r = await fetch(`${SB}/functions/v1/create-checkout`, { method: "POST", headers: { "Content-Type": "application/json", apikey: SR, Authorization: `Bearer ${SR}`, "x-internal": SR }, body: JSON.stringify({ order }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.url) fail(r.status >= 400 && r.status < 500 ? r.status : 502, j.error || "お支払いページを開けませんでした");
+  return j;
+}
+
 /* ---------- 受付 ---------- */
 Deno.serve(async (req) => {
   const h = cors(req.headers.get("origin"));
   const out = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...h, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   if (req.method !== "POST") return out({ error: "method" }, 405);
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+  // 送り主のIP。x-forwarded-for の先頭は送り主が書き換えられるので、基盤が付ける値を優先する
+  const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop()!.trim() || "unknown";
   try {
     const b = await req.json().catch(() => ({}));
     const a = String(b.action || "");
@@ -578,6 +609,7 @@ Deno.serve(async (req) => {
     if (a === "otp_send") return out(await otpSend(b, ip));
     if (a === "otp_verify") { const v = await otpVerify(b); return out({ ...v, profile: await profileGet(v.email) }); }
     if (a === "guest") return out(await guest(b, ip));
+    if (a === "checkout") return out(await checkout(b, await unsign(b.token)));
 
     const s = await unsign(b.token);
     if (!s || (s.k !== "s" && s.k !== "g")) fail(401, "ログインしてください");
@@ -637,6 +669,7 @@ Deno.serve(async (req) => {
       if (!adminKey(b.key)) fail(400, "key");
       const heavy = /^asv_o(file|proof)_/.test(b.key);
       if (b.key.startsWith("asv_ocoupon_")) { const old = await kvGet(b.key); if (old?.used) b.value = { ...b.value, used: old.used, usedBy: old.usedBy, usedAt: old.usedAt }; }
+      if (b.key === "asv_order_meta") b.value = await keepPaid(b.value);
       await kvPut(b.key, heavy ? await storeHeavy(b.key, b.value) : b.value);
       if (b.key === "asv_order_meta") await rewardReferrals(b.value).catch((e) => console.error(e)); // 入金確認で紹介のお礼
       return out({ ok: true });
