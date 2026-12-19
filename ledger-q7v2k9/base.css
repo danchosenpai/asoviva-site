@@ -320,3 +320,7 @@ table.c32 tr.tot th,table.c32 tr.tot td{border-top:2px solid var(--ink)}
 .asv-seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .asv-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .asv-acts button{width:100%}
+
+/* iPhoneの日付欄は中身の幅で広がって枠からはみ出すので、幅を枠に合わせる */
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;box-sizing:border-box}
+input[type=date]::-webkit-date-and-time-value{text-align:left}

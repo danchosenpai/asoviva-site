@@ -45,7 +45,8 @@
   function splitOf(r) { return A.atelier.split(r, M, SH); }
   function save(msg) { return A.mutate(SHOP, initShop, function (v) { v.settings = SH.settings; v.items = SH.items; }).then(function (v) { SH = v; view(); A.toast(msg || "保存しました"); }).catch(function () { A.toast("保存できませんでした"); }); }
 
-  var IN = "width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff";
+  // 入力欄：iPhoneの日付欄は中身の幅で広がって隣の欄にはみ出すので、幅を枠に固定し見た目もそろえる
+  var IN = "display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff";
   function field(lbl, name, val, type, extra) { return "<label style='display:block;margin:0 0 10px'><span class='muted small'>" + lbl + "</span><input name='" + name + "' type='" + (type || "text") + "' value='" + esc(val == null ? "" : val) + "' style='" + IN + "' " + (extra || "") + "></label>"; }
 
   /* ---------- 画面 ---------- */
@@ -183,7 +184,7 @@
   function manualForm() {
     var its = SH.items.filter(function (i) { return !i.consult; }), s2 = window.GLPricing.settings(SH.settings);
     return "<details class='hcard' style='margin-bottom:14px'><summary style='cursor:pointer;font-weight:700'>＋ 注文を手で追加（Discordなどで受けた注文）</summary>" +
-      "<form data-f='manual' style='margin-top:12px'><div style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>" +
+      "<form data-f='manual' style='margin-top:12px'><div style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end'>" +
       field("お客様のお名前", "name", "", "text", "required") + field("メールアドレス（なければ空）", "email", "", "email") +
       field("所属（組など・なければ空）", "kumi", "") + "<label style='display:block;margin:0 0 10px'><span class='muted small'>アイテム</span><select name='item' style='" + IN + "'>" + its.map(function (i) { return "<option value='" + esc(i.id) + "'>" + esc(i.name) + "</option>"; }).join("") + "</select></label>" +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>仕様</span><select name='vi' style='" + IN + "'></select></label>" + field("カラー（なければ空）", "color", "") +
