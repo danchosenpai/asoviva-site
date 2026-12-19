@@ -1,6 +1,6 @@
 /* =========================================================
    GOODS LIST Atelier スタッフ用ページ
-   注文内容・添付・デザイン案・お客様とのメッセージを扱い、売上と分配（会社プール・優希・三井）・デザイン費を見られる。単価・原価・お客様のメール/住所/電話は出さない（サーバー側で外している）
+   注文内容・添付・デザイン案・お客様とのメッセージを扱い、売上と分配（会社プール・優希・三井）・デザイン費を見られる。お客様のメール/住所/電話は出さない（サーバー側で外している）
    入るにはスタッフ用パスワード（管理画面「クーポン・入場」で設定）。読み書きはすべてサーバー関数 order-api の st_* で行う
    ========================================================= */
 (function () {
@@ -71,7 +71,7 @@
     if (ap && pr && ap.v !== pr.v) ap = null;
     var lastC = m.length && m[m.length - 1].f === "c";
     var h = "<details class='hcard' style='margin-bottom:12px' data-k='" + k + "'" + (S.opened === k ? " open" : "") + "><summary style='cursor:pointer;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap'>" +
-      "<b style='font-size:16px'>" + esc(r.name || "（名前なし）") + "</b><span class='muted small'>" + esc(r.no || "") + "　" + dt(r.at) + "</span><b>" + yen(r.x.sales) + "</b><span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" +
+      "<b style='font-size:16px'>" + esc(r.name || "（名前なし）") + "</b><span class='muted small'>" + esc(r.no || "") + "　" + dt(r.at) + "</span><b>" + yen(r.x.sales) + "</b>" + r.items.map(function (i) { return "<span class='small'>" + esc(i.name) + "　" + i.qty + "個 × " + (i.unit == null ? "見積もり中" : yen(i.unit)) + "</span>"; }).join("") + "<span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" +
       (ap ? (ap.ok ? "<span class='tag inc'>デザインOK</span>" : "<span class='tag' style='color:#b3261e'>修正のお願い</span>") : "") + (lastC ? "<span class='tag inc'>お客様からメッセージ</span>" : "") + "</summary>";
     h += "<table class='mini' style='margin-top:12px;width:100%'>" + [["所属", r.kumi], ["お受け取り希望日", r.due ? r.due.replace(/-/g, "/") : "未定"], ["用途", r.use], ["全体のご要望", r.memo]].map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>";
     h += "<table class='mini' style='margin-top:12px;width:100%'><tr><th style='text-align:left'>アイテム</th><th>数量</th></tr>" + r.items.map(function (i) {

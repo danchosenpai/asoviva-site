@@ -458,12 +458,12 @@ async function staffLogin(b: any, ip: string) {
   return { token: await sign({ k: "st", v: c.staffVer, exp: Date.now() + 30 * DAY }) };
 }
 async function staffOk(t: any) { const c = await conf(); return !!(t && t.k === "st" && c.staffHash && t.v === c.staffVer); }
-// スタッフに見せる注文（売上・分配・原価の合計は見せる。単価・メール・住所・電話は外す）
+// スタッフに見せる注文（売上・単価・分配・原価の合計は見せる。メール・住所・電話は外す）
 function staffOrder(k: string, v: any) {
   const c = v.customer || {};
   const sales = (v.items || []).reduce((a: number, i: any) => a + (+i.unit || 0) * (+i.qty || 0), 0) - (+v.discount || 0); // 管理画面の経理と同じ（税別・値引き後・送料抜き）
   return { key: k, no: v.no, at: v.at, sales, name: c.name || "", kumi: c.kumi || "", due: c.due || "", use: c.use || "", memo: c.memo || "", consult: v.consult ? { state: v.consult.state } : null,
-    items: (v.items || []).map((i: any) => ({ name: i.name, variant: i.variant || "", color: i.color || "", qty: i.qty, lead: i.lead || "", note: i.note || "", files: (i.files || []).map((f: any) => ({ key: f.key, name: f.name, type: f.type })) })) };
+    items: (v.items || []).map((i: any) => ({ name: i.name, variant: i.variant || "", color: i.color || "", qty: i.qty, unit: i.consult && !i.quoted ? null : +i.unit || 0, lead: i.lead || "", note: i.note || "", files: (i.files || []).map((f: any) => ({ key: f.key, name: f.name, type: f.type })) })) };
 }
 // 1件の分配（管理画面 order/acct.js の split と同じ計算。古い注文の原価はいまの商品データから補う）
 function staffSplit(k: string, v: any, meta: any, shop: any) {
