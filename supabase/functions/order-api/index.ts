@@ -432,7 +432,7 @@ async function gateSet(b: any) {
   return { ok: true };
 }
 
-/* ---------- スタッフ（スタッフ用ページ：お金・お客様の連絡先は見せない） ---------- */
+/* ---------- スタッフ（スタッフ用ページ：売上は見せる。経理・お客様の連絡先は見せない） ---------- */
 // パスワードは管理画面で設定（asv_oconf.staffHash）。短いパスワードでも総当たりできないよう、失敗は全体で1日30回まで
 const STAFF_STATUS = ["デザイン中", "製作中"]; // スタッフが変えられる状況
 const ORDER_KEY = /^asv_order_[0-9]{12}_[A-Z0-9]{4}$/;
@@ -458,10 +458,11 @@ async function staffLogin(b: any, ip: string) {
   return { token: await sign({ k: "st", v: c.staffVer, exp: Date.now() + 30 * DAY }) };
 }
 async function staffOk(t: any) { const c = await conf(); return !!(t && t.k === "st" && c.staffHash && t.v === c.staffVer); }
-// スタッフに見せる注文（金額・メール・住所・電話は外す）
+// スタッフに見せる注文（売上は見せる。単価・原価・経理・メール・住所・電話は外す）
 function staffOrder(k: string, v: any) {
   const c = v.customer || {};
-  return { key: k, no: v.no, at: v.at, name: c.name || "", kumi: c.kumi || "", due: c.due || "", use: c.use || "", memo: c.memo || "", consult: v.consult ? { state: v.consult.state } : null,
+  const sales = (v.items || []).reduce((a: number, i: any) => a + (+i.unit || 0) * (+i.qty || 0), 0) - (+v.discount || 0); // 管理画面の経理と同じ（税別・値引き後・送料抜き）
+  return { key: k, no: v.no, at: v.at, sales, name: c.name || "", kumi: c.kumi || "", due: c.due || "", use: c.use || "", memo: c.memo || "", consult: v.consult ? { state: v.consult.state } : null,
     items: (v.items || []).map((i: any) => ({ name: i.name, variant: i.variant || "", color: i.color || "", qty: i.qty, lead: i.lead || "", note: i.note || "", files: (i.files || []).map((f: any) => ({ key: f.key, name: f.name, type: f.type })) })) };
 }
 async function staffApi(a: string, b: any) {

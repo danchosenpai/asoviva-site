@@ -258,7 +258,7 @@
       (GATE ? (GATE.set ? "<br>設定済み（" + dt(GATE.at) + "）" : "<br><b style='color:var(--red)'>まだ設定されていません。設定するまで、注文ページは「準備中」と表示されます。</b>") : "<br>サーバーの準備ができると設定できます。") + "</p>" +
       "<form data-f='gate' style='display:flex;gap:8px'><input name='pw' type='text' autocomplete='off' minlength='6' placeholder='新しいパスワード（6文字以上）' style='" + IN + "' required><button type='submit' class='btn' style='white-space:nowrap'>設定する</button></form></div>" +
       "<div class='hcard' style='max-width:560px;margin-bottom:16px'><h3 style='margin:0 0 6px'>スタッフ用パスワード</h3>" +
-      "<p class='muted small' style='margin:0 0 10px'>スタッフ用ページ（<a href='" + STAFF + "' target='_blank' rel='noopener'>" + esc(STAFF.replace(/^https?:\/\//, "")) + "</a>）に入るためのパスワードです。スタッフ用ページでは、注文内容・添付・デザイン案・メッセージを扱えます。金額・経理・お客様のメールや住所は表示しません。変えると、前のパスワードで入っていた人はもう一度入れ直しになります（入力ミスでロックされたときも、変えると解除されます）。" +
+      "<p class='muted small' style='margin:0 0 10px'>スタッフ用ページ（<a href='" + STAFF + "' target='_blank' rel='noopener'>" + esc(STAFF.replace(/^https?:\/\//, "")) + "</a>）に入るためのパスワードです。スタッフ用ページでは、注文内容・添付・デザイン案・メッセージを扱え、売上も見られます。単価・経理・お客様のメールや住所は表示しません。変えると、前のパスワードで入っていた人はもう一度入れ直しになります（入力ミスでロックされたときも、変えると解除されます）。" +
       (GATE && GATE.staff ? (GATE.staff.set ? "<br>設定済み（" + dt(GATE.staff.at) + "）" : "<br><b style='color:var(--red)'>まだ設定されていません。</b>") : "") + "</p>" +
       "<form data-f='staffpw' style='display:flex;gap:8px'><input name='pw' type='text' autocomplete='off' minlength='4' placeholder='新しいパスワード（4文字以上）' style='" + IN + "' required><button type='submit' class='btn' style='white-space:nowrap'>設定する</button></form></div>" +
       "<div class='hcard' style='max-width:560px;margin-bottom:16px'><h3 style='margin:0 0 6px'>クーポンを作る</h3>" +
