@@ -56,6 +56,22 @@
 
   /* ---------- 一覧 ---------- */
   function fileTile(f) { return "<a href='#' data-a='file' data-f='" + esc(f.key) + "' data-n='" + esc(f.name) + "' style='display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--line);border-radius:6px;font-size:10px;overflow:hidden;text-align:center;text-decoration:none'>" + esc(String(f.name).slice(-14)) + "</a>"; }
+  // 添付・デザイン案の小さい画像を自動で出す（読み込んだものは覚えておき、描き直しても取り直さない）
+  var THUMB = {};
+  function thumbs() {
+    [].forEach.call(app.querySelectorAll("[data-a='file']"), function (t) {
+      var k = t.getAttribute("data-f"), n = t.getAttribute("data-n") || "";
+      var show = function (src) { if (src) t.innerHTML = "<img src='" + src + "' alt='' style='width:100%;height:100%;object-fit:cover'>"; };
+      if (THUMB[k] !== undefined) return show(THUMB[k]);
+      THUMB[k] = "";
+      api("st_get", { key: k }).then(function (j) { return j.value; }).then(function (v) {
+        if (!v) return;
+        var src = v.thumb || (/^image\//.test(v.type || "") ? (v.data || v.url) : "");
+        if (src) { THUMB[k] = src; return show(src); }
+        if (window.AIView && AIView.isVector(n) && (v.data || v.url)) return AIView.render(v.data || v.url, { max: 300, name: n }).then(function (r) { THUMB[k] = r.canvas.toDataURL("image/png"); show(THUMB[k]); });
+      }).catch(function () {});
+    });
+  }
   function view() {
     var O = D.orders.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
     var rows = S.show === "open" ? O.filter(function (r) { return isOpen(r.key); }) : O, nOpen = O.filter(function (r) { return isOpen(r.key); }).length;
@@ -65,6 +81,7 @@
     h += rows.map(card).join("");
     app.innerHTML = h + "</section>";
     [].forEach.call(app.querySelectorAll("[data-chatbox]"), function (b) { b.scrollTop = b.scrollHeight; });
+    thumbs();
   }
   function card(r) {
     var k = r.key, s = st(k), m = D.msgs[sfx(k)] || [], pr = D.proof[k], ap = D.appr[sfx(k)], tr = D.track[k];

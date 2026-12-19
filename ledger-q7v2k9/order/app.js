@@ -54,6 +54,22 @@
     var n = O.filter(function (r) { return st(r.key) === "新規"; }).length;
     return "<div class='tabs' style='padding-left:0;margin-bottom:16px'>" + [["orders", "注文" + (n ? "（新規 " + n + "）" : "")], ["items", "商品・価格"], ["acct", "経理"], ["coupons", "クーポン・入場"], ["settings", "設定"]].map(function (t) { return "<a href='#' data-a='tab' data-v='" + t[0] + "'" + (S.tab === t[0] ? " class='on'" : "") + ">" + t[1] + "</a>"; }).join("") + "</div>";
   }
+  // 添付・デザイン案の小さい画像を自動で出す（読み込んだものは覚えておき、描き直しても取り直さない）
+  var THUMB = {};
+  function thumbs() {
+    [].forEach.call(app.querySelectorAll("[data-a='file']"), function (t) {
+      var k = t.getAttribute("data-f"), n = t.getAttribute("data-n") || "";
+      var show = function (src) { if (src) t.innerHTML = "<img src='" + src + "' alt='' style='width:100%;height:100%;object-fit:cover'>"; };
+      if (THUMB[k] !== undefined) return show(THUMB[k]);
+      THUMB[k] = "";
+      A.load(k).then(function (v) {
+        if (!v) return;
+        var src = v.thumb || (/^image\//.test(v.type || "") ? (v.data || v.url) : "");
+        if (src) { THUMB[k] = src; return show(src); }
+        if (window.AIView && AIView.isVector(n) && (v.data || v.url)) return AIView.render(v.data || v.url, { max: 300, name: n }).then(function (r) { THUMB[k] = r.canvas.toDataURL("image/png"); show(THUMB[k]); });
+      }).catch(function () {});
+    });
+  }
   function view() {
     var h = A.bar("order", "アトリエ") + (A.status.ok === false ? "<p class='err'>" + esc(A.status.error) + "</p>" : "") + "<section class='wrap'>";
     var y = String(new Date().getFullYear()), live = O.filter(function (r) { return st(r.key) !== "キャンセル"; });
@@ -70,6 +86,7 @@
     if (S.tab === "acct") h += acctView();
     app.innerHTML = h + "</section>";
     [].forEach.call(app.querySelectorAll("[data-chatbox]"), function (b) { b.scrollTop = b.scrollHeight; });
+    thumbs();
   }
 
   function orders() {
