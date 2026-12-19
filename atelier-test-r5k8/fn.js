@@ -99,7 +99,7 @@
       var design = (+st.designFee || 0) * qty, outsource = acct.designer ? Math.min(design, (+acct.rate || 0) * qty) : 0;
       var base = sales - fee - cost - design, pool = Math.round(base * (+st.sharePool || 0) / 100), yuki = Math.round(base * (+st.shareYuki || 0) / 100);
       var mitsui = base - pool - yuki;
-      return { qty, sales, fee, cost, design, outsource, base, pool, yuki, mitsui, mitsuiTotal: mitsui + design - outsource, estimated, feeReal };
+      return { qty, sales, fee, cost, design, outsource, base, pool, yuki, mitsui, designNet: design - outsource, estimated, feeReal };
     }
     function lineName(i) {
       var o = [i.variant, i.color].filter(function(x) {
@@ -705,7 +705,7 @@ ${SITE}/ledger-q7v2k9/order/`);
       return { unit: i.unit, qty: i.qty, listCost: it ? P.listCost(it, vi) : 0 };
     }) };
     const x = P.split(o, (meta?.acct || {})[k], st);
-    return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsuiTotal, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
+    return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsui, design: x.designNet, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
   }
   async function staffApi(a, b) {
     if (a === "st_data") {

@@ -474,7 +474,7 @@ function staffSplit(k: string, v: any, meta: any, shop: any) {
     return { unit: i.unit, qty: i.qty, listCost: it ? P.listCost(it, vi) : 0 };
   }) };
   const x = P.split(o, (meta?.acct || {})[k], st);
-  return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsuiTotal, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
+  return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsui, design: x.designNet, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
 }
 async function staffApi(a: string, b: any) {
   if (a === "st_data") {

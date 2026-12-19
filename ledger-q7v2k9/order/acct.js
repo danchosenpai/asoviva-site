@@ -5,7 +5,7 @@
   "use strict";
   var A = window.ASV, G = window.GLPricing;
   var PAID = ["入金確認", "デザイン中", "製作中", "発送済み", "完了"]; // 売上として数える状況（入金確認以降）
-  var KEYS = ["sales", "fee", "cost", "design", "outsource", "base", "pool", "yuki", "mitsui", "mitsuiTotal"];
+  var KEYS = ["sales", "fee", "cost", "design", "outsource", "base", "pool", "yuki", "mitsui", "designNet"];
 
   // 1件の分け方。古い注文にはサイトの原価が記録されていないので、いまの商品データから補う
   function split(r, meta, shop) {
