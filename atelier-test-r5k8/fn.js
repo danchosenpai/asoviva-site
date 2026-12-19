@@ -89,9 +89,10 @@
           estimated = true;
           real = Math.round((+it.listCost || 0) * (+st.costRatio || 0) / 100);
         }
+        var made = acct.made && +acct.made[i] > 0 ? +acct.made[i] : q;
         qty += q;
         sales += (+it.unit || 0) * q;
-        cost += real * q;
+        cost += real * made;
       });
       sales -= +order.discount || 0;
       var feeReal = !acct.noFee && acct.stripeFee != null && acct.stripeFee !== "";

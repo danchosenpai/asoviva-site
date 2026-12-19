@@ -70,7 +70,8 @@
     (order.items || []).forEach(function (it, i) {
       var q = +it.qty || 0, real = acct.cost && acct.cost[i] != null && acct.cost[i] !== "" ? +acct.cost[i] : null;
       if (real == null) { estimated = true; real = Math.round(((+it.listCost || 0) * (+st.costRatio || 0)) / 100); }
-      qty += q; sales += (+it.unit || 0) * q; cost += real * q;
+      var made = acct.made && +acct.made[i] > 0 ? +acct.made[i] : q; // 予備を多めに作ったときは、作った数ぶんの原価
+      qty += q; sales += (+it.unit || 0) * q; cost += real * made;
     });
     sales -= +order.discount || 0;
     var feeReal = !acct.noFee && acct.stripeFee != null && acct.stripeFee !== "";
