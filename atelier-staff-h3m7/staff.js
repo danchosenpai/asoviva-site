@@ -38,7 +38,7 @@
     var y = S.year, m = S.month, ys = O.map(function (r) { return jst(r.at).slice(0, 4); }).concat([String(new Date().getFullYear())]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().reverse();
     var rs = O.filter(function (r) { var t = jst(r.at); return counted(r) && t.slice(0, 4) === y && (!m || t.slice(5, 7) === m); });
     var T = { sales: 0, base: 0, pool: 0, yuki: 0, mitsui: 0 }, est = 0; rs.forEach(function (r) { Object.keys(T).forEach(function (k) { T[k] += r.x[k]; }); if (r.x.estimated) est++; });
-    var x0 = (O[0] && O[0].x) || { pct: [30, 35, 35], costRatio: 50, designFee: 800 }, pc = x0.pct;
+    var x0 = (O[0] && O[0].x) || (function (d) { return { pct: [d.sharePool, d.shareYuki, d.shareMitsui], costRatio: d.costRatio, designFee: d.designFee }; })(window.GLPricing.DEF), pc = x0.pct;
     var cell = function (l, v) { return "<div><p>" + l + "</p><b>" + yen(v) + "</b></div>"; };
     return "<div style='display:flex;gap:8px;margin:0 0 12px'><select data-a='year' style='" + B + "'>" + ys.map(function (v) { return "<option" + (v === y ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select>" +
       "<select data-a='month' style='" + B + "'><option value=''>1年分</option>" + ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"].map(function (v) { return "<option value='" + v + "'" + (v === m ? " selected" : "") + ">" + (+v) + "月</option>"; }).join("") + "</select></div>" +

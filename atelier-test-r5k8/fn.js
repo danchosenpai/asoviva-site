@@ -24,8 +24,8 @@
       boxPer: 300,
       designFee: 800,
       sharePool: 30,
-      shareYuki: 35,
-      shareMitsui: 35,
+      shareYuki: 40,
+      shareMitsui: 30,
       costRatio: 50
     };
     function settings(st) {
@@ -644,6 +644,118 @@ ${o.coupon.label}\uFF1A\u2212${yen(o.discount)}` : ""}${o.ship ? `
     await kvPut("asv_oconf", { ...c, gateSalt: salt, gateHash: await sha(salt + "|" + pw), gateVer: (c.gateVer || 0) + 1, gateAt: (/* @__PURE__ */ new Date()).toISOString() });
     return { ok: true };
   }
+  var STAFF_STATUS = ["\u30C7\u30B6\u30A4\u30F3\u4E2D", "\u88FD\u4F5C\u4E2D"];
+  var ORDER_KEY = /^asv_order_[0-9]{12}_[A-Z0-9]{4}$/;
+  async function staffSet(b) {
+    const pw = String(b.password || "").normalize("NFKC").trim();
+    if (pw.length < 4) fail(400, "\u30D1\u30B9\u30EF\u30FC\u30C9\u306F4\u6587\u5B57\u4EE5\u4E0A\u306B\u3057\u3066\u304F\u3060\u3055\u3044");
+    const salt = b64u(crypto.getRandomValues(new Uint8Array(16))), c = await conf();
+    await kvPut("asv_oconf", { ...c, staffSalt: salt, staffHash: await sha(salt + "|" + pw), staffVer: (c.staffVer || 0) + 1, staffAt: (/* @__PURE__ */ new Date()).toISOString() });
+    await kvPut("asv_otp_rl_staff_fail", { t: [] });
+    return { ok: true };
+  }
+  async function staffLogin(b, ip) {
+    await limit("asv_otp_rl_staff_" + (await sha(ip)).slice(0, 32), 5, 6e5);
+    const fk = "asv_otp_rl_staff_fail", fr = await kvGet(fk) || {}, fails = (fr.t || []).filter((x) => Date.now() - x < DAY);
+    if (fails.length >= 30) fail(429, "\u30ED\u30C3\u30AF\u4E2D\u3067\u3059\u3002\u7BA1\u7406\u8005\u306B\u9023\u7D61\u3057\u3066\u304F\u3060\u3055\u3044");
+    const c = await conf();
+    if (!c.staffHash) fail(503, "\u30B9\u30BF\u30C3\u30D5\u7528\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u307E\u3060\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093");
+    if (!same(c.staffHash, await sha(c.staffSalt + "|" + String(b.password || "").normalize("NFKC").trim()))) {
+      fails.push(Date.now());
+      await kvPut(fk, { t: fails });
+      if (fails.length >= 30 && ADMINS[0]) {
+        try {
+          await sendMail(ADMINS[0], "\u30A2\u30C8\u30EA\u30A8\u306E\u30B9\u30BF\u30C3\u30D5\u30DA\u30FC\u30B8\u304C\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3057\u305F", `\u30B9\u30BF\u30C3\u30D5\u7528\u30D1\u30B9\u30EF\u30FC\u30C9\u306E\u5165\u529B\u30DF\u30B9\u304C24\u6642\u9593\u306730\u56DE\u3092\u8D85\u3048\u305F\u305F\u3081\u3001\u30B9\u30BF\u30C3\u30D5\u30DA\u30FC\u30B8\u3092\u30ED\u30C3\u30AF\u3057\u307E\u3057\u305F\u3002
+\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3051\u308C\u3070\u3001\u7BA1\u7406\u753B\u9762\u306E\u300C\u30AF\u30FC\u30DD\u30F3\u30FB\u5165\u5834\u300D\u3067\u30B9\u30BF\u30C3\u30D5\u7528\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5909\u3048\u3066\u304F\u3060\u3055\u3044\uFF08\u5909\u3048\u308B\u3068\u30ED\u30C3\u30AF\u3082\u89E3\u9664\u3055\u308C\u307E\u3059\uFF09\u3002
+${SITE}/ledger-q7v2k9/order/`);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+      fail(403, "\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u9055\u3044\u307E\u3059");
+    }
+    return { token: await sign({ k: "st", v: c.staffVer, exp: Date.now() + 30 * DAY }) };
+  }
+  async function staffOk(t) {
+    const c = await conf();
+    return !!(t && t.k === "st" && c.staffHash && t.v === c.staffVer);
+  }
+  function staffOrder(k, v) {
+    const c = v.customer || {};
+    const sales = (v.items || []).reduce((a, i) => a + (+i.unit || 0) * (+i.qty || 0), 0) - (+v.discount || 0);
+    return {
+      key: k,
+      no: v.no,
+      at: v.at,
+      sales,
+      name: c.name || "",
+      kumi: c.kumi || "",
+      due: c.due || "",
+      use: c.use || "",
+      memo: c.memo || "",
+      consult: v.consult ? { state: v.consult.state } : null,
+      items: (v.items || []).map((i) => ({ name: i.name, variant: i.variant || "", color: i.color || "", qty: i.qty, lead: i.lead || "", note: i.note || "", files: (i.files || []).map((f) => ({ key: f.key, name: f.name, type: f.type })) }))
+    };
+  }
+  function staffSplit(k, v, meta, shop) {
+    const items = shop?.items || [], st = settingsOf(shop);
+    const o = { discount: v.discount, ship: v.ship, tax: v.tax, items: (v.items || []).map((i) => {
+      if (i.listCost != null) return i;
+      const it = items.find((x2) => x2.id === i.id), vi = it && it.v ? it.v.map((x2) => x2[0]).indexOf(i.variant) : -1;
+      return { unit: i.unit, qty: i.qty, listCost: it ? P.listCost(it, vi) : 0 };
+    }) };
+    const x = P.split(o, (meta?.acct || {})[k], st);
+    return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsuiTotal, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
+  }
+  async function staffApi(a, b) {
+    if (a === "st_data") {
+      const [rows, meta, appr, msg, shop] = await Promise.all([kvList("asv_order_"), kvGet("asv_order_meta"), kvList("asv_oappr_"), kvList("asv_omsg_"), loadShop()]);
+      const m = meta || {}, by = (x, n) => Object.fromEntries(x.map((r) => [r.key.slice(n), r.value]));
+      return {
+        orders: rows.filter((r) => ORDER_KEY.test(r.key) && r.value && r.value.items).map((r) => ({ ...staffOrder(r.key, r.value), x: staffSplit(r.key, r.value, meta, shop) })),
+        status: m.status || {},
+        proof: m.proof || {},
+        track: Object.fromEntries(Object.entries(m.track || {}).map(([k, t]) => [k, { carrier: t?.carrier || "", no: t?.no || "" }])),
+        appr: by(appr, 10),
+        msgs: Object.fromEntries(msg.map((r) => [r.key.slice(9), r.value && r.value.m || []])),
+        statuses: STAFF_STATUS
+      };
+    }
+    if (a === "st_get") {
+      const key = String(b.key || "");
+      if (!/^asv_o(file|proof)_[0-9]{12}_[A-Z0-9]{4}_/.test(key)) fail(400, "\u30D5\u30A1\u30A4\u30EB\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093");
+      return { value: await withUrl(await kvGet(key)) };
+    }
+    const order = String(b.order || "");
+    if (!ORDER_KEY.test(order) || !await kvGet(order)) fail(404, "\u6CE8\u6587\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093");
+    if (a === "st_status") {
+      if (!STAFF_STATUS.includes(b.status)) fail(400, "\u3053\u306E\u72B6\u6CC1\u306B\u306F\u5909\u3048\u3089\u308C\u307E\u305B\u3093");
+      const m = await kvGet("asv_order_meta") || {};
+      m.status = { ...m.status || {}, [order]: b.status };
+      await kvPut("asv_order_meta", m);
+      return { ok: true };
+    }
+    if (a === "st_proof_file") {
+      const key = String(b.key || ""), mt = key.match(/^asv_oproof_([0-9]{12}_[A-Z0-9]{4})_[0-9]{1,3}_[0-9]{1,2}$/);
+      if (!mt || "asv_order_" + mt[1] !== order) fail(400, "\u30D5\u30A1\u30A4\u30EB\u306E\u540D\u524D\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093");
+      if (typeof b.data !== "string" || !/^data:image\/jpeg;base64,/.test(b.data) || b.data.length > 8 * MB) fail(400, "\u753B\u50CF\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F");
+      await kvPut(key, await storeHeavy(key, { name: str(b.name, 200), type: "image/jpeg", data: b.data, thumb: typeof b.thumb === "string" && b.thumb.length < MB ? b.thumb : "" }));
+      return { ok: true };
+    }
+    if (a === "st_proof") {
+      const m = await kvGet("asv_order_meta") || {}, cur = (m.proof || {})[order], v = cur ? cur.v + 1 : 1;
+      if (+b.v !== v) fail(409, "\u307B\u304B\u306E\u4EBA\u304C\u30C7\u30B6\u30A4\u30F3\u6848\u3092\u9001\u308A\u307E\u3057\u305F\u3002\u30DA\u30FC\u30B8\u3092\u8AAD\u307F\u8FBC\u307F\u76F4\u3057\u3066\u304F\u3060\u3055\u3044");
+      const sfx = order.slice(10), files = (Array.isArray(b.files) ? b.files : []).slice(0, 10).map((f) => ({ key: String(f.key || ""), name: str(f.name, 200), type: "image/jpeg" })).filter((f) => f.key.startsWith(`asv_oproof_${sfx}_${v}_`));
+      if (!files.length) fail(400, "\u30C7\u30B6\u30A4\u30F3\u6848\u306E\u753B\u50CF\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044");
+      const note = str(b.note, 2e3);
+      m.proof = { ...m.proof || {}, [order]: { v, files, note, at: (/* @__PURE__ */ new Date()).toISOString(), by: "staff" } };
+      await kvPut("asv_order_meta", m);
+      const mm = await postMsg(order, "a", `\u30C7\u30B6\u30A4\u30F3\u6848\uFF08\u7B2C${v}\u7248\uFF09\u3092\u304A\u9001\u308A\u3057\u307E\u3057\u305F\u3002\u30DE\u30A4\u30DA\u30FC\u30B8\u3067\u3054\u78BA\u8A8D\u306E\u3046\u3048\u3001\u300C\u3053\u306E\u5185\u5BB9\u3067\u9032\u3081\u308B\u300D\u304B\u300C\u4FEE\u6B63\u3092\u304A\u9858\u3044\u3059\u308B\u300D\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002` + (note ? "\n\n" + note : ""));
+      return { ok: true, proof: m.proof[order], m: mm };
+    }
+    if (a === "st_msg") return { m: await postMsg(order, "a", b.text) };
+    fail(400, "unknown action");
+  }
   var normCode = (c) => c.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
   async function resolveCoupon(raw, email, st) {
     const code = normCode(raw);
@@ -832,7 +944,12 @@ ${MYPAGE}${FOOT}`;
       }
       if (a === "guest") return out(await guest(b, ip));
       if (a === "checkout") return out(await checkout(b, await unsign(b.token)));
+      if (a === "staff_login") return out(await staffLogin(b, ip));
       const s = await unsign(b.token);
+      if (a.startsWith("st_")) {
+        if (!await staffOk(s)) fail(401, "\u30B9\u30BF\u30C3\u30D5\u7528\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044");
+        return out(await staffApi(a, b));
+      }
       if (!s || s.k !== "s" && s.k !== "g") fail(401, "\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044");
       const email = s.e, isGuest = s.k === "g";
       const mine = async (order) => {
@@ -926,8 +1043,9 @@ ${rec.comment || ""}
       if (a === "gate_set") return out(await gateSet(b));
       if (a === "gate_info") {
         const c = await conf();
-        return out({ set: !!c.gateHash, at: c.gateAt || null });
+        return out({ set: !!c.gateHash, at: c.gateAt || null, staff: { set: !!c.staffHash, at: c.staffAt || null } });
       }
+      if (a === "staff_set") return out(await staffSet(b));
       if (a === "kv_del") {
         if (!adminKey(b.key)) fail(400, "key");
         await kvDel(b.key);

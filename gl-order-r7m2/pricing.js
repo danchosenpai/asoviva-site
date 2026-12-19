@@ -7,7 +7,7 @@
     // 経理：デザイン費（1個あたり）、分配の割合（%）、実際の原価が未入力のときの見込み（サイトの原価×costRatio%）
     // 送料：100サイズ1箱あたり shipping 円。商品ごとの「1箱に入る数」（item.box）がなければ boxPer 個
     boxPer: 300,
-    designFee: 800, sharePool: 30, shareYuki: 35, shareMitsui: 35, costRatio: 50 };
+    designFee: 800, sharePool: 30, shareYuki: 40, shareMitsui: 30, costRatio: 50 };
 
   // 設定の初期値を補う
   function settings(st) { var s = {}, k; for (k in DEF) s[k] = DEF[k]; for (k in st || {}) if (st[k] != null && st[k] !== "") s[k] = st[k]; return s; }

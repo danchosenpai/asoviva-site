@@ -170,7 +170,7 @@
       field("1人がご紹介できる組数", "refMax", s.refMax == null ? 5 : s.refMax, "number") +
       "<h3 style='margin:18px 0 8px'>経理</h3>" +
       field("デザイン費（1個あたり・円）三井の分", "designFee", s.designFee == null ? 800 : s.designFee, "number") +
-      "<div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px'>" + field("会社プール（%）", "sharePool", s.sharePool == null ? 30 : s.sharePool, "number") + field("優希（%）", "shareYuki", s.shareYuki == null ? 35 : s.shareYuki, "number") + field("三井（%）", "shareMitsui", s.shareMitsui == null ? 35 : s.shareMitsui, "number") + "</div>" +
+      "<div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px'>" + field("会社プール（%）", "sharePool", s.sharePool == null ? window.GLPricing.DEF.sharePool : s.sharePool, "number") + field("優希（%）", "shareYuki", s.shareYuki == null ? window.GLPricing.DEF.shareYuki : s.shareYuki, "number") + field("三井（%）", "shareMitsui", s.shareMitsui == null ? window.GLPricing.DEF.shareMitsui : s.shareMitsui, "number") + "</div>" +
       field("原価が未入力のときの見込み（サイトの原価の何%か）", "costRatio", s.costRatio == null ? 50 : s.costRatio, "number") +
       "<label style='display:block;margin:0 0 10px'><span class='muted small'>価格に含める決済手数料（%）Stripeは3.6%。0なら含めない</span><input name='feeRate' type='number' step='0.1' min='0' max='20' value='" + esc(s.feeRate == null ? 3.6 : s.feeRate) + "' style='" + IN + "'></label>" +
       "<label class='chk' style='display:flex;gap:8px;align-items:center;margin:4px 0 16px'><input type='checkbox' name='stripe'" + (s.stripe ? " checked" : "") + "> 注文時にStripeで支払ってもらう（Stripeの設定が終わってからオンにする）</label>" +
