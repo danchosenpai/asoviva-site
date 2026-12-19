@@ -90,7 +90,7 @@
             "</td><td>" + i.qty + "</td><td>" + (i.consult && !i.quoted ? "相談中" : yen(i.unit)) + "</td><td>" + (i.consult && !i.quoted ? "—" : yen(i.unit * i.qty)) + "</td></tr>";
         }).join("") + (v.discount ? "<tr><td>" + esc(v.coupon ? v.coupon.label : "値引き") + (v.referral ? "<br><span class='muted small'>紹介者：" + esc(v.referral.by) + "　" + (v.referral.rewarded ? "お礼クーポン " + esc(v.referral.rewarded) + " 発行済み" : "入金確認でお礼クーポンを自動発行") + "</span>" : "") + "</td><td></td><td></td><td>−" + yen(v.discount) + "</td></tr>" : "") +
           "<tr><th style='text-align:left'>合計（税別）</th><td></td><td></td><td><b>" + yen(v.total - (v.discount || 0)) + "</b></td></tr></table>" +
-        (nf ? "<p class='muted small' style='margin-top:6px'>添付 " + nf + "点。画像を押すと保存できます。</p>" : "") +
+        (nf ? "<p class='muted small' style='margin-top:6px'>添付 " + nf + "点。画像を押すと大きく表示され、保存できます。</p>" : "") +
         extra(r) +
         "<p style='margin-top:12px'><textarea data-a='memo' data-k='" + r.key + "' placeholder='社内メモ（お客さんには見えません）' style='width:100%;min-height:60px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + esc((M.memo || {})[r.key] || "") + "</textarea></p>" +
         "<p style='margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><select data-a='status' data-k='" + r.key + "' style='padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit'>" + STATUS.map(function (x) { return "<option" + (x === s ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
@@ -333,7 +333,7 @@
     if (a === "sum") { var r = O.filter(function (x) { return x.key === k; })[0]; (navigator.clipboard ? navigator.clipboard.writeText(r.value.summary || "") : Promise.reject()).then(function () { A.toast("注文内容をコピーしました"); }).catch(function () { A.toast("コピーできませんでした"); }); }
     if (a === "file") {
       e.preventDefault(); var fk = t.getAttribute("data-f");
-      if (t.dataset.url) { var dl = document.createElement("a"); dl.href = t.dataset.url; dl.download = t.getAttribute("data-n"); document.body.appendChild(dl); dl.click(); dl.remove(); return; }
+      if (t.dataset.url) return window.FileViewer.open({ data: t.dataset.url, name: t.getAttribute("data-n"), type: t.dataset.type });
       t.textContent = "読み込み中…";
       A.load(fk).then(function (v) {
         if (!v) throw 0;
@@ -341,7 +341,7 @@
         if (v.url) return fetch(v.url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { v.data = fr.result; res(v); }; fr.readAsDataURL(b); }); });
         if (v.archived) { A.toast("原本は保管庫にあります（納品から半年たったため）。必要ならClaudeに「保管庫から戻して」と頼んでください"); if (v.thumb) { v.data = v.thumb; v.type = "image/jpeg"; return v; } }
         throw 0;
-      }).then(function (v) { t.dataset.url = v.data; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)) + "<br>保存"; A.toast("もう一度押すと保存できます");
+      }).then(function (v) { t.dataset.url = v.data; t.dataset.type = v.type || ""; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)); window.FileViewer.open({ data: v.data, name: v.name, type: v.type });
         if (!/^image\//.test(v.type) && window.AIView && AIView.isVector(v.name)) AIView.render(v.data, { max: 300, name: v.name }).then(function (r) { t.innerHTML = "<img src='" + r.canvas.toDataURL("image/png") + "' alt='' style='width:100%;height:100%;object-fit:contain;background:#fff'>"; }).catch(function () {}); }).catch(function () { t.textContent = "読み込めません"; });
     }
     if (a === "up" || a === "down") { var j = a === "up" ? i - 1 : i + 1; if (j < 0 || j >= SH.items.length) return; var x = SH.items[i]; SH.items[i] = SH.items[j]; SH.items[j] = x; save("並び順を保存しました"); }

@@ -128,7 +128,7 @@
     if (a === "show") { e.preventDefault(); S.show = t.getAttribute("data-v"); view(); }
     if (a === "file") {
       e.preventDefault(); var fk = t.getAttribute("data-f");
-      if (t.dataset.url) { var dl = document.createElement("a"); dl.href = t.dataset.url; dl.download = t.getAttribute("data-n"); document.body.appendChild(dl); dl.click(); dl.remove(); return; }
+      if (t.dataset.url) return window.FileViewer.open({ data: t.dataset.url, name: t.getAttribute("data-n"), type: t.dataset.type });
       t.textContent = "読み込み中…";
       api("st_get", { key: fk }).then(function (j) {
         var v = j.value; if (!v) throw 0;
@@ -137,7 +137,7 @@
         if (v.archived && v.thumb) { toast("原本は保管庫にあります（納品から半年たったため）。縮小版を表示します"); v.data = v.thumb; v.type = "image/jpeg"; return v; }
         throw 0;
       }).then(function (v) {
-        t.dataset.url = v.data; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)) + "<br>保存"; toast("もう一度押すと保存できます");
+        t.dataset.url = v.data; t.dataset.type = v.type || ""; t.innerHTML = /^image\//.test(v.type) ? "<img src='" + v.data + "' alt='' style='width:100%;height:100%;object-fit:cover'>" : esc(v.name.slice(-14)); window.FileViewer.open({ data: v.data, name: v.name, type: v.type });
         if (!/^image\//.test(v.type) && window.AIView && AIView.isVector(v.name)) AIView.render(v.data, { max: 300, name: v.name }).then(function (r) { t.innerHTML = "<img src='" + r.canvas.toDataURL("image/png") + "' alt='' style='width:100%;height:100%;object-fit:contain;background:#fff'>"; }).catch(function () {});
       }).catch(function () { t.textContent = "読み込めません"; });
     }
