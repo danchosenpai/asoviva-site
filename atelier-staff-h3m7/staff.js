@@ -1,6 +1,6 @@
 /* =========================================================
    GOODS LIST Atelier スタッフ用ページ
-   注文内容・添付・デザイン案・お客様とのメッセージを扱い、売上を見られる。単価・原価・経理・お客様のメール/住所/電話は出さない（サーバー側で外している）
+   注文内容・添付・デザイン案・お客様とのメッセージを扱い、売上と分配（会社プール・優希・三井）を見られる。単価・原価・お客様のメール/住所/電話は出さない（サーバー側で外している）
    入るにはスタッフ用パスワード（管理画面「クーポン・入場」で設定）。読み書きはすべてサーバー関数 order-api の st_* で行う
    ========================================================= */
 (function () {
@@ -8,7 +8,7 @@
   var C = window.LEDGER_CONFIG, FN = C.supabaseUrl + "/functions/v1/order-api", TKEY = "asv_staff_token";
   var HEAD = { "Content-Type": "application/json", apikey: C.anonKey, Authorization: "Bearer " + C.anonKey };
   var app = document.getElementById("app"), toastEl = document.getElementById("toast");
-  var S = { show: "open", year: String(new Date().getFullYear()) }, D = null;
+  var S = { show: "open", year: String(new Date().getFullYear()), month: "" }, D = null;
   var B = "padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit";
 
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
@@ -33,14 +33,18 @@
   function yen(n) { n = Math.round(n || 0); return (n < 0 ? "-¥" : "¥") + Math.abs(n).toLocaleString("ja-JP"); }
   function counted(r) { return PAID.indexOf(st(r.key)) >= 0; }
   function jst(s) { return new Date(new Date(s).getTime() + 9 * 3600000).toISOString(); } // 日本時間の年月で数える
+  // 売上と分配（管理画面の経理と同じ数え方。計算はサーバー側で order/acct.js と同じ式）
   function salesView(O) {
-    var y = S.year, ys = O.map(function (r) { return jst(r.at).slice(0, 4); }).concat([String(new Date().getFullYear())]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().reverse();
-    var inY = O.filter(function (r) { return counted(r) && jst(r.at).slice(0, 4) === y; }), tot = inY.reduce(function (a, r) { return a + r.sales; }, 0);
-    var months = []; for (var m = 1; m <= 12; m++) { var mm = pad(m), rs = inY.filter(function (r) { return jst(r.at).slice(5, 7) === mm; }); if (rs.length) months.push([m, rs.length, rs.reduce(function (a, r) { return a + r.sales; }, 0)]); }
-    var cm = y === String(new Date().getFullYear()) ? pad(new Date().getMonth() + 1) : "", cmS = inY.filter(function (r) { return jst(r.at).slice(5, 7) === cm; }).reduce(function (a, r) { return a + r.sales; }, 0);
-    return "<div style='display:flex;gap:8px;align-items:center;margin:0 0 10px'><select data-a='year' style='" + B + "'>" + ys.map(function (v) { return "<option" + (v === y ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select><span class='muted small'>入金確認以降の注文を、注文日で数えています（税別・値引き後・送料は含みません）</span></div>" +
-      "<div class='kpi'><div class='hl'><p>" + y + "年の売上</p><b>" + yen(tot) + "</b></div>" + (cm ? "<div><p>今月の売上</p><b>" + yen(cmS) + "</b></div>" : "") + "<div><p>件数</p><b>" + inY.length + "件</b></div></div>" +
-      (months.length ? "<table class='mini' style='width:100%;max-width:520px;margin:12px 0 18px'><tr><th style='text-align:left'>月</th><th>件数</th><th>売上</th></tr>" + months.map(function (x) { return "<tr><td style='text-align:left'>" + x[0] + "月</td><td>" + x[1] + "</td><td>" + yen(x[2]) + "</td></tr>"; }).join("") + "</table>" : "<p class='muted small' style='margin:12px 0 18px'>この年の売上はまだありません。</p>");
+    var y = S.year, m = S.month, ys = O.map(function (r) { return jst(r.at).slice(0, 4); }).concat([String(new Date().getFullYear())]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().reverse();
+    var rs = O.filter(function (r) { var t = jst(r.at); return counted(r) && t.slice(0, 4) === y && (!m || t.slice(5, 7) === m); });
+    var T = { sales: 0, base: 0, pool: 0, yuki: 0, mitsui: 0 }, est = 0; rs.forEach(function (r) { Object.keys(T).forEach(function (k) { T[k] += r.x[k]; }); if (r.x.estimated) est++; });
+    var x0 = (O[0] && O[0].x) || { pct: [30, 35, 35], costRatio: 50, designFee: 800 }, pc = x0.pct;
+    var cell = function (l, v) { return "<div><p>" + l + "</p><b>" + yen(v) + "</b></div>"; };
+    return "<div style='display:flex;gap:8px;margin:0 0 12px'><select data-a='year' style='" + B + "'>" + ys.map(function (v) { return "<option" + (v === y ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select>" +
+      "<select data-a='month' style='" + B + "'><option value=''>1年分</option>" + ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"].map(function (v) { return "<option value='" + v + "'" + (v === m ? " selected" : "") + ">" + (+v) + "月</option>"; }).join("") + "</select></div>" +
+      "<div class='kpi'>" + cell("売上（" + rs.length + "件）", T.sales) + "<div class='hl'><p>分配額</p><b>" + yen(T.base) + "</b></div>" + cell("会社プール " + pc[0] + "%", T.pool) + cell("優希 " + pc[1] + "%", T.yuki) + cell("三井（" + pc[2] + "%＋デザイン費）", T.mitsui) + "</div>" +
+      "<p class='muted small' style='margin:10px 0 18px'>入金確認以降の注文だけを、注文日で数えています（キャンセルは除く）。分配額＝売上（税別・値引き後）−決済手数料−原価−デザイン費（1個" + x0.designFee + "円）。送料・消費税は売上に含めません。" +
+      (est ? "<br><b>原価が未入力の注文が" + est + "件あり、見込み（サイトの原価の" + x0.costRatio + "%）で計算しています。</b>" : "") + "</p>";
   }
   function lineName(i) { return window.GLPricing ? window.GLPricing.lineName(i) : i.name; }
 
@@ -67,7 +71,7 @@
     if (ap && pr && ap.v !== pr.v) ap = null;
     var lastC = m.length && m[m.length - 1].f === "c";
     var h = "<details class='hcard' style='margin-bottom:12px' data-k='" + k + "'" + (S.opened === k ? " open" : "") + "><summary style='cursor:pointer;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap'>" +
-      "<b style='font-size:16px'>" + esc(r.name || "（名前なし）") + "</b><span class='muted small'>" + esc(r.no || "") + "　" + dt(r.at) + "</span><b>" + yen(r.sales) + "</b><span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" +
+      "<b style='font-size:16px'>" + esc(r.name || "（名前なし）") + "</b><span class='muted small'>" + esc(r.no || "") + "　" + dt(r.at) + "</span><b>" + yen(r.x.sales) + "</b><span class='tag" + (s === "新規" ? " inc" : "") + "'>" + esc(s) + "</span>" +
       (ap ? (ap.ok ? "<span class='tag inc'>デザインOK</span>" : "<span class='tag' style='color:#b3261e'>修正のお願い</span>") : "") + (lastC ? "<span class='tag inc'>お客様からメッセージ</span>" : "") + "</summary>";
     h += "<table class='mini' style='margin-top:12px;width:100%'>" + [["所属", r.kumi], ["お受け取り希望日", r.due ? r.due.replace(/-/g, "/") : "未定"], ["用途", r.use], ["全体のご要望", r.memo]].map(function (x) { return "<tr><th style='text-align:left;width:30%;white-space:normal'>" + x[0] + "</th><td style='text-align:left;white-space:normal'>" + (x[1] ? esc(x[1]).replace(/\n/g, "<br>") : "<span class='z'>—</span>") + "</td></tr>"; }).join("") + "</table>";
     h += "<table class='mini' style='margin-top:12px;width:100%'><tr><th style='text-align:left'>アイテム</th><th>数量</th></tr>" + r.items.map(function (i) {
@@ -118,6 +122,7 @@
   document.addEventListener("toggle", function (e) { var d = e.target; if (d.tagName === "DETAILS" && d.open) S.opened = d.getAttribute("data-k"); }, true);
   document.addEventListener("change", function (e) {
     var t = e.target; if (t.getAttribute("data-a") === "year") { S.year = t.value; return view(); }
+    if (t.getAttribute("data-a") === "month") { S.month = t.value; return view(); }
     if (t.getAttribute("data-a") !== "status") return;
     var k = t.getAttribute("data-k"), v = t.value; t.disabled = true;
     api("st_status", { order: k, status: v }).then(function () { D.status[k] = v; S.opened = k; view(); toast("状況を「" + v + "」にしました"); }).catch(function (x) { t.disabled = false; toast(x.message); });

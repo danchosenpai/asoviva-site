@@ -432,7 +432,7 @@ async function gateSet(b: any) {
   return { ok: true };
 }
 
-/* ---------- スタッフ（スタッフ用ページ：売上は見せる。経理・お客様の連絡先は見せない） ---------- */
+/* ---------- スタッフ（スタッフ用ページ：売上と分配は見せる。単価・原価・お客様の連絡先は見せない） ---------- */
 // パスワードは管理画面で設定（asv_oconf.staffHash）。短いパスワードでも総当たりできないよう、失敗は全体で1日30回まで
 const STAFF_STATUS = ["デザイン中", "製作中"]; // スタッフが変えられる状況
 const ORDER_KEY = /^asv_order_[0-9]{12}_[A-Z0-9]{4}$/;
@@ -458,18 +458,29 @@ async function staffLogin(b: any, ip: string) {
   return { token: await sign({ k: "st", v: c.staffVer, exp: Date.now() + 30 * DAY }) };
 }
 async function staffOk(t: any) { const c = await conf(); return !!(t && t.k === "st" && c.staffHash && t.v === c.staffVer); }
-// スタッフに見せる注文（売上は見せる。単価・原価・経理・メール・住所・電話は外す）
+// スタッフに見せる注文（売上と分配は見せる。単価・原価・メール・住所・電話は外す）
 function staffOrder(k: string, v: any) {
   const c = v.customer || {};
   const sales = (v.items || []).reduce((a: number, i: any) => a + (+i.unit || 0) * (+i.qty || 0), 0) - (+v.discount || 0); // 管理画面の経理と同じ（税別・値引き後・送料抜き）
   return { key: k, no: v.no, at: v.at, sales, name: c.name || "", kumi: c.kumi || "", due: c.due || "", use: c.use || "", memo: c.memo || "", consult: v.consult ? { state: v.consult.state } : null,
     items: (v.items || []).map((i: any) => ({ name: i.name, variant: i.variant || "", color: i.color || "", qty: i.qty, lead: i.lead || "", note: i.note || "", files: (i.files || []).map((f: any) => ({ key: f.key, name: f.name, type: f.type })) })) };
 }
+// 1件の分配（管理画面 order/acct.js の split と同じ計算。古い注文の原価はいまの商品データから補う）
+function staffSplit(k: string, v: any, meta: any, shop: any) {
+  const items = shop?.items || [], st = settingsOf(shop);
+  const o = { discount: v.discount, ship: v.ship, tax: v.tax, items: (v.items || []).map((i: any) => {
+    if (i.listCost != null) return i;
+    const it = items.find((x: any) => x.id === i.id), vi = it && it.v ? it.v.map((x: any) => x[0]).indexOf(i.variant) : -1;
+    return { unit: i.unit, qty: i.qty, listCost: it ? P.listCost(it, vi) : 0 };
+  }) };
+  const x = P.split(o, (meta?.acct || {})[k], st);
+  return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsuiTotal, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
+}
 async function staffApi(a: string, b: any) {
   if (a === "st_data") {
-    const [rows, meta, appr, msg] = await Promise.all([kvList("asv_order_"), kvGet("asv_order_meta"), kvList("asv_oappr_"), kvList("asv_omsg_")]);
+    const [rows, meta, appr, msg, shop] = await Promise.all([kvList("asv_order_"), kvGet("asv_order_meta"), kvList("asv_oappr_"), kvList("asv_omsg_"), loadShop()]);
     const m = meta || {}, by = (x: { key: string; value: any }[], n: number) => Object.fromEntries(x.map((r) => [r.key.slice(n), r.value]));
-    return { orders: rows.filter((r) => ORDER_KEY.test(r.key) && r.value && r.value.items).map((r) => staffOrder(r.key, r.value)),
+    return { orders: rows.filter((r) => ORDER_KEY.test(r.key) && r.value && r.value.items).map((r) => ({ ...staffOrder(r.key, r.value), x: staffSplit(r.key, r.value, meta, shop) })),
       status: m.status || {}, proof: m.proof || {}, track: Object.fromEntries(Object.entries(m.track || {}).map(([k, t]: [string, any]) => [k, { carrier: t?.carrier || "", no: t?.no || "" }])),
       appr: by(appr, 10), msgs: Object.fromEntries(msg.map((r) => [r.key.slice(9), (r.value && r.value.m) || []])), statuses: STAFF_STATUS };
   }
