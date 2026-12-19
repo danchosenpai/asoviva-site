@@ -11,7 +11,7 @@
 (function () {
   "use strict";
   var A = window.ASV, esc = A.esc, yen = A.yen, sum = A.sum, app = document.getElementById("app");
-  var SHOP = "asv_shop", META = "asv_order_meta", FORM = location.origin + "/gl-order-r7m2/";
+  var SHOP = "asv_shop", META = "asv_order_meta", FORM = location.origin + "/gl-order-r7m2/", STAFF = location.origin + "/atelier-staff-h3m7/";
   var DEF = window.SHOP_DEFAULT;
   var STATUS = ["新規", "見積もり済み", "入金確認", "デザイン中", "製作中", "発送済み", "完了", "キャンセル"];
   var ICONS = [["tapestry", "タペストリー"], ["scarf", "スカーフ"], ["tote", "トート"], ["towel", "タオル"], ["pouch", "ポーチ"], ["kinchaku", "巾着"], ["opera", "ストラップ"], ["ticket", "チケットファイル"], ["acsta", "アクスタ"], ["ackey", "アクキー"], ["mirror", "ミラー"], ["sticker", "ステッカー"], ["pcard", "ポストカード"], ["chat", "相談（吹き出し）"], ["box", "その他"]];
@@ -257,6 +257,10 @@
       "<p class='muted small' style='margin:0 0 10px'>注文ページとマイページに入るためのパスワードです。お客様にはDMなどで直接お伝えください。変えると、前のパスワードで入っていた人ももう一度入れ直しになります。" +
       (GATE ? (GATE.set ? "<br>設定済み（" + dt(GATE.at) + "）" : "<br><b style='color:var(--red)'>まだ設定されていません。設定するまで、注文ページは「準備中」と表示されます。</b>") : "<br>サーバーの準備ができると設定できます。") + "</p>" +
       "<form data-f='gate' style='display:flex;gap:8px'><input name='pw' type='text' autocomplete='off' minlength='6' placeholder='新しいパスワード（6文字以上）' style='" + IN + "' required><button type='submit' class='btn' style='white-space:nowrap'>設定する</button></form></div>" +
+      "<div class='hcard' style='max-width:560px;margin-bottom:16px'><h3 style='margin:0 0 6px'>スタッフ用パスワード</h3>" +
+      "<p class='muted small' style='margin:0 0 10px'>スタッフ用ページ（<a href='" + STAFF + "' target='_blank' rel='noopener'>" + esc(STAFF.replace(/^https?:\/\//, "")) + "</a>）に入るためのパスワードです。スタッフ用ページでは、注文内容・添付・デザイン案・メッセージを扱えます。金額・経理・お客様のメールや住所は表示しません。変えると、前のパスワードで入っていた人はもう一度入れ直しになります（入力ミスでロックされたときも、変えると解除されます）。" +
+      (GATE && GATE.staff ? (GATE.staff.set ? "<br>設定済み（" + dt(GATE.staff.at) + "）" : "<br><b style='color:var(--red)'>まだ設定されていません。</b>") : "") + "</p>" +
+      "<form data-f='staffpw' style='display:flex;gap:8px'><input name='pw' type='text' autocomplete='off' minlength='4' placeholder='新しいパスワード（4文字以上）' style='" + IN + "' required><button type='submit' class='btn' style='white-space:nowrap'>設定する</button></form></div>" +
       "<div class='hcard' style='max-width:560px;margin-bottom:16px'><h3 style='margin:0 0 6px'>クーポンを作る</h3>" +
       "<p class='muted small' style='margin:0 0 10px'>クーポンはすべて1回限りで、使ったコードは二度と使えません。1回の注文で使えるのは1つまで。値引きは最大" + yen(cap) + "（設定で変更）。紹介コードは会員ごとに自動で作られます。</p>" +
       "<form data-f='coupon'><div style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>" + field("コード（英数字・空なら自動）", "code", "") + field("割引（%）", "pct", 5, "number", "min='1' max='50' required") +
@@ -407,6 +411,11 @@
       var pw = f.pw.value.trim(); if (pw.length < 6) return A.toast("6文字以上にしてください");
       if (GATE && GATE.set && !confirm("入場パスワードを変えます。前のパスワードで入っていた人も、もう一度入れ直しになります。よろしいですか？")) return;
       A.api("gate_set", { password: pw }).then(function () { GATE = { set: true, at: new Date().toISOString() }; f.reset(); view(); A.toast("入場パスワードを設定しました"); }).catch(function (x) { A.toast(x.nofn ? "サーバーの準備ができていません" : x.message); });
+    }
+    if (kind === "staffpw") {
+      var sp = f.pw.value.trim(); if (sp.length < 4) return A.toast("4文字以上にしてください");
+      if (GATE && GATE.staff && GATE.staff.set && !confirm("スタッフ用パスワードを変えます。前のパスワードで入っていた人も、もう一度入れ直しになります。よろしいですか？")) return;
+      A.api("staff_set", { password: sp }).then(function () { GATE = GATE || {}; GATE.staff = { set: true, at: new Date().toISOString() }; f.reset(); view(); A.toast("スタッフ用パスワードを設定しました"); }).catch(function (x) { A.toast(x.nofn ? "サーバーの準備ができていません" : x.message); });
     }
     if (kind === "coupon") {
       var code = f.code.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);

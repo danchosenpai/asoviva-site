@@ -432,6 +432,83 @@ async function gateSet(b: any) {
   return { ok: true };
 }
 
+/* ---------- スタッフ（スタッフ用ページ：お金・お客様の連絡先は見せない） ---------- */
+// パスワードは管理画面で設定（asv_oconf.staffHash）。短いパスワードでも総当たりできないよう、失敗は全体で1日30回まで
+const STAFF_STATUS = ["デザイン中", "製作中"]; // スタッフが変えられる状況
+const ORDER_KEY = /^asv_order_[0-9]{12}_[A-Z0-9]{4}$/;
+async function staffSet(b: any) {
+  const pw = String(b.password || "").normalize("NFKC").trim();
+  if (pw.length < 4) fail(400, "パスワードは4文字以上にしてください");
+  const salt = b64u(crypto.getRandomValues(new Uint8Array(16))), c = await conf();
+  await kvPut("asv_oconf", { ...c, staffSalt: salt, staffHash: await sha(salt + "|" + pw), staffVer: (c.staffVer || 0) + 1, staffAt: new Date().toISOString() });
+  await kvPut("asv_otp_rl_staff_fail", { t: [] }); // 設定し直したらロックも解除
+  return { ok: true };
+}
+async function staffLogin(b: any, ip: string) {
+  await limit("asv_otp_rl_staff_" + (await sha(ip)).slice(0, 32), 5, 600000);
+  const fk = "asv_otp_rl_staff_fail", fr = (await kvGet(fk)) || {}, fails: number[] = (fr.t || []).filter((x: number) => Date.now() - x < DAY);
+  if (fails.length >= 30) fail(429, "ロック中です。管理者に連絡してください");
+  const c = await conf();
+  if (!c.staffHash) fail(503, "スタッフ用パスワードがまだ設定されていません");
+  if (!same(c.staffHash, await sha(c.staffSalt + "|" + String(b.password || "").normalize("NFKC").trim()))) {
+    fails.push(Date.now()); await kvPut(fk, { t: fails });
+    if (fails.length >= 30 && ADMINS[0]) { try { await sendMail(ADMINS[0], "アトリエのスタッフページがロックされました", `スタッフ用パスワードの入力ミスが24時間で30回を超えたため、スタッフページをロックしました。\n心当たりがなければ、管理画面の「クーポン・入場」でスタッフ用パスワードを変えてください（変えるとロックも解除されます）。\n${SITE}/ledger-q7v2k9/order/`); } catch (e) { console.error(e); } }
+    fail(403, "パスワードが違います");
+  }
+  return { token: await sign({ k: "st", v: c.staffVer, exp: Date.now() + 30 * DAY }) };
+}
+async function staffOk(t: any) { const c = await conf(); return !!(t && t.k === "st" && c.staffHash && t.v === c.staffVer); }
+// スタッフに見せる注文（金額・メール・住所・電話は外す）
+function staffOrder(k: string, v: any) {
+  const c = v.customer || {};
+  return { key: k, no: v.no, at: v.at, name: c.name || "", kumi: c.kumi || "", due: c.due || "", use: c.use || "", memo: c.memo || "", consult: v.consult ? { state: v.consult.state } : null,
+    items: (v.items || []).map((i: any) => ({ name: i.name, variant: i.variant || "", color: i.color || "", qty: i.qty, lead: i.lead || "", note: i.note || "", files: (i.files || []).map((f: any) => ({ key: f.key, name: f.name, type: f.type })) })) };
+}
+async function staffApi(a: string, b: any) {
+  if (a === "st_data") {
+    const [rows, meta, appr, msg] = await Promise.all([kvList("asv_order_"), kvGet("asv_order_meta"), kvList("asv_oappr_"), kvList("asv_omsg_")]);
+    const m = meta || {}, by = (x: { key: string; value: any }[], n: number) => Object.fromEntries(x.map((r) => [r.key.slice(n), r.value]));
+    return { orders: rows.filter((r) => ORDER_KEY.test(r.key) && r.value && r.value.items).map((r) => staffOrder(r.key, r.value)),
+      status: m.status || {}, proof: m.proof || {}, track: Object.fromEntries(Object.entries(m.track || {}).map(([k, t]: [string, any]) => [k, { carrier: t?.carrier || "", no: t?.no || "" }])),
+      appr: by(appr, 10), msgs: Object.fromEntries(msg.map((r) => [r.key.slice(9), (r.value && r.value.m) || []])), statuses: STAFF_STATUS };
+  }
+  if (a === "st_get") {
+    const key = String(b.key || "");
+    if (!/^asv_o(file|proof)_[0-9]{12}_[A-Z0-9]{4}_/.test(key)) fail(400, "ファイルが見つかりません");
+    return { value: await withUrl(await kvGet(key)) };
+  }
+  const order = String(b.order || "");
+  if (!ORDER_KEY.test(order) || !(await kvGet(order))) fail(404, "注文が見つかりません");
+  if (a === "st_status") {
+    if (!STAFF_STATUS.includes(b.status)) fail(400, "この状況には変えられません");
+    const m = (await kvGet("asv_order_meta")) || {};
+    m.status = { ...(m.status || {}), [order]: b.status };
+    await kvPut("asv_order_meta", m);
+    return { ok: true };
+  }
+  if (a === "st_proof_file") {
+    const key = String(b.key || ""), mt = key.match(/^asv_oproof_([0-9]{12}_[A-Z0-9]{4})_[0-9]{1,3}_[0-9]{1,2}$/);
+    if (!mt || "asv_order_" + mt[1] !== order) fail(400, "ファイルの名前が正しくありません");
+    if (typeof b.data !== "string" || !/^data:image\/jpeg;base64,/.test(b.data) || b.data.length > 8 * MB) fail(400, "画像を読み込めませんでした");
+    await kvPut(key, await storeHeavy(key, { name: str(b.name, 200), type: "image/jpeg", data: b.data, thumb: typeof b.thumb === "string" && b.thumb.length < MB ? b.thumb : "" }));
+    return { ok: true };
+  }
+  if (a === "st_proof") {
+    const m = (await kvGet("asv_order_meta")) || {}, cur = (m.proof || {})[order], v = cur ? cur.v + 1 : 1;
+    if (+b.v !== v) fail(409, "ほかの人がデザイン案を送りました。ページを読み込み直してください");
+    const sfx = order.slice(10), files = (Array.isArray(b.files) ? b.files : []).slice(0, 10).map((f: any) => ({ key: String(f.key || ""), name: str(f.name, 200), type: "image/jpeg" }))
+      .filter((f: any) => f.key.startsWith(`asv_oproof_${sfx}_${v}_`));
+    if (!files.length) fail(400, "デザイン案の画像を選んでください");
+    const note = str(b.note, 2000);
+    m.proof = { ...(m.proof || {}), [order]: { v, files, note, at: new Date().toISOString(), by: "staff" } };
+    await kvPut("asv_order_meta", m);
+    const mm = await postMsg(order, "a", `デザイン案（第${v}版）をお送りしました。マイページでご確認のうえ、「この内容で進める」か「修正をお願いする」を選んでください。` + (note ? "\n\n" + note : ""));
+    return { ok: true, proof: m.proof[order], m: mm };
+  }
+  if (a === "st_msg") return { m: await postMsg(order, "a", b.text) };
+  fail(400, "unknown action");
+}
+
 /* ---------- クーポン・紹介 ---------- */
 // クーポン：asv_ocoupon_<コード> = { code, pct, cap, used, usedBy, expires, owner（その人だけ使える）, kind, note }
 // クーポンはすべて1回限り。使ったコードは二度と使えない（記録は消さないので、同じ名前でも作り直せない）
@@ -612,8 +689,10 @@ Deno.serve(async (req) => {
     if (a === "otp_verify") { const v = await otpVerify(b); return out({ ...v, profile: await profileGet(v.email) }); }
     if (a === "guest") return out(await guest(b, ip));
     if (a === "checkout") return out(await checkout(b, await unsign(b.token)));
+    if (a === "staff_login") return out(await staffLogin(b, ip));
 
     const s = await unsign(b.token);
+    if (a.startsWith("st_")) { if (!(await staffOk(s))) fail(401, "スタッフ用パスワードを入れてください"); return out(await staffApi(a, b)); }
     if (!s || (s.k !== "s" && s.k !== "g")) fail(401, "ログインしてください");
     const email = s.e as string, isGuest = s.k === "g";
     // 注文番号で入った人は、その1件だけ
@@ -677,7 +756,8 @@ Deno.serve(async (req) => {
       return out({ ok: true });
     }
     if (a === "gate_set") return out(await gateSet(b));
-    if (a === "gate_info") { const c = await conf(); return out({ set: !!c.gateHash, at: c.gateAt || null }); }
+    if (a === "gate_info") { const c = await conf(); return out({ set: !!c.gateHash, at: c.gateAt || null, staff: { set: !!c.staffHash, at: c.staffAt || null } }); }
+    if (a === "staff_set") return out(await staffSet(b));
     if (a === "kv_del") { if (!adminKey(b.key)) fail(400, "key"); await kvDel(b.key); return out({ ok: true }); }
     if (a === "notify") return out(await notify(b));
     if (a === "quote") return out(await quote(b));
