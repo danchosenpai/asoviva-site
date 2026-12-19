@@ -87,7 +87,7 @@
     }
     h += "<div style='margin:10px 0 0;padding:10px;background:#f7f7f5;border-radius:6px'><p class='small' style='margin:0 0 6px'><b>" + (pr ? "新しい版を送る" : "デザイン案を送る") + "</b>（画像とメッセージがお客様のマイページに届き、メールでもお知らせします）</p>" +
       "<textarea data-pnote='" + k + "' placeholder='デザインについてのメッセージ（例：文字を金色にしました。背景は2案あります）' style='" + B + ";width:100%;min-height:60px'></textarea>" +
-      "<p style='margin:6px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><input type='file' accept='image/*' multiple data-pfiles='" + k + "' style='width:auto;border:0;padding:0'><button type='button' class='btn' data-a='proof' data-k='" + k + "'>デザイン案を送る</button></p></div></div>";
+      "<p style='margin:6px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><input type='file' accept='" + window.ImgConv.accept + "' multiple data-pfiles='" + k + "' style='width:auto;border:0;padding:0'><button type='button' class='btn' data-a='proof' data-k='" + k + "'>デザイン案を送る</button></p></div></div>";
     // メッセージ
     h += "<div style='margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px'><p class='small' style='margin:0 0 8px'><b>メッセージ</b>（お客様のマイページに表示され、メールでもお知らせします）</p>" +
       "<div data-chatbox style='max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px'>" + (m.length ? m.map(function (x) { return "<div style='align-self:" + (x.f === "a" ? "flex-end" : "flex-start") + ";max-width:80%;padding:8px 10px;border-radius:8px;background:" + (x.f === "a" ? "#111;color:#fff" : "#f1f1ef") + ";white-space:pre-wrap;font-size:13px'>" + esc(x.t) + "<div style='font-size:10px;opacity:.6;margin-top:2px'>" + (x.f === "a" ? "こちら" : "お客様") + "　" + dt(x.at) + "</div></div>"; }).join("") : "<p class='muted small' style='margin:0'>まだメッセージはありません</p>") + "</div>" +
@@ -100,13 +100,7 @@
   }
 
   /* ---------- 画像（デザイン案は縮小してJPEGにする） ---------- */
-  function jpeg(file, max, q) {
-    return createImageBitmap(file).then(function (bm) {
-      var s = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
-      c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height);
-      return c.toDataURL("image/jpeg", q);
-    });
-  }
+  var jpeg = window.ImgConv.toJpeg; // PNG・JPG・SVG・AI・PDF → JPEG（/lib/imgconv.js）
 
   function load() {
     if (!token()) return loginView();

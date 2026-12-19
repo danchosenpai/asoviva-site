@@ -134,7 +134,7 @@
     if (pr && pr.note) h += "<p class='small' style='margin:8px 0 0;white-space:pre-wrap'>添えたメッセージ：" + esc(pr.note) + "</p>";
     h += "<div style='margin:10px 0 0;padding:10px;background:#f7f7f5;border-radius:6px'><p class='small' style='margin:0 0 6px'><b>" + (pr ? "新しい版を送る" : "デザイン案を送る") + "</b>（画像とメッセージがお客様のマイページに届き、メールでもお知らせします）</p>" +
       "<textarea data-pnote='" + k + "' placeholder='デザインについてのメッセージ（例：文字を金色にしました。背景は2案あります）' style='" + B + ";width:100%;min-height:60px'></textarea>" +
-      "<p style='margin:6px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><input type='file' accept='image/*' multiple data-pfiles='" + k + "' style='width:auto;border:0;padding:0'><button type='button' class='btn' data-a='proof' data-k='" + k + "'>デザイン案を送る</button></p></div>";
+      "<p style='margin:6px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center'><input type='file' accept='" + window.ImgConv.accept + "' multiple data-pfiles='" + k + "' style='width:auto;border:0;padding:0'><button type='button' class='btn' data-a='proof' data-k='" + k + "'>デザイン案を送る</button></p></div>";
     h += "<p class='small' style='margin:14px 0 6px'><b>配送</b>（「発送済み」にするときに入れてください）</p><p style='display:flex;gap:8px;flex-wrap:wrap;margin:0'><select data-a='carrier' data-k='" + k + "' style='" + B + ";width:auto'>" + CARRIERS.map(function (x) { return "<option" + (x === (tr.carrier || "ヤマト運輸") ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
       "<input data-a='trackno' data-k='" + k + "' value='" + esc(tr.no || "") + "' placeholder='お問い合わせ番号' inputmode='numeric' style='" + B + ";width:200px'></p>";
     h += "<p style='margin:14px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap'><button type='button' class='btn' data-a='notify' data-k='" + k + "'" + (c.email ? "" : " disabled title='メールが未登録です'") + ">お客様に状況をメールで知らせる</button><span class='muted small'>今の状況・デザイン案・配送番号をまとめて送ります</span></p></div>";
@@ -294,20 +294,9 @@
       "<div class='mfoot' style='display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap'>" + (i >= 0 ? "<button type='button' class='ghost danger' data-a='del' data-i='" + i + "'>削除</button>" : "<span></span>") + "<span><button type='button' class='ghost' data-a='close'>やめる</button> <button type='submit' class='btn'>保存する</button></span></div></form>", true);
   }
   function lines(t) { return String(t || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split(/[：:]/); return [p[0].trim(), p.slice(1).join("：").trim()]; }); }
-  function proofImg(file, max, q) {
-    return createImageBitmap(file).then(function (bm) {
-      var s = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
-      c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height);
-      return c.toDataURL("image/jpeg", q);
-    });
-  }
-  function shrinkImg(file) {
-    return createImageBitmap(file).then(function (bm) {
-      var s = Math.min(1, 1200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
-      c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
-      return c.toDataURL("image/jpeg", 0.85);
-    });
-  }
+  // 画像の変換は /lib/imgconv.js（PNG・JPG・SVG・AI・PDF → JPEG。iPhoneのSafariでもSVGを読める）
+  var proofImg = window.ImgConv.toJpeg;
+  function shrinkImg(file) { return window.ImgConv.toJpeg(file, 1200, 0.85); }
 
   /* ---------- 読み込み ---------- */
   function load() {
@@ -368,7 +357,7 @@
       Promise.all(files.map(function (f, n) { return Promise.all([proofImg(f, 2000, 0.88), proofImg(f, 600, 0.8)]).then(function (u) { var key = base + (n + 1); return A.save(key, { name: f.name, type: "image/jpeg", data: u[0], thumb: u[1] }).then(function () { return { key: key, name: f.name, type: "image/jpeg" }; }); }); }))
         .then(function (list) { return A.mutate(META, initM, function (m) { m.proof[k] = { v: ver, files: list, note: note, at: new Date().toISOString() }; }); })
         .then(function (m) { M = m; return A.api("msg_send", { order: k, text: "デザイン案（第" + ver + "版）をお送りしました。マイページでご確認のうえ、「この内容で進める」か「修正をお願いする」を選んでください。" + (note ? "\n\n" + note : "") }).catch(function () { return null; }); })
-        .then(function (j) { if (j && j.m) MSG[sfx(k)] = j.m; view(); A.toast("第" + ver + "版を送り、お客様にお知らせしました"); }).catch(function () { t.disabled = false; A.toast("デザイン案を送れませんでした"); });
+        .then(function (j) { if (j && j.m) MSG[sfx(k)] = j.m; view(); A.toast("第" + ver + "版を送り、お客様にお知らせしました"); }).catch(function (x) { t.disabled = false; A.toast((x && x.message) || "デザイン案を送れませんでした"); });
     }
     if (a === "msg") {
       var ta = app.querySelector("[data-msg='" + k + "']"), txt = ta ? ta.value.trim() : "";
