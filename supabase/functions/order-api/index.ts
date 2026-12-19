@@ -458,7 +458,7 @@ async function staffLogin(b: any, ip: string) {
   return { token: await sign({ k: "st", v: c.staffVer, exp: Date.now() + 30 * DAY }) };
 }
 async function staffOk(t: any) { const c = await conf(); return !!(t && t.k === "st" && c.staffHash && t.v === c.staffVer); }
-// スタッフに見せる注文（売上と分配は見せる。単価・原価・メール・住所・電話は外す）
+// スタッフに見せる注文（売上・分配・原価の合計は見せる。単価・メール・住所・電話は外す）
 function staffOrder(k: string, v: any) {
   const c = v.customer || {};
   const sales = (v.items || []).reduce((a: number, i: any) => a + (+i.unit || 0) * (+i.qty || 0), 0) - (+v.discount || 0); // 管理画面の経理と同じ（税別・値引き後・送料抜き）
@@ -474,7 +474,7 @@ function staffSplit(k: string, v: any, meta: any, shop: any) {
     return { unit: i.unit, qty: i.qty, listCost: it ? P.listCost(it, vi) : 0 };
   }) };
   const x = P.split(o, (meta?.acct || {})[k], st);
-  return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsui, design: x.designNet, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
+  return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsui, design: x.designNet, cost: x.cost, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
 }
 async function staffApi(a: string, b: any) {
   if (a === "st_data") {

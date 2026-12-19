@@ -37,13 +37,13 @@
   function salesView(O) {
     var y = S.year, m = S.month, ys = O.map(function (r) { return jst(r.at).slice(0, 4); }).concat([String(new Date().getFullYear())]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().reverse();
     var rs = O.filter(function (r) { var t = jst(r.at); return counted(r) && t.slice(0, 4) === y && (!m || t.slice(5, 7) === m); });
-    var T = { sales: 0, base: 0, pool: 0, yuki: 0, mitsui: 0, design: 0 }, est = 0; rs.forEach(function (r) { Object.keys(T).forEach(function (k) { T[k] += r.x[k]; }); if (r.x.estimated) est++; });
+    var T = { sales: 0, base: 0, pool: 0, yuki: 0, mitsui: 0, design: 0, cost: 0 }, est = 0; rs.forEach(function (r) { Object.keys(T).forEach(function (k) { T[k] += r.x[k]; }); if (r.x.estimated) est++; });
     var x0 = (O[0] && O[0].x) || (function (d) { return { pct: [d.sharePool, d.shareYuki, d.shareMitsui], costRatio: d.costRatio, designFee: d.designFee }; })(window.GLPricing.DEF), pc = x0.pct;
     var cell = function (l, v) { return "<div><p>" + l + "</p><b>" + yen(v) + "</b></div>"; };
     return "<div style='display:flex;gap:8px;margin:0 0 12px'><select data-a='year' style='" + B + "'>" + ys.map(function (v) { return "<option" + (v === y ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select>" +
       "<select data-a='month' style='" + B + "'><option value=''>1年分</option>" + ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"].map(function (v) { return "<option value='" + v + "'" + (v === m ? " selected" : "") + ">" + (+v) + "月</option>"; }).join("") + "</select></div>" +
-      "<div class='kpi'>" + cell("売上（" + rs.length + "件）", T.sales) + "<div class='hl'><p>分配額</p><b>" + yen(T.base) + "</b></div>" + cell("会社プール " + pc[0] + "%", T.pool) + cell("優希 " + pc[1] + "%", T.yuki) + cell("三井 " + pc[2] + "%", T.mitsui) + cell("デザイン費", T.design) + "</div>" +
-      "<p class='muted small' style='margin:10px 0 18px'>入金確認以降の注文だけを、注文日で数えています（キャンセルは除く）。分配額＝売上（税別・値引き後）−決済手数料−原価−デザイン費（1個" + x0.designFee + "円）。送料・消費税は売上に含めません。" +
+      "<div class='kpi'>" + cell("売上（" + rs.length + "件）", T.sales) + "<div class='hl'><p>分配額</p><b>" + yen(T.base) + "</b></div>" + cell("会社プール " + pc[0] + "%", T.pool) + cell("優希 " + pc[1] + "%", T.yuki) + cell("三井 " + pc[2] + "%", T.mitsui) + cell("デザイン費", T.design) + cell("原価の立て替え（三井へ）", T.cost) + "</div>" +
+      "<p class='muted small' style='margin:10px 0 18px'>入金確認以降の注文だけを、注文日で数えています（キャンセルは除く）。分配額＝売上（税別・値引き後）−決済手数料−原価−デザイン費（1個" + x0.designFee + "円）。原価は三井が立て替えて払っているので、分配とは別に三井へ返します。送料・消費税は売上に含めません。" +
       (est ? "<br><b>原価が未入力の注文が" + est + "件あり、見込み（サイトの原価の" + x0.costRatio + "%）で計算しています。</b>" : "") + "</p>";
   }
   function lineName(i) { return window.GLPricing ? window.GLPricing.lineName(i) : i.name; }

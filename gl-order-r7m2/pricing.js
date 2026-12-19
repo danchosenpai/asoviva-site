@@ -62,7 +62,7 @@
      決済手数料 ＝ Stripe が実際に引いた額（入金時に stripe-webhook が acct.stripeFee に記録）。
                   まだ入金前なら、お客様が払う額（税込・送料込み）× feeRate% の見込み。Stripe以外で払われた注文は acct.noFee で0
      分配額を 会社プール sharePool% ／ 優希 shareYuki% ／ 三井 shareMitsui% に分ける（端数は三井）
-     デザイン費は分配とは別の項目（designNet）。外部デザイナーに振った分（1個あたり rate）だけ差し引く。送料・消費税は分配に含めない
+     原価は三井が工場に立て替えて払うので、分配とは別に三井へ返す（cost）。デザイン費も分配とは別の項目（designNet）。外部デザイナーに振った分（1個あたり rate）だけ差し引く。送料・消費税は分配に含めない
      order: 注文データ（items[].unit/qty/listCost, discount）
      acct:  管理画面で入れる { cost: {行番号: 実際の原価(1個)}, designer: 名前, rate: 外注費(1個), noFee: Stripe以外の支払い, stripeFee: 実際の決済手数料（自動） } */
   function split(order, acct, st) {

@@ -705,7 +705,7 @@ ${SITE}/ledger-q7v2k9/order/`);
       return { unit: i.unit, qty: i.qty, listCost: it ? P.listCost(it, vi) : 0 };
     }) };
     const x = P.split(o, (meta?.acct || {})[k], st);
-    return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsui, design: x.designNet, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
+    return { sales: x.sales, base: x.base, pool: x.pool, yuki: x.yuki, mitsui: x.mitsui, design: x.designNet, cost: x.cost, estimated: !!x.estimated, pct: [st.sharePool, st.shareYuki, st.shareMitsui], costRatio: st.costRatio, designFee: st.designFee };
   }
   async function staffApi(a, b) {
     if (a === "st_data") {
